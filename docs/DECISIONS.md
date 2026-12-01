@@ -8,6 +8,13 @@ Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the pict
 
 - **warbag fetches the picture and serves it** from `/gyfte/picture/<gift>` (supersedes "the browser loads the picture from the shop", 2026-12-01), after the same list access check. Public addresses only, up to 3 MB, and only if the bytes are a JPEG, PNG, GIF, WebP or AVIF (never SVG). Each person's browser keeps it for a day; nothing is stored on our side but the picture's address.
 
+## 2026-12-01 · Jot: snooze, slow reminders are fine for now, texting on hold, board direction (Hudson)
+
+- **Snooze** (Jot roadmap #2, "sure"): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder, and the reminder email links there. No one-tap links in the email: mail scanners open links, so they could snooze on their own.
+- **The GitHub schedule stays** for now even though it runs every 5 to 9 hours, not every 5 minutes. An outside scheduler is the fix if reminders need to be on time.
+- **Texting is on hold** ("we need to adapt texting for other projects"): built once for warbag and Hudson's other projects first, then Jot uses it. Supersedes "texting kept for later" (2026-11-25) as the next step.
+- **Board direction:** Hudson shared a screenshot of the old Stickies board as "the UX we need to start working towards" (labels as tabs on the note, editing and controls on the card, colour dots, larger and wider notes, a choice of font). This reopens "No tape, tilt, shadows or handwriting fonts" and "a note opens on its own page" (2026-11-25, DESIGN.md); the exact steps are agreed with Hudson before anything changes.
+
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 
 Follow-ups to WRB-20261130-02 after PRs 92 to 94, from Hudson's list.
