@@ -18,6 +18,7 @@ import { ShareSection } from "./ShareSection";
 import { sharingFor } from "@/lib/gyfte/sharing";
 import { siteUrl } from "@/lib/site";
 import { moveTargets } from "@/lib/gyfte/move";
+import { showsLinkPictures } from "@/lib/gyfte/pictures";
 import { MoveList } from "./MoveList";
 import { bringForwardAction, copyForwardAction, deleteListAction } from "../actions";
 
@@ -58,6 +59,7 @@ export default async function ListPage({
   const copyYear = !previewName && list.canCopyForward ? copyTargetYear(list.occasion, list.occasionDate) : null;
   // Admins in the list's family may say it's for someone else.
   const move = me.isAdmin && !previewName && list.groupId ? await moveTargets(me, list.id).catch(() => null) : null;
+  const pictures = !previewName && (await showsLinkPictures(me));
   const wanted = list.items.filter((i) => !i.receivedAt);
   const received = list.items.filter((i) => i.receivedAt);
   const previous = canEdit && !list.past && list.items.length === 0 ? await previousItems(actor, list.id) : null;
@@ -133,7 +135,7 @@ export default async function ListPage({
           <ul className="divide-y divide-line border-y border-line">
             {wanted.map((item) => (
               <li key={item.id}>
-                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} />
+                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
               </li>
             ))}
           </ul>
@@ -142,12 +144,12 @@ export default async function ListPage({
         )}
 
         {received.length > 0 && (
-          <details>
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">Got it ({received.length})</summary>
-            <ul className="mt-2 divide-y divide-line border-y border-line">
+          <details className="rounded-[var(--radius-control)] border border-line bg-wash px-4">
+            <summary className="min-h-12 cursor-pointer content-center font-semibold">Got it ({received.length})</summary>
+            <ul className="divide-y divide-line border-t border-line">
               {received.map((item) => (
                 <li key={item.id}>
-                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} />
+                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
                 </li>
               ))}
             </ul>

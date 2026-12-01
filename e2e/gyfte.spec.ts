@@ -19,7 +19,7 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const shaver = page.getByRole("link", { name: /Wool Throw Blanket/ });
   await expect(shaver).toHaveAttribute("href", "https://www.amazon.com/dp/B0ABCDEF12");
-  await expect(page.getByText("Amazon", { exact: true })).toBeVisible();
+  await expect(page.getByText("Amazon ↗", { exact: true })).toBeVisible();
 
   // Edit the socks under More.
   const socks = page.getByRole("listitem").filter({ hasText: "Wool socks" });

@@ -34,7 +34,7 @@ test("sample family: browse years, view as made-up people, then delete it", asyn
 
   await page.getByRole("link", { name: "‹ Family" }).click();
   await page.getByRole("listitem").filter({ hasText: "Sample Mom" }).getByRole("link").click();
-  await expect(page.getByText("You're getting this ✓")).toBeVisible(); // Aunt claimed the apron
+  await expect(page.getByText("✓ You're getting this")).toBeVisible(); // Aunt claimed the apron
   await expect(page.getByText("Claimed").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "I'll get this" })).toHaveCount(0);
 

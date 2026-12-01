@@ -6,11 +6,16 @@ import { Section } from "@/components/ui/forms";
 import { NameForm } from "./NameForm";
 import { backFrom } from "@/lib/back";
 import { BackLink } from "@/components/shell/BackLink";
+import { canOpenGyfte } from "@/lib/gyfte/data";
+import { showsLinkPictures } from "@/lib/gyfte/pictures";
+import { LinkPicturesForm } from "./LinkPicturesForm";
 
 export const metadata: Metadata = { title: "Account" };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   const user = await requireUser("/account");
+  const actor = { id: user.id, isAdmin: user.isAdmin === true, peopleManager: user.isPeopleManager === true };
+  const gyfte = !user.isGuest && (await canOpenGyfte(actor)) ? { pictures: await showsLinkPictures(actor) } : null;
   const back = await backFrom({ id: user.id, isAdmin: user.isAdmin === true, peopleManager: user.isPeopleManager === true }, (await searchParams).from);
   return (
     <>
@@ -29,6 +34,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <Section title="Email">
             <p className="break-words">{user.email}</p>
             <p className="text-sm text-soft">You sign in with a code sent here.</p>
+          </Section>
+        )}
+        {gyfte && (
+          <Section title="Gyfte">
+            <LinkPicturesForm on={gyfte.pictures} />
           </Section>
         )}
         <div className="max-w-xs">

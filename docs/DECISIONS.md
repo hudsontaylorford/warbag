@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: "Quiet shop" gift rows, pictures as an opt-in (Hudson)
+
+From Instinct's review WRB-20261130-02 ("Gyfte looks too much like Mosey"). Hudson compared a mockup of today, A "Quiet shop" and B "With pictures", and picked A, with pictures as a setting.
+
+- **A Gyfte colour, for gift actions only:** berry `--color-gyfte` (#8c2f39) on the claim button, price chips and Got it checks. Links stay accent blue, the G stays ember.
+- **Claim states are buttons:** "I'll get this" (filled), "You're getting this" (outlined, with Undo), "Claimed by …" (dashed, not a button). Still never shown to the person a list is for or to signed-out family-link viewers.
+- **Received gifts in a "Got it" tray** (wash panel, folded).
+- **Pictures from links are off by default.** Hudson wasn't sure thumbnails would look good, so each person turns on "Show pictures from links" on their Account page. The server reads the page's og:image (public hosts only, short timeout, first 512 KB), caches the address on the gift, and the browser loads the picture from the shop. No picture, no box.
+
 ## 2026-11-28 · Mosey: contrast and tap-target check, and Manage beside the tabs (Hudson)
 
 Before the December 1 trial, a measured check of every page the family uses (sign-in, trips, Plan with Manage, the stop editor and add box, Ideas, Money, Settle up, Account, the trip link and its Ideas), at iPhone size, as organizer and signed out.

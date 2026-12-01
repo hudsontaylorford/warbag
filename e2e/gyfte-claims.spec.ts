@@ -50,7 +50,7 @@ test("share a list with a group; a shopper claims; the recipient never sees it",
   await theirs.getByRole("link", { name: new RegExp(`Owner ${tag}`) }).click();
   await expect(theirs.getByLabel("Add a gift")).toHaveCount(0);
   await theirs.getByRole("button", { name: "I'll get this" }).click();
-  await expect(theirs.getByText("You're getting this ✓")).toBeVisible();
+  await expect(theirs.getByText("✓ You're getting this")).toBeVisible();
   await theirs.goto("/gyfte/claims");
   await expect(theirs.getByRole("link", { name: "Leather tote" }).or(theirs.getByText("Leather tote"))).toBeVisible();
 
