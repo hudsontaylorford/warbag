@@ -20,6 +20,15 @@ export const IMPORTANCE_LABEL: Record<Importance, string> = {
   none: "No label",
 };
 
+/** A note's size on the board: fixed sizes, not free resizing (Hudson's old note: sizes felt finicky). */
+export const SIZES = ["normal", "wide", "tall"] as const;
+export type Size = (typeof SIZES)[number];
+export const SIZE_LABEL: Record<Size, string> = { normal: "Normal", wide: "Wide", tall: "Tall" };
+
+export const FONTS = ["plain", "typewriter", "handwriting"] as const;
+export type Font = (typeof FONTS)[number];
+export const FONT_LABEL: Record<Font, string> = { plain: "Plain", typewriter: "Typewriter", handwriting: "Handwriting" };
+
 export const COLOUR_LABEL: Record<Colour, string> = {
   yellow: "Yellow",
   pink: "Pink",
@@ -46,6 +55,8 @@ export type NoteFields = {
   /** ISO time, or null for no reminder. */
   remindAt: string | null;
   remindBy: RemindBy;
+  size: Size;
+  font: Font;
 };
 
 export type Note = NoteFields & {
@@ -83,6 +94,8 @@ export function cleanFields(raw: unknown): NoteFields {
     importance: isImportance(r.importance) ? r.importance : "none",
     remindAt: cleanTime(r.remindAt, "The reminder"),
     remindBy: r.remindBy === "none" ? "none" : "email",
+    size: (SIZES as readonly unknown[]).includes(r.size) ? (r.size as Size) : "normal",
+    font: (FONTS as readonly unknown[]).includes(r.font) ? (r.font as Font) : "plain",
   };
 }
 
@@ -133,6 +146,8 @@ export function notesInStickiesFile(text: string): ImportedNote[] {
       remindAt: lenient(o.reminder),
       // The old "Text my phone" switch: off means show on the note only.
       remindBy: o.remind_text === false ? "none" : "email",
+      size: "normal",
+      font: "plain",
       createdAt: lenient(o.created),
       trashedAt: lenient(o.trashed_at),
     };

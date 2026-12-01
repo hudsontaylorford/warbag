@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, type Note, type NoteFields } from "@/lib/jot/note";
 import { trashCardAction } from "./actions";
-import { LabelPicker, Reminder, Snooze } from "./Editor";
+import { LabelPicker, Reminder, Snooze, StylePicker } from "./Editor";
+import { noteTextStyle } from "./fonts";
 import { JotText } from "./JotText";
 import { markKeys } from "./keys";
 import { useNoteSaver, type SaveState } from "./useNoteSaver";
@@ -145,7 +146,8 @@ function CardText({ fields, editing, setEditing, setBody, flush, autoFocus }: { 
         rows={4}
         maxLength={20000}
         placeholder="Write something…"
-        className="block min-h-28 w-full resize-none overflow-hidden rounded-[var(--radius-control)] bg-transparent text-base leading-snug text-ink placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        style={noteTextStyle(fields.font, fields.body.length).style}
+        className={`block min-h-28 w-full resize-none overflow-hidden rounded-[var(--radius-control)] bg-transparent ${noteTextStyle(fields.font, fields.body.length).className} text-ink placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent`}
       />
     );
   }
@@ -160,7 +162,8 @@ function CardText({ fields, editing, setEditing, setBody, flush, autoFocus }: { 
       onFocus={(e) => {
         if (e.target === e.currentTarget) setEditing(true);
       }}
-      className="min-h-28 cursor-text rounded-[var(--radius-control)] text-base leading-snug focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      style={noteTextStyle(fields.font, fields.body.length).style}
+      className={`min-h-28 cursor-text rounded-[var(--radius-control)] ${noteTextStyle(fields.font, fields.body.length).className} focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent`}
     >
       {fields.body.trim() ? <JotText text={fields.body} /> : <p className="text-soft">Write something…</p>}
     </div>
@@ -178,23 +181,23 @@ function CardText({ fields, editing, setEditing, setBody, flush, autoFocus }: { 
 export function NoteCard({ note, email, onCreated, onDiscard }: { note: Note | null; email: string; onCreated?: (id: string) => void; onDiscard?: () => void }) {
   const now = useNow();
   const initial: NoteFields = note
-    ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy }
-    : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email" };
+    ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy, size: note.size, font: note.font }
+    : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain" };
   const { id, fields, update, state, retry, flush } = useNoteSaver(note?.id ?? null, initial, { onCreated: onCreated ?? (() => {}) });
   const [editing, setEditing] = useState(!note);
-  const [panel, setPanel] = useState<"reminder" | "label" | null>(null);
+  const [panel, setPanel] = useState<"reminder" | "label" | "style" | null>(null);
   const due = fields.remindAt !== null && now !== null && Date.parse(fields.remindAt) <= now;
   const label = fields.importance === "none" ? null : IMPORTANCE_LABEL[fields.importance];
   const discard = () => onDiscard?.();
 
   return (
-    <li className="min-w-0 pt-3">
+    <li className={`min-w-0 pt-3 ${fields.size === "wide" ? "sm:col-span-2" : ""}`}>
       <div
         onBlur={(e) => {
           // A new card left empty disappears when you leave it, as on its own page.
           if (!id && !fields.body.trim() && !e.currentTarget.contains(e.relatedTarget as Node | null)) discard();
         }}
-        className={`relative flex h-full min-h-44 flex-col rounded-[var(--radius-control)] text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12),0_4px_12px_rgb(0_0_0/0.06)] ${tint[fields.colour]}`}
+        className={`relative flex h-full ${fields.size === "tall" ? "min-h-[30rem]" : "min-h-44"} flex-col rounded-[var(--radius-control)] text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12),0_4px_12px_rgb(0_0_0/0.06)] ${tint[fields.colour]}`}
       >
         {label && (
           <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-sm border border-ink/15 bg-page px-3 py-0.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase">
@@ -216,8 +219,10 @@ export function NoteCard({ note, email, onCreated, onDiscard }: { note: Note | n
                   {due && <Snooze fields={fields} update={update} />}
                   <Reminder fields={fields} update={update} email={email} canClear={!due} />
                 </div>
-              ) : (
+              ) : panel === "label" ? (
                 <LabelPicker fields={fields} update={update} name={`importance-${id ?? "new"}`} />
+              ) : (
+                <StylePicker fields={fields} update={update} name={`style-${id ?? "new"}`} />
               )}
             </div>
           )}
@@ -228,6 +233,9 @@ export function NoteCard({ note, email, onCreated, onDiscard }: { note: Note | n
               </button>
               <button type="button" aria-expanded={panel === "label"} onClick={() => setPanel(panel === "label" ? null : "label")} className={tool}>
                 Label
+              </button>
+              <button type="button" aria-expanded={panel === "style"} onClick={() => setPanel(panel === "style" ? null : "style")} className={tool}>
+                Style
               </button>
             </div>
             <div className="ml-auto">

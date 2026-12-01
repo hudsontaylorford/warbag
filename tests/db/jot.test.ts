@@ -56,6 +56,16 @@ describeDb("Jot", () => {
     expect(await notesFor(hudson)).toEqual([]);
   });
 
+  it("keeps a note's size and font, plain and normal by default", async () => {
+    const { friend } = await people();
+    const id = await createNote(friend, note("Styled", { size: "tall", font: "typewriter" }));
+    expect(await getNote(friend, id)).toMatchObject({ size: "tall", font: "typewriter" });
+    await saveNote(friend, id, { ...(await getNote(friend, id)), size: "wide", font: "handwriting" });
+    expect(await getNote(friend, id)).toMatchObject({ size: "wide", font: "handwriting" });
+    const plain = await createNote(friend, note("Plain"));
+    expect(await getNote(friend, plain)).toMatchObject({ size: "normal", font: "plain" });
+  });
+
   it("keeps each note private to its owner, admins included", async () => {
     const { hudson, friend } = await people();
     const id = await createNote(friend, note("Private"));

@@ -87,6 +87,27 @@ test("a card made on the board can go straight to the Trash", async ({ page }) =
   await expect(cardWith(page, word)).toHaveCount(0);
 });
 
+test("a note's size and font stay as chosen", async ({ page }) => {
+  const word = `Styled ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot");
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("textbox", { name: "Note" }).fill(word);
+  const card = cardWith(page, word);
+  await expect(card.getByText("Saved ✓")).toBeVisible();
+  await card.getByRole("button", { name: "Style", exact: true }).click();
+  await card.locator("label", { hasText: "Wide" }).click();
+  await card.locator("label", { hasText: "Handwriting" }).click();
+  await expect(card.getByText("Saving…")).toHaveCount(0);
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  const saved = cardWith(page, word);
+  await saved.getByRole("button", { name: "Style", exact: true }).click();
+  await expect(saved.getByRole("radio", { name: "Wide" })).toBeChecked();
+  await expect(saved.getByRole("radio", { name: "Handwriting" })).toBeChecked();
+  expect(await saved.getByText(word).evaluate((el) => getComputedStyle(el.closest("[style]")!).fontFamily)).toMatch(/jot-hand|Caveat/i);
+});
+
 test("a note page left empty is never made", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto("/jot");
