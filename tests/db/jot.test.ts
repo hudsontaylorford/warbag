@@ -13,6 +13,7 @@ import {
   notesFor,
   restoreNote,
   saveNote,
+  setColour,
   trashCount,
   trashFor,
   trashNote,
@@ -66,6 +67,10 @@ describeDb("Jot", () => {
     await expect(trashNote(hudson, id)).rejects.toBeInstanceOf(AccessDenied);
     await expect(restoreNote(hudson, id)).rejects.toBeInstanceOf(AccessDenied);
     await expect(moveNote(hudson, id, "up")).rejects.toBeInstanceOf(AccessDenied);
+    await expect(setColour(hudson, id, "pink")).rejects.toBeInstanceOf(AccessDenied);
+    await setColour(friend, id, "pink");
+    expect((await getNote(friend, id)).colour).toBe("pink");
+    await expect(setColour(friend, id, "plaid")).rejects.toBeInstanceOf(InputError);
     await expect(getNote(friend, "not-a-uuid")).rejects.toBeInstanceOf(AccessDenied);
     // Emptying your own Trash never touches anyone else's.
     await trashNote(friend, id);

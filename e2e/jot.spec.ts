@@ -27,8 +27,9 @@ test("write a note, label it, set a reminder, trash and restore it", async ({ pa
   await page.getByRole("link", { name: "‹ Notes" }).click();
   const card = page.getByRole("link", { name: new RegExp(word) });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("Urgent");
-  await expect(card).toContainText("Remind");
+  const item = page.getByRole("listitem").filter({ has: card });
+  await expect(item).toContainText("Urgent");
+  await expect(item).toContainText("Remind");
   await expect(card.locator("strong")).toHaveText(word);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -84,4 +85,22 @@ test("snooze a due reminder from the note", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("region", { name: "Reminder due" })).toHaveCount(0);
   await expect(page.getByText(/9:00 AM/)).toBeVisible();
+});
+
+test("change a note's colour and trash it from the board", async ({ page }) => {
+  const word = `Card ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot/new");
+  await page.getByLabel("Note").fill(word);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await page.getByRole("link", { name: "‹ Notes" }).click();
+  const item = page.getByRole("listitem").filter({ hasText: word });
+  await expect(item.getByRole("button", { name: "Yellow" })).toHaveAttribute("aria-pressed", "true");
+  await item.getByRole("button", { name: "Green" }).click();
+  await expect(item.getByRole("button", { name: "Green" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByRole("listitem").filter({ hasText: word }).getByRole("button", { name: "Green" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("listitem").filter({ hasText: word }).getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("Moved to the Trash ✓")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: word })).toHaveCount(0);
 });

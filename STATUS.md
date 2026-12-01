@@ -86,12 +86,13 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now).
 - **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
 - **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
+- **The card** (2026-12-01, first step toward the old Stickies board): label tabs on the top edge, × to move to the Trash, colour dots on each card, a red corner when due; one column on a phone, 3 on desktop.
 
 ### Left (Hudson)
 1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; first up is moving the board toward the old Stickies feel (Hudson's screenshot, 2026-12-01), plan to agree first.
+- Its own roadmap is in docs/JOT.md; next on the board is edit in place, then sizes and fonts, then drag to reorder (Hudson, 2026-12-01).
 
 ## Gyfte
 

@@ -20,7 +20,7 @@ export default async function JotPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <AppHeader email={user.email} app="Jot" letter="J" appHref="/jot" isAdmin={actor.isAdmin} people={actor.peopleManager} />
-      <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-8">
+      <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-8 lg:max-w-5xl">
         <div className="flex items-center justify-between gap-4">
           <h1 className="title">Notes</h1>
           <Link
