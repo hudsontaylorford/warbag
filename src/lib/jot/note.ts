@@ -212,3 +212,32 @@ export function snoozeTimes(now: Date): { hour: string; tomorrow: string } {
   tomorrow.setHours(9, 0, 0, 0);
   return { hour: hour.toISOString(), tomorrow: tomorrow.toISOString() };
 }
+
+/**
+ * Tidy up: the board's order with the gaps closed. A wide note that won't
+ * fit in what's left of a row (one slot) would leave a gap, so the next
+ * normal note moves up into it; otherwise your order stays as it is.
+ * `columns` is how many the board shows now (1 on a phone: nothing moves).
+ */
+export function tidyOrder(notes: { id: string; wide: boolean }[], columns: number): string[] {
+  if (columns < 2) return notes.map((n) => n.id);
+  const queue = [...notes];
+  const out: string[] = [];
+  let used = 0; // slots taken in the current row
+  while (queue.length) {
+    const width = queue[0].wide ? 2 : 1;
+    if (used + width > columns) {
+      const filler = queue.findIndex((n) => !n.wide);
+      if (filler > 0) {
+        out.push(queue.splice(filler, 1)[0].id);
+        used = (used + 1) % columns;
+        continue;
+      }
+      used = 0; // nothing to fill with: the gap stays
+    }
+    out.push(queue.shift()!.id);
+    used = (used + width) % columns;
+  }
+  return out;
+}
+

@@ -6,7 +6,7 @@ import type { FormState } from "@/components/ui/form-state";
 import { currentActor } from "@/lib/session";
 import { AccessDenied } from "@/lib/access";
 import { InputError } from "@/lib/errors";
-import { createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, trashNote } from "@/lib/jot/notes";
+import { createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setOrder, trashNote } from "@/lib/jot/notes";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
@@ -62,6 +62,12 @@ export async function emptyTrashAction(_: FormState, _form: FormData): Promise<F
     const n = await emptyTrash(actor);
     return n === 1 ? "Deleted 1 note" : `Deleted ${n} notes`;
   });
+}
+
+/** Saves the board's order after a drag or Tidy up. The board shows it only once this says ok. */
+export async function setOrderAction(ids: string[]): Promise<{ ok?: boolean; error?: string }> {
+  const r = await quiet((actor) => setOrder(actor, ids));
+  return r.ok ? { ok: true } : { error: r.error };
 }
 
 export async function moveNoteAction(_: FormState, form: FormData): Promise<FormState> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, snoozeTimes, toggleMark } from "@/lib/jot/note";
+import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, snoozeTimes, tidyOrder, toggleMark } from "@/lib/jot/note";
 import { InputError } from "@/lib/errors";
 
 describe("Jot: cleaning a note", () => {
@@ -98,5 +98,19 @@ describe("Jot: formatting", () => {
     const t = snoozeTimes(now);
     expect(new Date(t.hour)).toEqual(new Date(2026, 11, 31, 23, 15, 0));
     expect(new Date(t.tomorrow)).toEqual(new Date(2027, 0, 1, 9, 0, 0)); // across the year
+  });
+
+  it("tidies up gaps a wide note leaves, otherwise keeps your order", () => {
+    const n = (id: string, wide = false) => ({ id, wide });
+    // 3 columns: A B | C(wide) won't fit beside them, so D moves up into the gap.
+    expect(tidyOrder([n("A"), n("B"), n("C", true), n("D"), n("E")], 3)).toEqual(["A", "B", "D", "C", "E"]);
+    // Nothing to fill with: the order stays.
+    expect(tidyOrder([n("A"), n("B"), n("C", true), n("D", true)], 3)).toEqual(["A", "B", "C", "D"]);
+    // 2 columns: A then a wide note leaves a gap after A; B fills it.
+    expect(tidyOrder([n("A"), n("W", true), n("B")], 2)).toEqual(["A", "B", "W"]);
+    // One column on a phone: never any gaps.
+    expect(tidyOrder([n("A"), n("W", true), n("B")], 1)).toEqual(["A", "W", "B"]);
+    // Already tidy.
+    expect(tidyOrder([n("W", true), n("A"), n("B"), n("C")], 3)).toEqual(["W", "A", "B", "C"]);
   });
 });
