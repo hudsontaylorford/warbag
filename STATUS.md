@@ -89,13 +89,15 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### Live
 - **Native app at /jot** (PR 76, 2026-11-25): the old Stickies, renamed. Notes with colours and labels (Important, Urgent, Later), your own order or By label, a 30-day Trash, Import from Stickies. For Hudson and anyone he ticks it for under People → Apps; notes are private to their owner.
-- **Reminders by email** from a GitHub Actions schedule every 5 minutes (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). Texting kept for later.
+- **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now).
+- **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
+- **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
 
 ### Left (Hudson)
 1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; first up is texting reminders.
+- Its own roadmap is in docs/JOT.md; first up is moving the board toward the old Stickies feel (Hudson's screenshot, 2026-12-01), plan to agree first.
 
 ## Gyfte
 
@@ -105,7 +107,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 - **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), copy to this year (owner or a co-parent).
 - **Gyfte, family:** family groups (year › people › lists, kids nested under parents, joint kids' lists); names open their list, or their latest earlier one; rows show every gift and how many are received ("15 gifts · 11 got it", PR 96); a joint "(together)" row stays when only an earlier joint list exists. Claims are never shown to the person a list is for. Organizer tools are under Manage on each page.
-- **Kids' parents** (PRs 92, 93; PR 96 waiting for review): **Change parents** removes a parent, yourself included, as long as one parent of either kind stays; lists they started move to the next parent with an account, or, if none has one, an admin keeps them until a parent without an account joins and is connected. **Admins** see every kid in the family (Manage → Kids) and can also add a kid under a parent without an account (without becoming their parent), merge a kid entered twice, and delete a kid with their lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); once they join, an admin or the kid's parent connects them under "Parents without an account" and they become a real parent. Placeholders manage nothing.
+- **Kids' parents** (PRs 92, 93, 96): **Change parents** removes a parent, yourself included, as long as one parent of either kind stays; lists they started move to the next parent with an account, or, if none has one, an admin keeps them until a parent without an account joins and is connected. **Admins** see every kid in the family (Manage → Kids) and can also add a kid under a parent without an account (without becoming their parent), merge a kid entered twice, and delete a kid with their lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); once they join, an admin or the kid's parent connects them under "Parents without an account" and they become a real parent. Placeholders manage nothing.
 - **Move to someone else** (PR 93, admins only, Hudson's call): on a list, move it to a member, a kid, kids together or a name. Gifts, claims and date stay; edit rights follow the new person; a second list for the same day is refused.
 - **"Quiet shop" look** (PR 94, Hudson picked option A): a berry Gyfte colour for gift actions only; "I'll get this" filled, "You're getting this" outlined with Undo, "Claimed by …" dashed; price chips; store as "Target ↗"; received gifts in a "Got it" tray. **Show pictures from links** on Account, off by default: a small picture from the shop's page beside each linked gift. **Untested against real shops** (some, Amazon especially, may block it; then no picture shows).
 - **Getting people in:** a family link for the group chat (all years, names and wanted gifts, never claims). "This is me" emails that person a one-tap sign-in link back to the list they had open. "Ask to join" takes a name and email; Hudson taps Add or Decline under Manage (a count shows beside Manage).
@@ -115,7 +117,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ### Left to do before the family uses it (Hudson)
 
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
-2. **Review and merge PR 96** (Claude was asked not to merge it), then **fix the kids imported under you:** for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account".
+2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account".
 3. **Check it on your phone in Safari.** The readability and tap-size check done for Mosey hasn't been run on Gyfte yet.
 4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then use Connect for any name-only lists that belong to someone with an account.
 5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.

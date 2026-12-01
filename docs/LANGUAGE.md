@@ -85,6 +85,7 @@
 | Note | One sticky note. |
 | Label | Important, Urgent or Later (or None). "By label" groups notes by it; it never changes your order. |
 | Reminder | A time on a note. **Email me** sends one email then; **Only show it on the note** just turns the note red. "Due" once the time has passed. |
+| In an hour / Tomorrow at 9 AM | Snooze choices on a due note: a new reminder time, in your own time zone. **No reminder** clears it. |
 | Trash | Where a note goes when you move it there. Kept 30 days; Restore puts it back on top. **Empty trash** deletes everything in it for good. |
 | Import from Stickies | Adds notes from the old Stickies app's notes.json or trash.json, as new notes. |
 

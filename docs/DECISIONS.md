@@ -7,6 +7,13 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 - **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
 - **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
 
+## 2026-12-01 · Jot: snooze, slow reminders are fine for now, texting on hold, board direction (Hudson)
+
+- **Snooze** (Jot roadmap #2, "sure"): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder, and the reminder email links there. No one-tap links in the email: mail scanners open links, so they could snooze on their own.
+- **The GitHub schedule stays** for now even though it runs every 5 to 9 hours, not every 5 minutes. An outside scheduler is the fix if reminders need to be on time.
+- **Texting is on hold** ("we need to adapt texting for other projects"): built once for warbag and Hudson's other projects first, then Jot uses it. Supersedes "texting kept for later" (2026-11-25) as the next step.
+- **Board direction:** Hudson shared a screenshot of the old Stickies board as "the UX we need to start working towards" (labels as tabs on the note, editing and controls on the card, colour dots, larger and wider notes, a choice of font). This reopens "No tape, tilt, shadows or handwriting fonts" and "a note opens on its own page" (2026-11-25, DESIGN.md); the exact steps are agreed with Hudson before anything changes.
+
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 
 Follow-ups to WRB-20261130-02 after PRs 92 to 94, from Hudson's list.
