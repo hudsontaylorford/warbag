@@ -20,6 +20,7 @@ export function ItemRow({
   canClaim,
   history = false,
   readOnly = false,
+  picture = false,
 }: {
   item: Item;
   store: string;
@@ -28,30 +29,60 @@ export function ItemRow({
   readOnly?: boolean;
   /** Editing a list in History (only after "Edit history"). */
   history?: boolean;
+  /** "Show pictures from links" is on: a small picture from the gift's link, when the shop has one. */
+  picture?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [starState, starAction, starPending] = useActionState(setStarredAction, {});
-  const details = [item.size, item.color, item.price, store].filter(Boolean).join(" · ");
+  const details = [item.size, item.color].filter(Boolean).join(" · ");
   const received = item.receivedAt !== null;
+  const [pictureOk, setPictureOk] = useState(true);
+  const showPicture = picture && pictureOk && item.links.length > 0;
 
   return (
     <div className="flex flex-col gap-3 py-3">
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-3">
+        {showPicture && (
+          // The shop's own picture, through our check-then-redirect route; hidden if there isn't one.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/gyfte/picture/${item.id}`}
+            alt=""
+            width={64}
+            height={64}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setPictureOk(false)}
+            className="size-16 shrink-0 rounded-[var(--radius-control)] border border-line bg-field object-contain"
+          />
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
           {item.links[0] ? (
             <a
               href={item.links[0]}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="font-semibold break-words text-button"
+              className={`font-semibold break-words text-button ${received ? "text-soft" : ""}`}
             >
+              {received && <GotMark />}
               {item.name}
               <span className="sr-only"> (opens {store} in a new tab)</span>
             </a>
           ) : (
-            <span className="font-semibold break-words">{item.name}</span>
+            <span className={`font-semibold break-words ${received ? "text-soft" : ""}`}>
+              {received && <GotMark />}
+              {item.name}
+            </span>
           )}
-          {details && <span className="text-sm text-soft break-words">{details}</span>}
+          {(item.price || details || store) && (
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-soft break-words">
+              {item.price && (
+                <span className="rounded-full border border-gyfte bg-field px-2 text-xs leading-5 font-semibold text-gyfte">{item.price}</span>
+              )}
+              {details && <span>{details}</span>}
+              {store && <span>{store} ↗</span>}
+            </span>
+          )}
           {item.notes && <span className="text-sm break-words whitespace-pre-line">{item.notes}</span>}
         </div>
 
@@ -205,5 +236,15 @@ function EditItem({
       {gotState.error && <Alert>{gotState.error}</Alert>}
       {delState.error && <Alert>{delState.error}</Alert>}
     </div>
+  );
+}
+
+/** The berry check on a received gift (in the Got it tray). */
+function GotMark() {
+  return (
+    <>
+      <span aria-hidden className="mr-1.5 text-gyfte">✓</span>
+      <span className="sr-only">Got it: </span>
+    </>
   );
 }
