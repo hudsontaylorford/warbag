@@ -5,13 +5,13 @@ import { InputError } from "@/lib/errors";
 import { getList } from "@/lib/gyfte/data";
 import { claimItem } from "@/lib/gyfte/claims";
 import { createGyfteGroup, groupPage } from "@/lib/gyfte/groups";
-import { connectName, connectPending, nameOnlyLists, pendingPeople } from "@/lib/gyfte/connect";
+import { accountsOutside, connectName, connectPending, nameOnlyLists, pendingPeople } from "@/lib/gyfte/connect";
 import { addKid, myKids, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { addPlaceholderParent } from "@/lib/gyfte/placeholders";
 import { setMyName } from "@/lib/account";
 import { pool } from "@/lib/db";
 
-let hudson: Actor, avery: Actor, aunt: Actor, otherAdmin: Actor, outsider: Actor;
+let hudson: Actor, avery: Actor, aunt: Actor, otherAdmin: Actor;
 let groupId: string, accessGroupId: string;
 
 /** A name-only Christmas list in a group, shared with it, like the import makes. */
@@ -40,7 +40,6 @@ describeDb("connecting name-only lists to people", () => {
     otherAdmin = await makeUser({ isAdmin: true });
     avery = await makeUser();
     aunt = await makeUser();
-    outsider = await makeUser();
     groupId = await createGyfteGroup(hudson, "Ford Family");
     accessGroupId = (await groupPage(hudson, groupId)).accessGroupId;
     for (const p of [avery, aunt]) await addToGroup(hudson, accessGroupId, p.id);
@@ -84,7 +83,6 @@ describeDb("connecting name-only lists to people", () => {
 
     await expect(connectName(aunt, groupId, "Avery", avery.id)).rejects.toBeInstanceOf(AccessDenied);
     await expect(connectName(otherAdmin, groupId, "Avery", avery.id)).rejects.toBeInstanceOf(AccessDenied);
-    await expect(connectName(hudson, groupId, "Avery", outsider.id)).rejects.toBeInstanceOf(InputError);
 
     expect(await connectName(hudson, groupId, "avery", avery.id)).toEqual({ lists: 2 });
     expect(await owners([a, b])).toEqual([
@@ -202,6 +200,72 @@ describeDb("connecting name-only lists to people", () => {
       // Another name-only list for a year Lennox already has: refused.
       await nameOnly("Lennox F", 2025);
       await expect(connectPending(hudson, groupId, "Lennox F", { kind: "kid", kidId: lennox })).rejects.toThrow(/already has a list for 2025/);
+
+      // Later Bethany is connected by email: she's Lennox's parent and his lists are hers to edit.
+      const email = `bethany-${crypto.randomUUID().slice(0, 6)}@example.test`;
+      expect(await connectPending(hudson, groupId, "Bethany", { kind: "email", email, sendEmail: false })).toMatchObject({ kids: 1 });
+      const bethany = { id: (await userByEmail(email))!, isAdmin: false };
+      expect((await myKids(bethany)).map((k) => k.name)).toEqual(["Lennox"]);
+      for (const id of lists) expect((await getList(bethany, id)).role).toBe("manage");
+      expect(await pendingPeople(hudson, groupId)).toEqual([expect.objectContaining({ name: "Lennox F" })]);
+    });
+
+    it("never makes a second account: the same email is reused, and a same-name account is pointed out", async () => {
+      // Allison already has an account from Mosey, under her own email, and isn't in the family.
+      // (A name no earlier test used, since test rows stay between tests.)
+      const name = `Allison ${crypto.randomUUID().slice(0, 4)}`;
+      const allison = await makeUser();
+      await setMyName(allison, name);
+      const email = (await admin.query("select email from \"user\" where id = $1", [allison.id])).rows[0].email;
+      expect((await accountsOutside(hudson, groupId)).map((a) => a.id)).toContain(allison.id);
+      await expect(accountsOutside(aunt, groupId)).rejects.toBeInstanceOf(AccessDenied);
+      const list = await nameOnly(name, 2025);
+      const users = async () => Number((await admin.query(`select count(*) from "user"`)).rows[0].count);
+      const before = await users();
+
+      // Typed under a different email: refused, nothing made, unless it really is someone else.
+      const other = `allison-${crypto.randomUUID().slice(0, 6)}@example.test`;
+      await expect(connectPending(hudson, groupId, name, { kind: "email", email: other, sendEmail: false })).rejects.toThrow(
+        `${name} already has an account, under ${email}`,
+      );
+      expect(await users()).toBe(before);
+      expect(await userByEmail(other)).toBeUndefined();
+
+      // Her own email: her existing account, no new row.
+      expect(await connectPending(hudson, groupId, name, { kind: "email", email: ` ${email.toUpperCase()} `, sendEmail: false })).toMatchObject({
+        lists: 1,
+        invited: false,
+      });
+      expect(await users()).toBe(before);
+      expect((await owners([list]))[0].recipient_user_id).toBe(allison.id);
+      expect(await inGroup(allison.id)).toBe(1);
+
+      // "It's someone else" makes a new account on purpose.
+      await nameOnly(name, 2024);
+      expect(await connectPending(hudson, groupId, name, { kind: "email", email: other, sendEmail: false, someoneElse: true })).toMatchObject({ invited: true });
+      expect(await users()).toBe(before + 1);
+    });
+
+    it("connects to an account outside the family picked from the list, adding them; all or nothing", async () => {
+      const elliot = await makeUser();
+      const list = await nameOnly("Elliot", 2025);
+      // A clash refuses before anything sticks: not added to the family.
+      const clashing = await admin.query<{ id: string }>(
+        `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date) values ($1, $1, 'Elliot', 'christmas', '2025-12-25') returning id`,
+        [elliot.id],
+      );
+      await expect(connectPending(hudson, groupId, "Elliot", { kind: "user", userId: elliot.id })).rejects.toThrow(/already has a list for 2025/);
+      expect(await inGroup(elliot.id)).toBe(0);
+      await admin.query("delete from gyfte_lists where id = $1", [clashing.rows[0].id]);
+
+      expect(await connectPending(hudson, groupId, "Elliot", { kind: "user", userId: elliot.id })).toMatchObject({ lists: 1 });
+      expect(await inGroup(elliot.id)).toBe(1);
+      expect((await owners([list]))[0].recipient_user_id).toBe(elliot.id);
+      // Never a guest.
+      const guest = await makeUser();
+      await admin.query(`update "user" set "isGuest" = true where id = $1`, [guest.id]);
+      await nameOnly("Sam", 2025);
+      await expect(connectPending(hudson, groupId, "Sam", { kind: "user", userId: guest.id })).rejects.toBeInstanceOf(InputError);
     });
   });
 });

@@ -6,25 +6,31 @@ import { connectPendingAction } from "../../actions";
 import { Alert } from "@/components/ui/Alert";
 import { Field } from "@/components/ui/Field";
 
+type Account = { id: string; name: string; email: string };
+
 const and = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**
  * Admins: everyone in this family who hasn't joined, one row per name (a
  * parent without an account and lists under just their name are the same
- * person). Connect them to someone in the family, to anyone by email (an
- * account is made if needed and they're added here; nothing is emailed
- * unless you tick it), or, for lists under a kid's name, to the kid. One form
- * for the section, because a connected row leaves the list on refresh.
+ * person). Connect them to someone in the family, to someone with an
+ * account who isn't in it yet (they're added), to anyone by email (an
+ * existing account with that email is reused, never duplicated; otherwise one
+ * is made; nothing is emailed unless you tick it), or, for lists under a
+ * kid's name, to the kid. All in one transaction. One form for the section,
+ * because a connected row leaves the list on refresh.
  */
 export function PendingPeople({
   groupId,
   people,
   members,
+  outside,
   kids,
 }: {
   groupId: string;
   people: PendingPerson[];
   members: { id: string; name: string }[];
+  outside: Account[];
   kids: { id: string; name: string }[];
 }) {
   const [state, action, pending] = useActionState(connectPendingAction, {});
@@ -45,7 +51,7 @@ export function PendingPeople({
           </p>
           <ul className="divide-y divide-line border-y border-line">
             {people.map((p) => (
-              <PendingRow key={p.name.toLowerCase()} groupId={groupId} person={p} members={members} kids={kids} action={action} pending={pending} />
+              <PendingRow key={p.name.toLowerCase()} groupId={groupId} person={p} members={members} outside={outside} kids={kids} action={action} pending={pending} />
             ))}
           </ul>
         </>
@@ -58,6 +64,7 @@ function PendingRow({
   groupId,
   person: p,
   members,
+  outside,
   kids,
   action,
   pending,
@@ -65,6 +72,7 @@ function PendingRow({
   groupId: string;
   person: PendingPerson;
   members: { id: string; name: string }[];
+  outside: Account[];
   kids: { id: string; name: string }[];
   action: (form: FormData) => void;
   pending: boolean;
@@ -86,7 +94,10 @@ function PendingRow({
     ].filter(Boolean);
     return `${who} ${parts.join(" and ")}`;
   };
-  const chosen = who.startsWith("user:") ? members.find((m) => `user:${m.id}` === who)?.name : who.startsWith("kid:") ? kids.find((k) => `kid:${k.id}` === who)?.name : who === "email" ? "They" : "";
+  // Someone of this name already has an account (from Mosey, say): offer it, and warn before making another.
+  const sameName = outside.filter((a) => a.name.trim().toLowerCase() === p.name.toLowerCase());
+  const account = (id: string) => members.find((m) => m.id === id)?.name ?? outside.find((a) => a.id === id)?.name;
+  const chosen = who.startsWith("user:") ? account(who.slice(5)) : who.startsWith("kid:") ? kids.find((k) => `kid:${k.id}` === who)?.name : who === "email" ? "They" : "";
 
   return (
     <li className="py-3">
@@ -116,7 +127,16 @@ function PendingRow({
                 ))}
               </optgroup>
             )}
-            <option value="email">Someone who hasn&apos;t joined (by email)…</option>
+            {outside.length > 0 && (
+              <optgroup label="Has an account, not in this family yet">
+                {[...sameName, ...outside.filter((a) => !sameName.includes(a))].map((a) => (
+                  <option key={a.id} value={`user:${a.id}`}>
+                    {a.name ? `${a.name} · ${a.email}` : a.email}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value="email">By email…</option>
             {canBeKid && kids.length > 0 && (
               <optgroup label="A kid in this family">
                 {kids.map((k) => (
@@ -130,7 +150,26 @@ function PendingRow({
         </label>
         {who === "email" && (
           <>
-            <Field label={`${p.name}'s email`} name="email" type="email" inputMode="email" required autoComplete="off" hint="Makes their account if they don't have one and adds them to this family." />
+            <Field
+              label={`${p.name}'s email`}
+              name="email"
+              type="email"
+              inputMode="email"
+              required
+              autoComplete="off"
+              hint="Uses their account if this email has one; otherwise makes one. Adds them to this family."
+            />
+            {sameName.length > 0 && (
+              <>
+                <p className="text-sm">
+                  {p.name} already has an account, under {sameName.map((a) => a.email).join(" and ")}. If that&apos;s them, pick it from the list instead.
+                </p>
+                <label className="flex min-h-11 items-center gap-3 text-sm">
+                  <input type="checkbox" name="someoneElse" className="size-5 accent-ink" />
+                  <span>It&apos;s someone else: make a new account</span>
+                </label>
+              </>
+            )}
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" name="sendEmail" className="size-5 accent-ink" />
               <span>Email them how to sign in (leave off until you&apos;re ready to invite the family)</span>

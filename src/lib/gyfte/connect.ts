@@ -1,9 +1,11 @@
 import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
-import { AccessDenied, addToGroup, audit, requireAdmin, type Actor } from "../access";
+import { randomUUID } from "node:crypto";
+import { AccessDenied, audit, requireAdmin, type Actor } from "../access";
 import type { PoolClient } from "pg";
-import { invitePerson, normalizeEmail } from "../people";
+import { inviteEmail, normalizeEmail } from "../people";
+import { sendEmail } from "../email";
 import { claimPlaceholderIn } from "./placeholders";
 import { kidsOfFamily } from "./kids";
 
@@ -88,8 +90,22 @@ export async function pendingPeople(actor: Actor, groupId: string): Promise<Pend
 /** Who a pending person turns out to be. */
 export type ConnectTarget =
   | { kind: "user"; userId: string }
-  | { kind: "email"; email: string; sendEmail: boolean }
+  | { kind: "email"; email: string; sendEmail: boolean; someoneElse?: boolean }
   | { kind: "kid"; kidId: string };
+
+/** Real accounts outside this family an admin can connect a pending person to (never guests or sample people). */
+export async function accountsOutside(actor: Actor, groupId: string): Promise<{ id: string; name: string; email: string }[]> {
+  const group = await groupForAdmin(actor, groupId);
+  const { rows } = await pool.query<{ id: string; name: string; email: string }>(
+    `select u.id, u.name, u.email from "user" u
+     where not coalesce(u."isGuest", false)
+       and not exists (select 1 from sample_people s where s.user_id = u.id)
+       and not exists (select 1 from group_members m where m.group_id = $1 and m.user_id = u.id)
+     order by lower(coalesce(nullif(u.name, ''), u.email))`,
+    [group.access_group_id],
+  );
+  return rows;
+}
 
 type Db = Pick<PoolClient, "query">;
 
@@ -139,52 +155,90 @@ export async function connectPending(
   groupId: string,
   name: string,
   target: ConnectTarget,
-): Promise<{ who: string; kids: number; lists: number; invited: boolean }> {
+): Promise<{ who: string; kids: number; lists: number; invited: boolean; emailFailed: boolean }> {
   const group = await groupForAdmin(actor, groupId);
   const clean = name.trim();
   if (!clean) throw new InputError("Pick someone to connect.");
-  const ph = await pool.query<{ id: string; name: string }>(
-    "select id, name from gyfte_placeholder_parents where group_id = $1 and lower(name) = lower($2)",
-    [groupId, clean],
-  );
-  const placeholder = ph.rows[0] ?? null;
-  const listIds = await listsUnder(pool, groupId, clean);
-  if (!placeholder && listIds.length === 0) throw new InputError(`There's nothing under ${clean} anymore.`);
-
-  if (target.kind === "kid") return connectToKid(actor, group, clean, placeholder, target.kidId);
-
-  // Who they are: someone in the family, or anyone by email (made and added if needed).
-  let userId: string;
-  let invited = false;
-  if (target.kind === "user") {
-    userId = target.userId;
-    const inGroup = await pool.query(
-      `select 1 from group_members m join "user" u on u.id = m.user_id where m.group_id = $1 and m.user_id = $2 and not coalesce(u."isGuest", false)`,
-      [group.access_group_id, userId],
+  if (target.kind === "kid") {
+    const ph = await pool.query<{ id: string; name: string }>(
+      "select id, name from gyfte_placeholder_parents where group_id = $1 and lower(name) = lower($2)",
+      [groupId, clean],
     );
-    if (!inGroup.rowCount) throw new InputError("Pick someone in this family, or enter their email.");
-  } else {
-    const email = normalizeEmail(target.email);
-    const existing = await pool.query<{ id: string; isGuest: boolean | null }>(`select id, "isGuest" from "user" where email = $1`, [email]);
-    if (existing.rows[0]?.isGuest) throw new InputError("That email belongs to a trip guest. Use another email.");
-    // Check for clashes before making or adding anyone.
-    if (existing.rows[0]) {
-      const clash = await clashMessage(pool, existing.rows[0].id, listIds);
-      if (clash) throw new InputError(clash);
-    }
-    const made = await invitePerson(actor, { email, name: clean, sendEmail: target.sendEmail });
-    userId = made.id;
-    invited = made.created || target.sendEmail;
-    await addToGroup(actor, group.access_group_id, userId);
+    return { ...(await connectToKid(actor, group, clean, ph.rows[0] ?? null, target.kidId)), emailFailed: false };
   }
 
+  // One transaction: finding or making the account, adding them to the
+  // family and connecting. Either all of it happens or none of it does, so
+  // a failure never leaves someone added but not connected. The invite
+  // email, if asked for, goes only after it's saved.
+  let emailTo: string | null = null;
+  let created = false;
+  let userId: string;
+  let lists: string[];
+  let kids: number;
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const lists = await listsUnder(client, groupId, clean, true);
+    const ph = await client.query<{ id: string; name: string }>(
+      "select id, name from gyfte_placeholder_parents where group_id = $1 and lower(name) = lower($2) for update",
+      [groupId, clean],
+    );
+    const placeholder = ph.rows[0] ?? null;
+    lists = await listsUnder(client, groupId, clean, true);
+    if (!placeholder && lists.length === 0) throw new InputError(`There's nothing under ${clean} anymore.`);
+
+    if (target.kind === "user") {
+      // Anyone with a real account: someone in the family, or not yet (they're added).
+      const ok = await client.query(
+        `select 1 from "user" u where u.id = $1 and not coalesce(u."isGuest", false)
+         and not exists (select 1 from sample_people s where s.user_id = u.id)`,
+        [target.userId],
+      );
+      if (!ok.rowCount) throw new InputError("Pick someone from the list, or enter their email.");
+      userId = target.userId;
+    } else {
+      const email = normalizeEmail(target.email);
+      // An account with this email is always reused, never duplicated.
+      const existing = await client.query<{ id: string; isGuest: boolean | null }>(`select id, "isGuest" from "user" where email = $1 for update`, [email]);
+      if (existing.rows[0]?.isGuest) throw new InputError("That email belongs to a trip guest. Use another email.");
+      if (existing.rows[0]) {
+        userId = existing.rows[0].id;
+      } else {
+        // Someone of this name already has an account under another email: probably them.
+        if (!target.someoneElse) {
+          const same = await client.query<{ email: string }>(
+            `select u.email from "user" u where lower(trim(u.name)) = lower($1) and not coalesce(u."isGuest", false)
+             and not exists (select 1 from sample_people s where s.user_id = u.id) order by u."createdAt" limit 1`,
+            [clean],
+          );
+          if (same.rows[0]) {
+            throw new InputError(
+              `${clean} already has an account, under ${same.rows[0].email}. Pick them from the list, or tick "It's someone else" to make a new account.`,
+            );
+          }
+        }
+        const made = await client.query<{ id: string; created: boolean }>(
+          `insert into "user" ("id", "name", "email", "emailVerified", "updatedAt")
+           values ($1, $2, $3, true, now())
+           on conflict ("email") do update set "email" = excluded."email"
+           returning id, (xmax = 0) as created`,
+          [randomUUID(), clean.slice(0, 80), email],
+        );
+        userId = made.rows[0].id;
+        created = made.rows[0].created;
+        if (created) await audit(client, actor.id, "person.invite", `user/${userId}`, { email });
+      }
+      if (target.sendEmail) emailTo = email;
+    }
+
     const clash = await clashMessage(client, userId, lists);
     if (clash) throw new InputError(clash);
-    const kids = placeholder ? await claimPlaceholderIn(client, actor, placeholder.id, userId) : 0;
+    const added = await client.query("insert into group_members (group_id, user_id) values ($1, $2) on conflict do nothing", [
+      group.access_group_id,
+      userId,
+    ]);
+    if (added.rowCount) await audit(client, actor.id, "group.add", `group/${group.access_group_id}`, { userId });
+    kids = placeholder ? await claimPlaceholderIn(client, actor, placeholder.id, userId) : 0;
     if (lists.length) {
       await client.query(`update gyfte_lists set owner_id = $2, recipient_user_id = $2, updated_at = now() where id = any($1::uuid[])`, [
         lists,
@@ -202,16 +256,28 @@ export async function connectPending(
       kids,
       lists: lists.length,
       byEmail: target.kind === "email",
+      created,
     });
     await client.query("commit");
-    const who = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
-    return { who: who.rows[0]?.name || who.rows[0]?.email || clean, kids, lists: lists.length, invited };
   } catch (err) {
     await client.query("rollback");
     throw err;
   } finally {
     client.release();
   }
+
+  let emailFailed = false;
+  if (emailTo) {
+    try {
+      const inviter = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [actor.id]);
+      await sendEmail({ to: emailTo, ...inviteEmail(inviter.rows[0]?.name || inviter.rows[0]?.email || "Someone", emailTo) });
+    } catch (err) {
+      console.error("invite email after connect failed", err);
+      emailFailed = true;
+    }
+  }
+  const who = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
+  return { who: who.rows[0]?.name || who.rows[0]?.email || clean, kids, lists: lists.length, invited: created || emailTo !== null, emailFailed };
 }
 
 /** A name's lists become a kid's (Lennox's lists, filed under just his name, move to Lennox). */

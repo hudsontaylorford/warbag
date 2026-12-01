@@ -333,7 +333,7 @@ export async function connectPendingAction(_: FormState, form: FormData): Promis
     const name = text(form, "name");
     const who = text(form, "who");
     const target: ConnectTarget = who === "email"
-      ? { kind: "email", email: text(form, "email"), sendEmail: form.get("sendEmail") === "on" }
+      ? { kind: "email", email: text(form, "email"), sendEmail: form.get("sendEmail") === "on", someoneElse: form.get("someoneElse") === "on" }
       : who.startsWith("kid:")
         ? { kind: "kid", kidId: who.slice(4) }
         : { kind: "user", userId: who.replace(/^user:/, "") };
@@ -342,7 +342,10 @@ export async function connectPendingAction(_: FormState, form: FormData): Promis
       r.kids > 0 ? `parent of ${r.kids} ${r.kids === 1 ? "kid" : "kids"}` : "",
       r.lists > 0 ? `${r.lists} ${r.lists === 1 ? "list" : "lists"}` : "",
     ].filter(Boolean);
-    return `Connected ${name} to ${r.who}${parts.length ? ` (${parts.join(", ")})` : ""}.${target.kind === "email" && !target.sendEmail ? " Nothing was emailed." : ""}`;
+    const note = target.kind === "email" && target.sendEmail
+      ? r.emailFailed ? " The invite email didn't send; send it again from People." : ""
+      : target.kind === "kid" ? "" : " Nothing was emailed.";
+    return `Connected ${name} to ${r.who}${parts.length ? ` (${parts.join(", ")})` : ""}.${note}`;
   }, "Only admins in this family can connect people.");
 }
 

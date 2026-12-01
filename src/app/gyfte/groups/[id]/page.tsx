@@ -16,7 +16,7 @@ import { StartMyList } from "./StartMyList";
 import { GyfteNav } from "../../GyfteNav";
 import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
-import { pendingPeople } from "@/lib/gyfte/connect";
+import { accountsOutside, pendingPeople } from "@/lib/gyfte/connect";
 import { PendingPeople } from "./PendingPeople";
 import { Placeholders } from "./Placeholders";
 import { claimablePlaceholders } from "@/lib/gyfte/placeholders";
@@ -55,6 +55,7 @@ export default async function GroupPage({
   const requests = actor.isAdmin && !previewName && !page.isSample ? await joinRequests(actor, page.id) : [];
   // Admins: everyone who hasn't joined, one row per name. Others: parents of kids they can connect.
   const pending = actor.isAdmin && !previewName && !page.isSample ? await pendingPeople(actor, page.id) : [];
+  const outside = pending.length > 0 ? await accountsOutside(actor, page.id) : [];
   const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
   const members = page.christmas.filter((r) => r.userId).map((r) => ({ id: r.userId!, name: r.name }));
 
@@ -179,7 +180,7 @@ export default async function GroupPage({
             <div className="mt-4 flex flex-col gap-8">
         {actor.isAdmin && !page.isSample && <JoinRequests requests={requests} />}
         {actor.isAdmin && !page.isSample ? (
-          <PendingPeople groupId={page.id} people={pending} members={members} kids={(adminKids?.kids ?? []).map((k) => ({ id: k.id, name: k.name }))} />
+          <PendingPeople groupId={page.id} people={pending} members={members} outside={outside} kids={(adminKids?.kids ?? []).map((k) => ({ id: k.id, name: k.name }))} />
         ) : (
           <Placeholders placeholders={placeholders} members={members} />
         )}
