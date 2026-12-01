@@ -1,9 +1,9 @@
 # Status
 
-**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24). On Dec 1 Hudson picked Ask to join, and Instinct confirmed the trip tidy-up and the sender name on live; the rest of the checks are Hudson's. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 99).
+**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24). On Dec 1 Hudson picked Ask to join, and Instinct confirmed the trip tidy-up and the sender name on live; the rest of the checks are Hudson's. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson; Jot's board was rebuilt toward the old Stickies on Dec 1 (PRs 98 to 112). Everything below is live at https://warbag.rodeo (last change: PR 112).
 
 - **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md. **Starting a new chat:** CLAUDE.md, "Starting a new chat".
-- **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
+- **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); Jot: **WRB-20261201-02** (the board toward the old Stickies, snooze, texting on hold; PRs 98 to 112); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
 
 ## Mosey trial: checks before it (updated Dec 1)
 
@@ -90,19 +90,21 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### Live
 - **Native app at /jot** (PR 76, 2026-11-25): the old Stickies, renamed. Notes with colours and labels (Important, Urgent, Later), your own order or By label, a 30-day Trash, Import from Stickies. For Hudson and anyone he ticks it for under People → Apps; notes are private to their owner.
-- **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now).
-- **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
+- **The board, rebuilt toward the old Stickies** (Hudson's screenshot and four steps, 2026-12-01; old layout in warbag's calm look):
+  - **The card** (PR 102): the label as a tab on the top edge, × to move to the Trash, colour dots, a red corner when due; one column on a phone, 2 on tablet, 3 on desktop.
+  - **Writing on the card** (PR 108): tap the text to write; Reminder and Label open inside the card; New note adds an empty card on top (dropped if left empty). The note's own page stays for reminder emails and old links.
+  - **Sizes and fonts** (PR 111): Style sets Normal, Wide or Tall and Plain, Typewriter or Handwriting. Migration `0030_jot_style.sql` (existing notes are Normal and Plain).
+  - **Drag to reorder** (PR 112): drag a note by its tab (··· when unlabelled); **Tidy up** closes gaps left by wide notes; Reorder stays for tap and keyboard.
+- **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now; an outside scheduler is the fix if that changes).
+- **Snooze** (PR 98): a due note offers In an hour, Tomorrow at 9 AM or No reminder (on the card under Reminder, and on the note's page, where the email links).
 - **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
-- **The card** (2026-12-01, first step toward the old Stickies board): label tabs on the top edge, × to move to the Trash, colour dots on each card, a red corner when due; one column on a phone, 3 on desktop.
-- **Edit in place** (2026-12-01): notes are written on the board. Tap the text to write; Reminder and Label open inside the card; New note adds an empty card on top.
-- **Sizes and fonts** (2026-12-01): Style on a note sets Normal, Wide or Tall and Plain, Typewriter or Handwriting. Migration `0030_jot_style.sql` runs on deploy.
-- **Drag to reorder** (2026-12-01): drag a note by its tab; **Tidy up** closes gaps left by wide notes; Reorder stays for tap and keyboard.
 
 ### Left (Hudson)
-1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
+1. **Try it on your phone in Safari:** write on a card with the keyboard up, drag a note by its tab with a finger, set Wide or Handwriting, and set a reminder a few minutes ahead (expect the email hours late, see above). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; the board steps toward the old Stickies are done (Hudson, 2026-12-01); the rest of its roadmap is in docs/JOT.md.
+- The board steps are done. The rest of Jot's roadmap is in docs/JOT.md: share a note or a set with a person or group, search, and (parked) notes that run an action at a time. Texting waits for shared texting.
+- **For the main Warbag chat** (shared code, not changed here): the shared header is `max-w-2xl`, narrower than the Jot board on desktop.
 
 ## Gyfte
 
