@@ -2,6 +2,12 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
+
+Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
+
+- **Non-admins who add a kid become that kid's parent.** The form says "You'll be this kid's parent. Not your kid? Ask an admin to add them."
+
 ## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
 
 Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the picture route worked when opened directly. Shops refuse pictures shown on someone else's page.
