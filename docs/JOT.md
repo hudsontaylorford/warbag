@@ -44,14 +44,14 @@ Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `d
 
 ## What changed from Stickies, and why
 
-- **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape, tilt or handwriting fonts. Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
+- **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape texture, tilt or handwriting fonts. Since 2026-12-01 the board moves back toward the old layout in that calm look: label tabs on the top edge, × and colour dots on each card, a red corner when due (docs/DESIGN.md). Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
 - **Editing on its own page** (tap a note) instead of in place on the board: one big text box on a phone, and the colour, label and reminder below it. Board cards stay readable.
 - **Left out on purpose:** four fonts, three sizes / the 2x2 grid with free cells, Tidy up, kanban drag and editable column names. "By label" covers the kanban view. Any can come back if missed.
 - **Buddy adding notes by text** isn't part of warbag. An assistant could add notes later through its own account (CLAUDE.md, assistant access) if Hudson wants it.
 
 ## Roadmap (each needs Hudson's go)
 
-1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, with a screenshot of the old app as "the UX we need to start working towards"): plan and steps to be agreed with Hudson.
+1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~ (done 2026-12-01), **edit in place** on the card everywhere (reminder, label on the card too), **sizes and fonts** (fixed wide or tall sizes, not free resizing; sans, typewriter, handwriting), **drag to reorder** by the tab, plus Tidy up.
 2. **Texting reminders:** on hold until shared texting exists (see Reminders).
 3. Share a note or a set of notes with a person or group (warbag's grants: view, contribute).
 4. Search across notes.

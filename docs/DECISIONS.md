@@ -28,6 +28,7 @@ Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the pict
 - **The GitHub schedule stays** for now even though it runs every 5 to 9 hours, not every 5 minutes. An outside scheduler is the fix if reminders need to be on time.
 - **Texting is on hold** ("we need to adapt texting for other projects"): built once for warbag and Hudson's other projects first, then Jot uses it. Supersedes "texting kept for later" (2026-11-25) as the next step.
 - **Board direction:** Hudson shared a screenshot of the old Stickies board as "the UX we need to start working towards" (labels as tabs on the note, editing and controls on the card, colour dots, larger and wider notes, a choice of font). This reopens "No tape, tilt, shadows or handwriting fonts" and "a note opens on its own page" (2026-11-25, DESIGN.md); the exact steps are agreed with Hudson before anything changes.
+- **Steps agreed** (Hudson, same day): **old layout, calm look**: label tabs on the top edge, × and colour dots on each card, a soft shadow, a red corner when due; flat paper, no tilt or tape texture. **Edit on the card, everywhere** (a phone board goes to one column so cards are wide enough to type in). **First step: the card**, then edit in place, then sizes and fonts, then drag to reorder; each its own PR, each reviewed before the next. Supersedes "No tape, tilt, shadows" and the phone's 2-column board (2026-11-25).
 
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 
