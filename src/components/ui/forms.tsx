@@ -9,7 +9,7 @@ import { Alert } from "./Alert";
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 /** Result line under a form: "Saved ✓" only after the server confirms. */
-function Result({ state, pending }: { state: FormState; pending: boolean }) {
+export function Result({ state, pending }: { state: FormState; pending: boolean }) {
   if (pending) return null;
   if (state.error) return <Alert>{state.error}</Alert>;
   if (state.ok)

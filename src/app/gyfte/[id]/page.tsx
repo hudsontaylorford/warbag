@@ -17,6 +17,8 @@ import { ListSettings } from "./ListSettings";
 import { ShareSection } from "./ShareSection";
 import { sharingFor } from "@/lib/gyfte/sharing";
 import { siteUrl } from "@/lib/site";
+import { moveTargets } from "@/lib/gyfte/move";
+import { MoveList } from "./MoveList";
 import { bringForwardAction, copyForwardAction, deleteListAction } from "../actions";
 
 export const metadata: Metadata = { title: "List · Gyfte" };
@@ -54,6 +56,8 @@ export default async function ListPage({
   const canEdit = canManage && (!list.past || editHistory);
   const hidden: Record<string, string> = editHistory ? { history: "1" } : {};
   const copyYear = !previewName && list.canCopyForward ? copyTargetYear(list.occasion, list.occasionDate) : null;
+  // Admins in the list's family may say it's for someone else.
+  const move = me.isAdmin && !previewName && list.groupId ? await moveTargets(me, list.id).catch(() => null) : null;
   const wanted = list.items.filter((i) => !i.receivedAt);
   const received = list.items.filter((i) => i.receivedAt);
   const previous = canEdit && !list.past && list.items.length === 0 ? await previousItems(actor, list.id) : null;
@@ -188,6 +192,17 @@ export default async function ListPage({
                   hidden={hidden}
                 />
               </Section>
+            </div>
+          </details>
+        )}
+        {move && (
+          <details>
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">Move to someone else</summary>
+            <div className="mt-4 flex flex-col gap-2">
+              <p className="text-sm text-soft">
+                For a list filed under the wrong person. Its gifts, claims and date stay; who can edit it follows the new person.
+              </p>
+              <MoveList listId={list.id} current={move.current} targets={move.targets} />
             </div>
           </details>
         )}

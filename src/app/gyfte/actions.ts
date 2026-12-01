@@ -24,6 +24,8 @@ import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink
 import { addKid, addKidParent, deleteKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
 import { connectName } from "@/lib/gyfte/connect";
+import { moveList } from "@/lib/gyfte/move";
+import { addPlaceholderParent, claimPlaceholder, removePlaceholderParent } from "@/lib/gyfte/placeholders";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 /** Set only by forms shown in Edit history mode. */
@@ -277,6 +279,27 @@ export async function deleteKidAction(_: FormState, form: FormData): Promise<For
   }, "Only the kid's parents can delete them.");
 }
 
+export async function addPlaceholderParentAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await addPlaceholderParent(actor, text(form, "groupId"), text(form, "kidId"), text(form, "name"));
+    return "Parent added";
+  }, "Only the kid's parents can change their parents.");
+}
+
+export async function removePlaceholderParentAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await removePlaceholderParent(actor, text(form, "id"), text(form, "placeholderId"));
+    return "Parent removed";
+  }, "Only the kid's parents can change their parents.");
+}
+
+export async function claimPlaceholderAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    const { name, kids } = await claimPlaceholder(actor, text(form, "id"), text(form, "userId"));
+    return `Connected ${name}. They're now a parent of ${kids} ${kids === 1 ? "kid" : "kids"}.`;
+  }, "Only an admin or the kids' parents can connect this.");
+}
+
 export async function startKidListAction(_: FormState, form: FormData): Promise<FormState> {
   let id = "";
   const state = await runAction(async (actor) => {
@@ -303,4 +326,11 @@ export async function connectNameAction(_: FormState, form: FormData): Promise<F
     const { lists } = await connectName(actor, text(form, "id"), name, text(form, "userId"));
     return `Connected ${lists} ${lists === 1 ? "list" : "lists"} for ${name}.`;
   });
+}
+
+export async function moveListAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    const { name } = await moveList(actor, text(form, "id"), text(form, "to"), text(form, "name"));
+    return `Moved. This list is now for ${name}.`;
+  }, "Only admins in this family can move lists.");
 }

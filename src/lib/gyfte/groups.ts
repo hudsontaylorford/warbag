@@ -102,6 +102,8 @@ export type GroupRowView = {
   joint?: boolean;
   /** Shown indented under the row above (kids and joint lists). */
   nested?: boolean;
+  /** A parent without an account yet (their kids are nested under them). */
+  placeholder?: boolean;
   /** The viewer is this kid's parent, so they may start the kid's list. */
   canStart?: boolean;
 };
@@ -199,25 +201,18 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
     );
     for (const r of lk.rows) listKids.set(r.list_id, r.kids);
   }
-  const kids = await kidsOfMembers(group.access_group_id, group.is_sample);
+  const kids = await kidsOfMembers(group.access_group_id, group.is_sample, group.id);
   const memberIds = members.rows.map((m) => m.id);
   const placed = new Set<string>();
   const jointShown = new Set<string>();
   const christmas: GroupRowView[] = [];
 
-  for (const m of members.rows) {
-    const own = christmasLists.find((l) => l.recipient_user_id === m.id);
-    if (own) placed.add(own.id);
-    christmas.push({
-      name: displayName(m.name, m.email),
-      userId: m.id,
-      isYou: m.id === viewer?.id,
-      list: own ? view(own) : null,
-      latest: own ? null : latestOf((l) => l.recipient_user_id === m.id),
-    });
+  // Kids appear once: under their placeholder parent in this group if they
+  // have one (a parent without an account yet), else their first parent in it.
+  const homeOf = (k: (typeof kids)[number]) =>
+    k.placeholders[0] ? `ph:${k.placeholders[0].id}` : (k.parentIds.find((p) => memberIds.includes(p)) ?? null);
 
-    // Kids appear once, under their first parent who is in this group.
-    const theirKids = kids.filter((k) => k.parentIds.find((p) => memberIds.includes(p)) === m.id);
+  const pushKids = (theirKids: typeof kids) => {
     for (const k of theirKids) {
       const list = christmasLists.find((l) => (listKids.get(l.id) ?? []).join(",") === k.id);
       if (list) placed.add(list.id);
@@ -259,6 +254,26 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
         });
       }
     }
+  };
+
+  for (const m of members.rows) {
+    const own = christmasLists.find((l) => l.recipient_user_id === m.id);
+    if (own) placed.add(own.id);
+    christmas.push({
+      name: displayName(m.name, m.email),
+      userId: m.id,
+      isYou: m.id === viewer?.id,
+      list: own ? view(own) : null,
+      latest: own ? null : latestOf((l) => l.recipient_user_id === m.id),
+    });
+    pushKids(kids.filter((k) => homeOf(k) === m.id));
+  }
+  // Parents without an account yet, with their kids.
+  const placeholders = new Map<string, string>();
+  for (const k of kids) if (k.placeholders[0]) placeholders.set(k.placeholders[0].id, k.placeholders[0].name);
+  for (const [id, name] of [...placeholders].sort((x, y) => x[1].localeCompare(y[1]))) {
+    christmas.push({ name, userId: null, isYou: false, list: null, latest: null, placeholder: true });
+    pushKids(kids.filter((k) => homeOf(k) === `ph:${id}`));
   }
   // Anything else filed here (name-only lists, people not in the group).
   for (const l of christmasLists) {

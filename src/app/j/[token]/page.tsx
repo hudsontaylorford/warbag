@@ -65,7 +65,7 @@ export default async function FamilyLinkPage({
             {r.latest.year} list ›
           </Link>
         ) : (
-          <span className="text-sm text-soft">No list yet</span>
+          <span className="text-sm text-soft">{r.placeholder ? "No account yet" : "No list yet"}</span>
         )}
       </div>
       {r.userId && thisYear && <ThisIsMe token={token} userId={r.userId} from={from} />}
