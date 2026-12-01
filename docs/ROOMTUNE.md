@@ -127,9 +127,12 @@ Each item needs Hudson's go. Roughly in order of value; each says what it fixes.
 
 ### Next
 
-Hudson moved the recorder ahead of the quick test (2026-12-01). The browser version is done (above); the native one is next.
+**Paused (Hudson, 2026-12-01).** Hudson moved the recorder ahead of the quick test; the browser version is done (above).
+The native one is on hold because Hudson isn't building Swift now. When Room Tuner resumes: Hudson tries "Record on this
+phone" in iPhone Safari (does it ask for the mic, does it say voice processing is off, does a round match Voice Memos
+at the same spots), then pick item 0 or 1.
 
-0. **Unprocessed iPhone recorder, native.** See the section below. Biggest accuracy win left for phone-only users.
+0. **Unprocessed iPhone recorder, native.** On hold (no Swift for now). See the section below. Biggest accuracy win left for phone-only users.
 1. **Quick test (replaces today's Round 1 / Round 2 routine).** See "Measurement tests" below. Small build, fixes the
    biggest weakness found so far: EQ effects were never measured with the mic standing still.
 2. **Phone mic correction from one calibrated session.** Record the same pink noise at the same spot with the iPhone

@@ -84,7 +84,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 1. **Try it on your phone in Safari**, including a Voice Memos upload, Fill from a screenshot and **Record on this phone** (automated tests use Chromium with a simulated mic; screenshot reading has no automated test because it calls Claude). For the recorder: does Safari ask for the mic, does it say voice processing is off, and does a round recorded here look like one from Voice Memos at the same spots? Done on 2026-11-25: imported the old setups, made the old claude.ai page private.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/ROOMTUNE.md; next is the native iPhone recorder (measurement mode, the real accuracy win), then the quick test.
+- **Paused** (Hudson, 2026-12-01). The native iPhone recorder (measurement mode, the real accuracy win) is on hold: no Swift for now. When Room Tuner resumes: your Safari try above, then the quick test or the native recorder. Roadmap in docs/ROOMTUNE.md.
 
 ## Jot (sticky notes)
 
