@@ -57,7 +57,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## warbag (the hub) and accounts
 
 ### Live
-- **Deploys** (PR 115): production builds took 25 to 40 minutes, waiting on the database lock held through Neon's pooled connection (PR 109's log: 39m41s before `migrate: owner account ok`, 14s of build). The build's database step now uses `DATABASE_URL_UNPOOLED` on Vercel and releases the lock. Expected: about a minute per production deploy.
+- **Deploys** (PR 115): production builds took 25 to 40 minutes, waiting on the database lock held through Neon's pooled connection (PR 109's log: 39m41s before `migrate: owner account ok`, 14s of build). The build's database step now uses `DATABASE_URL_UNPOOLED` on Vercel and releases the lock. PR 115's own deploy still took 28 minutes (merged 17:03:53 UTC, live 17:31:45), waiting once for the lock the old script left; the next deploy is the test.
 - **Launcher, "Masthead"** (PR 67): navy field, a big cream "Hi, Hudson", app names only under **Apps** and **Other sites** (Chirk, Crewmaxxing ↗). Two columns on desktop.
 - **App first** (2026-11-27): only admins, people managers and people with two or more apps see warbag (the header link, the launcher). Everyone else sees just their app: signing in lands there; tab titles, tab icons (M, G, R, J), share pages, the sign-in page and emails name the app. Emails come from "Hudson" at `warbag@chirk.fyi`.
 - **Letters:** each page's header shows its place's letter, bare, in ember (G Gyfte, M Mosey, R Room Tuner, J Jot, P People, A Account); W is warbag itself.
