@@ -4,7 +4,7 @@
  * Apple Lossless is decoded here (Chrome and Firefox can't); everything
  * else goes through the browser's own decoder.
  */
-import { AnalysisError, analyze } from "./dsp";
+import { AnalysisError, analyze, type Analysis } from "./dsp";
 import { decode as decodeAlac, demux } from "./alac";
 import type { RoundFile } from "./setup";
 
@@ -34,6 +34,25 @@ function codecOf(buf: ArrayBuffer, name: string): string {
   }
 }
 
+/**
+ * One analyzed recording as a round's file, with plain notes about
+ * anything off. Null file when it's too short to use.
+ */
+export function checkRecording(name: string, r: Analysis, codec: string): { file: RoundFile | null; notes: string[] } {
+  const notes: string[] = [];
+  if (r.seconds < 10) return { file: null, notes: [`${name} is only ${Math.round(r.seconds)} seconds, so it was skipped. Record at least 30 seconds.`] };
+  const keptPct = Math.round((r.kept / r.total) * 100);
+  if (r.seconds < 25) notes.push(`${name} is short. 30 seconds gives a steadier result.`);
+  if (keptPct < 60) notes.push(`${name} had a lot of level jumps, so much of it was skipped. Record again if the speaker volume was changing.`);
+  if (r.peakDb > -1) notes.push(`${name} may be clipping. Turn the speaker down a little.`);
+  if (codec === "Compressed")
+    notes.push(`${name} was recorded as Compressed. That's fine for this, but Lossless is a little more accurate. The setting is on the phone that recorded.`);
+  return {
+    file: { name: name.slice(0, 120), seconds: Math.round(r.seconds), keptPct, codec, rec: Math.round(r.medDb * 10) / 10, levels: r.levels.map((v) => Math.round(v * 100) / 100) },
+    notes,
+  };
+}
+
 /** Analyzes each file; returns the usable ones and plain notes about the rest. */
 export async function analyzeFiles(files: File[], onProgress: (text: string) => void): Promise<{ results: RoundFile[]; problems: string[] }> {
   const results: RoundFile[] = [];
@@ -58,25 +77,9 @@ export async function analyzeFiles(files: File[], onProgress: (text: string) => 
         const ab = await browserDecode(raw.slice(0));
         pcm = { x: ab.getChannelData(0), sr: ab.sampleRate };
       }
-      const r = analyze(pcm.x, pcm.sr);
-      const keptPct = Math.round((r.kept / r.total) * 100);
-      if (r.seconds < 10) {
-        problems.push(`${f.name} is only ${Math.round(r.seconds)} seconds, so it was skipped. Record at least 30 seconds.`);
-        continue;
-      }
-      results.push({
-        name: f.name.slice(0, 120),
-        seconds: Math.round(r.seconds),
-        keptPct,
-        codec,
-        rec: Math.round(r.medDb * 10) / 10,
-        levels: r.levels.map((v) => Math.round(v * 100) / 100),
-      });
-      if (r.seconds < 25) problems.push(`${f.name} is short. 30 seconds gives a steadier result.`);
-      if (keptPct < 60) problems.push(`${f.name} had a lot of level jumps, so much of it was skipped. Record again if the speaker volume was changing.`);
-      if (r.peakDb > -1) problems.push(`${f.name} may be clipping. Turn the speaker down a little.`);
-      if (codec === "Compressed")
-        problems.push(`${f.name} was recorded as Compressed. That's fine for this, but Lossless is a little more accurate. The setting is on the phone that recorded.`);
+      const checked = checkRecording(f.name, analyze(pcm.x, pcm.sr), codec);
+      problems.push(...checked.notes);
+      if (checked.file) results.push(checked.file);
     } catch (err) {
       const code = err instanceof AnalysisError ? err.code : "";
       problems.push(

@@ -18,7 +18,8 @@ export type SetupBand = Band & {
   max?: number;
 };
 
-export type Mic = "phone" | "app" | "cal";
+/** "browser": the phone's mic, recorded on Room Tuner's own page (Safari still processes it). */
+export type Mic = "phone" | "browser" | "app" | "cal";
 
 export type Position = { dist: number | null; height: number | null; on: string };
 
@@ -73,6 +74,7 @@ export const DEFAULT_TARGET: TargetSettings = { tilt: -0.8, bass: 2, treble: 0, 
 export const KINDS: Record<BandType, string> = { lowshelf: "Bass shelf", peak: "Peak", highshelf: "Treble shelf" };
 export const MIC_LABELS: Record<Mic, string> = {
   phone: "iPhone mic (Voice Memos)",
+  browser: "iPhone mic, recorded here",
   app: "Measurement app with mic correction",
   cal: "Calibrated measurement mic",
 };
@@ -281,7 +283,7 @@ export function analyze(s: Setup, roundId: string | null): Analysis {
   const duringCurve = eqCurve(s.bands, during, GRID);
   const room = recorded.map((v, k) => v - duringCurve[k]);
   const target = targetCurve(t, GRID);
-  const lowTrust = !!round && round.mic === "phone";
+  const lowTrust = !!round && (round.mic === "phone" || round.mic === "browser");
   const raw = fit(GRID, room, target, s.bands, { range: Math.max(-s.min, s.max), bounds: boundsOf(s), maxBoost: t.maxBoost, step: s.step, lowTrust });
   const followUp = !!round && during.some((v) => v);
   const gains = followUp ? raw.map((g, i) => snap(s, (during[i] || 0) + 0.5 * (g - (during[i] || 0)), i)) : raw;
@@ -413,7 +415,7 @@ function cleanFile(v: unknown): RoundFile | null {
     name: str(f.name, 120) || "Recording",
     seconds: clamp(Math.round(num(f.seconds) ?? 0), 0, 3600),
     keptPct: clamp(Math.round(num(f.keptPct) ?? 100), 0, 100),
-    codec: ["Lossless", "Compressed", "WAV"].includes(f.codec as string) ? (f.codec as string) : "",
+    codec: ["Lossless", "Compressed", "WAV", "Recorded here"].includes(f.codec as string) ? (f.codec as string) : "",
     rec: rec == null ? null : roundTo(clamp(rec, -200, 10), 1),
     levels: (levels as number[]).map((x) => roundTo(clamp(x, -120, 120), 2)),
   };
@@ -434,7 +436,7 @@ function cleanRound(v: unknown, s: Pick<Setup, "bands" | "min" | "max" | "step">
     n: clamp(Math.round(num(r.n) ?? 1), 1, 1000),
     date: date(r.date),
     eqDuring: gainsFor(r.eqDuring, s),
-    mic: r.mic === "app" || r.mic === "cal" ? r.mic : "phone",
+    mic: r.mic === "browser" || r.mic === "app" || r.mic === "cal" ? r.mic : "phone",
     vol: str(r.vol, 20),
     spl: spl == null ? null : clamp(Math.round(spl), 0, 150),
     pos: r.pos ? cleanPosition(r.pos) : null,

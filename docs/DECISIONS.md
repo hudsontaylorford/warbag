@@ -2,6 +2,13 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Room Tuner: the recorder comes first, starting in the browser (Hudson)
+
+- **Order:** the unprocessed iPhone recorder moves ahead of the quick test in Room Tuner's roadmap (docs/ROOMTUNE.md). This lifts "the unprocessed iPhone recorder stays out of scope" (2026-11-23).
+- **Browser version first:** "Record on this phone" in step 2 records each spot on the setup's own page, so Phone B skips Voice Memos and the upload. It asks the browser to turn off echo cancellation, noise suppression and auto gain, and says plainly if the browser didn't. It is a convenience, not an accuracy upgrade: a web page can't pick iOS's measurement mode, so the mic's bass filter still applies and these rounds get the same bass caution as Voice Memos.
+- **Same privacy as uploads:** audio stays on the phone; only the 55 numbers per spot are kept. Spots not yet saved as a round stay in that browser only (numbers, never audio) until saved or discarded.
+- Rounds and recordings made this way are labeled "iPhone mic, recorded here" and "Recorded here". The native Swift recorder (measurement mode) is still the next step for real accuracy and needs its own go.
+
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 
 Follow-ups to WRB-20261130-02 after PRs 92 to 94, from Hudson's list.
@@ -189,7 +196,7 @@ Hudson resumed Room Tuner after Mosey's build work (Mosey's remaining steps are 
 - **Saving:** the page saves the whole setup a moment after each change, one save at a time, and says "Saved to your account" only after the server confirms. A failed save keeps the change on the page with Try again.
 - **Import:** Room Tuner's export file adds its setups as new ones (copies, never overwrites), all or nothing.
 - **Reading an EQ screenshot** uses the Anthropic key Mosey's receipts already use; the image isn't kept, 20 reads per person per hour. Without the key the button is hidden.
-- Room Tuner's measurement notes and its own roadmap live in `docs/ROOMTUNE.md`. The unprocessed iPhone recorder stays out of scope.
+- Room Tuner's measurement notes and its own roadmap live in `docs/ROOMTUNE.md`. The unprocessed iPhone recorder stays out of scope (superseded 2026-12-01: the recorder comes first).
 
 ## 2026-11-23 · Mosey cleanup
 
