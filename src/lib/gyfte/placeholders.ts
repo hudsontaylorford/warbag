@@ -2,6 +2,7 @@ import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, audit, type Actor } from "../access";
+import { canManageKid } from "./kids";
 
 /**
  * Placeholder parents: a kid's parent who has no account yet, named in one
@@ -22,12 +23,6 @@ function cleanName(raw: string): string {
   return name;
 }
 
-async function isParent(userId: string, kidId: string): Promise<boolean> {
-  if (!UUID.test(kidId)) return false;
-  const { rowCount } = await pool.query("select 1 from gyfte_kid_parents where kid_id = $1 and user_id = $2", [kidId, userId]);
-  return (rowCount ?? 0) > 0;
-}
-
 /** A real (not sample) group the person is in. */
 async function memberGroup(actor: Actor, groupId: string): Promise<{ id: string; access_group_id: string }> {
   if (!UUID.test(groupId)) throw new AccessDenied();
@@ -41,9 +36,9 @@ async function memberGroup(actor: Actor, groupId: string): Promise<{ id: string;
   return rows[0];
 }
 
-/** Names a parent without an account for your kid, in this group. Reuses the name if it's already there. */
+/** Names a parent without an account for a kid (yours, or any kid for an admin), in this group. Reuses the name if it's already there. */
 export async function addPlaceholderParent(actor: Actor, groupId: string, kidId: string, name: string): Promise<string> {
-  if (!(await isParent(actor.id, kidId))) throw new AccessDenied();
+  if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   const group = await memberGroup(actor, groupId);
   const clean = cleanName(name);
   const { rows } = await pool.query<{ id: string }>(
@@ -60,9 +55,21 @@ export async function addPlaceholderParent(actor: Actor, groupId: string, kidId:
   return rows[0].id;
 }
 
-/** Takes a placeholder parent off your kid. A placeholder with no kids left goes away. */
+/**
+ * Takes a placeholder parent off a kid (yours, or any kid for an admin). A
+ * kid with no parent who has an account keeps at least one placeholder. A
+ * placeholder with no kids left goes away.
+ */
 export async function removePlaceholderParent(actor: Actor, kidId: string, placeholderId: string): Promise<void> {
-  if (!(await isParent(actor.id, kidId)) || !UUID.test(placeholderId)) throw new AccessDenied();
+  if (!(await canManageKid(actor, kidId)) || !UUID.test(placeholderId)) throw new AccessDenied();
+  const left = await pool.query<{ parents: number; placeholders: number }>(
+    `select (select count(*)::int from gyfte_kid_parents where kid_id = $1) as parents,
+       (select count(*)::int from gyfte_kid_placeholder_parents where kid_id = $1 and placeholder_id <> $2) as placeholders`,
+    [kidId, placeholderId],
+  );
+  if (left.rows[0].parents === 0 && left.rows[0].placeholders === 0) {
+    throw new InputError("A kid needs at least one parent. Add the right parent first, then remove this one.");
+  }
   const { rowCount } = await pool.query("delete from gyfte_kid_placeholder_parents where kid_id = $1 and placeholder_id = $2", [
     kidId,
     placeholderId,
@@ -135,6 +142,15 @@ export async function claimPlaceholder(actor: Actor, placeholderId: string, user
          on conflict (kid_id, user_id) do update set added_at = excluded.added_at`,
         [kid_id, userId],
       );
+      // Lists an admin kept while the kid had no parent with an account become theirs.
+      await client.query(
+        `update gyfte_lists l set owner_id = $2, updated_at = now()
+         where l.id in (select list_id from gyfte_list_kids where kid_id = $1) and l.owner_id <> $2
+           and not exists (select 1 from gyfte_list_kids o join gyfte_kid_parents p on p.kid_id = o.kid_id
+                           where o.list_id = l.id and p.user_id = l.owner_id)`,
+        [kid_id, userId],
+      );
+      await client.query("delete from item_grants where app = 'gyfte' and item_type = 'list' and user_id = $2 and item_id in (select list_id::text from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id where lk.kid_id = $1 and l.owner_id = $2)", [kid_id, userId]);
       await client.query(
         `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
          select 'gyfte', 'list', lk.list_id, $2, 'manage', $3

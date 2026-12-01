@@ -2,6 +2,17 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
+
+Follow-ups to WRB-20261130-02 after PRs 92 to 94, from Hudson's list.
+
+- **A kid may have only parents without an account** (supersedes "one parent with an account always stays", 2026-11-30). A parent, including yourself, can be removed as long as the kid keeps at least one parent of either kind. While no parent has an account, an admin keeps the kid's lists: the admin making the change, else an admin in the family. When a parent without an account joins and is connected, lists an admin kept become theirs.
+- **Admins manage every kid** in a family (Family → Manage → Kids): add or remove parents of either kind, rename, start a list for a kid with no parent who has an account, **merge** a kid entered twice (lists, parents and parents without an account move; refused if both have their own list for the same occasion and day), and **delete** a kid with lists (their own lists and gifts are deleted after a confirm that counts them; joint lists stay for the other kids). Parents who aren't admins still delete only a kid with no lists. All audited.
+- **An admin can add a kid under a parent without an account** ("Under a parent without an account" on Add a kid) without becoming the kid's parent.
+- **Import skips gifts already in the family, whatever the mapping:** a sheet row is skipped (in the review and when applying) if a gift of the same name is on a Christmas list that year in the chosen family for any of the same people (the tab's names, the mapped kid or member). Kids already in the family are reused by name, including kids whose parents have no account. A tab naming two people defaults to "Kids together" with a parent picked when those kids exist.
+- **Counts add up:** list rows (Family, the family link, My lists) show every gift and how many are received ("15 gifts · 11 got it" means 4 left).
+- **Pictures from links** that fail before the page is interactive are hidden too (most shops that refuse hotlinking).
+
 ## 2026-12-01 · Gyfte: "Quiet shop" gift rows, pictures as an opt-in (Hudson)
 
 From Instinct's review WRB-20261130-02 ("Gyfte looks too much like Mosey"). Hudson compared a mockup of today, A "Quiet shop" and B "With pictures", and picked A, with pictures as a setting.

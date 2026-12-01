@@ -17,3 +17,12 @@ describe("share link previews", () => {
     expect([giftCount(0), giftCount(1), giftCount(5)]).toEqual(["No gifts yet", "1 gift", "5 gifts"]);
   });
 });
+
+describe("gift totals add up", () => {
+  it("counts every gift and says how many are already received", async () => {
+    const { giftTotals } = await import("@/lib/gyfte/preview");
+    expect(giftTotals(4, 11)).toEqual({ gifts: "15 gifts", got: "11 got it" });
+    expect(giftTotals(1, 0)).toEqual({ gifts: "1 gift", got: null });
+    expect(giftTotals(0, 1)).toEqual({ gifts: "1 gift", got: "1 got it" });
+  });
+});

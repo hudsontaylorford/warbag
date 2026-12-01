@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { kidNamesKey, type ImportedItem, type ImportedList } from "@/lib/gyfte/sheet-import";
+import { giftKey, kidNamesKey, namesIn, type ImportedItem, type ImportedList } from "@/lib/gyfte/sheet-import";
 import { storeName } from "@/lib/gyfte/links";
 import { applyImportAction, discardImportAction } from "../../actions";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +25,7 @@ export function ReviewForm({
   draftId,
   lists,
   existing,
+  existingGifts,
   people,
   groups,
   initialGroupId,
@@ -35,6 +36,8 @@ export function ReviewForm({
   draftId: string;
   lists: ImportedList[];
   existing: string[];
+  /** Gifts already in your families (giftKey): skipped whatever the mapping. */
+  existingGifts: string[];
   people: string[];
   groups: { id: string; name: string }[];
   initialGroupId: string;
@@ -128,9 +131,25 @@ export function ReviewForm({
         return null;
     }
   };
+  // The same gift for the same people that year in this family, however the
+  // tab is mapped (the apply step skips it the same way).
+  const haveGift = useMemo(() => new Set(existingGifts), [existingGifts]);
+  const namesFor = (list: ImportedList, item: ImportedItem): string[] => {
+    const t = tabs[list.person];
+    const names = new Set(namesIn(list.person));
+    if (t.who === "kid") namesIn(t.kidName).forEach((n) => names.add(n));
+    if (t.who === "split") {
+      const to = rows[item.key] ?? "both";
+      (to === "both" ? kidNames(list.person) : [to]).flatMap(namesIn).forEach((n) => names.add(n));
+    }
+    if (t.who === "member") namesIn(members.find((m) => m.id === t.userId)?.name ?? "").forEach((n) => names.add(n));
+    return [...names];
+  };
   const isThere = (list: ImportedList, item: ImportedItem) => {
     const key = targetOf(list, item);
-    return key !== null && have.has(key);
+    if (key !== null && have.has(key)) return true;
+    if (!groupId || tabs[list.person].who === "skip") return false;
+    return namesFor(list, item).some((n) => haveGift.has(giftKey(groupId, list.year, n, item.name)));
   };
   const kept = lists.flatMap((l) => l.items.filter((i) => keep.has(i.key) && !isThere(l, i)).map((i) => i.key));
   const keptSet = new Set(kept);

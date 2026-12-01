@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { giftTotals } from "@/lib/gyfte/preview";
 import { previewMetadata } from "@/lib/preview";
 import Link from "next/link";
 import { Monogram } from "@/components/ui/Monogram";
@@ -58,7 +59,8 @@ export default async function FamilyLinkPage({
         </span>
         {r.list ? (
           <Link href={`/j/${token}/l/${r.list.id}`} className="text-sm text-accent underline-offset-4 hover:underline">
-            {r.list.gifts} {r.list.gifts === 1 ? "gift" : "gifts"} ›
+            {giftTotals(r.list.gifts, r.list.got).gifts}
+            {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
           </Link>
         ) : r.latest ? (
           <Link href={`/j/${token}/l/${r.latest.id}`} className="text-sm text-accent underline-offset-4 hover:underline">

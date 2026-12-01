@@ -224,7 +224,8 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
         latest: list ? null : latestOf((l) => (listKids.get(l.id) ?? []).join(",") === k.id),
         kidId: k.id,
         nested: true,
-        canStart: Boolean(viewer && k.parentIds.includes(viewer.id)),
+        // Their parents, or an admin while the kid has no parent with an account.
+        canStart: Boolean(viewer && (k.parentIds.includes(viewer.id) || (viewer.isAdmin && k.parentIds.length === 0))),
       });
     }
     // Joint lists for these kids.

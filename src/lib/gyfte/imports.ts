@@ -4,7 +4,7 @@ import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, type Actor } from "../access";
 import { canUseGyfte } from "./data";
-import { kidNamesKey, readGiftSheet, type SheetImport } from "./sheet-import";
+import { giftKey, kidNamesKey, namesIn, readGiftSheet, type SheetImport } from "./sheet-import";
 import { applyPlan, type ImportPlan } from "./import-plan";
 
 /**
@@ -50,6 +50,8 @@ export type ImportDraft = {
   sheet: SheetImport;
   /** Lists that already exist, as keys (see existingTargets); the review skips matching rows. */
   existing: string[];
+  /** Gifts already in your families, as giftKey()s: the review skips matching rows whatever the mapping. */
+  existingGifts: string[];
 };
 
 async function loadDraft(actor: Actor, id: string) {
@@ -113,6 +115,31 @@ async function existingTargets(actor: Actor): Promise<string[]> {
   return [...keys];
 }
 
+/**
+ * Gifts already on Christmas lists filed in the importer's (real) families,
+ * keyed by family, year, each person the list is for (its name, each name in
+ * it, and each kid on it) and the gift's name. Same rule as the apply step.
+ */
+async function existingGifts(actor: Actor): Promise<string[]> {
+  const { rows } = await pool.query<{ group_id: string; year: number; recipient: string; kids: string[] | null; gift: string }>(
+    `select l.group_id, extract(year from l.occasion_date)::int as year, l.recipient_name as recipient,
+       (select array_agg(k.name) from gyfte_list_kids lk join gyfte_kids k on k.id = lk.kid_id where lk.list_id = l.id) as kids,
+       i.name as gift
+     from gyfte_lists l join gyfte_items i on i.list_id = l.id
+     where l.occasion = 'christmas' and l.group_id in (
+       select g.id from gyfte_groups g join group_members m on m.group_id = g.access_group_id
+       where m.user_id = $1 and not g.is_sample)`,
+    [actor.id],
+  );
+  const keys = new Set<string>();
+  for (const r of rows) {
+    for (const person of new Set([...namesIn(r.recipient), ...(r.kids ?? []).flatMap(namesIn)])) {
+      keys.add(giftKey(r.group_id, r.year, person, r.gift));
+    }
+  }
+  return [...keys];
+}
+
 export async function getImportDraft(actor: Actor, id: string): Promise<ImportDraft> {
   const d = await loadDraft(actor, id);
   return {
@@ -122,6 +149,7 @@ export async function getImportDraft(actor: Actor, id: string): Promise<ImportDr
     appliedAt: d.appliedAt,
     sheet: d.data,
     existing: await existingTargets(actor),
+    existingGifts: await existingGifts(actor),
   };
 }
 

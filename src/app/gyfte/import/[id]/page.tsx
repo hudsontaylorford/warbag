@@ -7,11 +7,12 @@ import { getImportDraft } from "@/lib/gyfte/imports";
 import { groupPage, myGroups } from "@/lib/gyfte/groups";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { ReviewForm, type TabDefault } from "./ReviewForm";
+import { SIBLINGS } from "@/lib/gyfte/sheet-import";
+import { kidsOfFamily } from "@/lib/gyfte/kids";
 
 export const metadata: Metadata = { title: "Review import · Gyfte" };
 
 const first = (s: string) => s.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-const SIBLINGS = /\s+(?:and|&)\s+|,\s*/i;
 
 export default async function ReviewImportPage({
   params,
@@ -40,6 +41,8 @@ export default async function ReviewImportPage({
       .map((r) => ({ id: r.userId!, name: r.name }));
   }
   const members = membersByGroup[groupId] ?? [];
+  // groupId is one of your own groups (from myGroups above).
+  const familyKids = groupId ? await kidsOfFamily(groupId) : [];
 
   const items = draft.sheet.lists.flatMap((l) => l.items);
   const undated = draft.sheet.lists.filter((l) => l.yearAssumed).reduce((n, l) => n + l.items.length, 0);
@@ -54,7 +57,14 @@ export default async function ReviewImportPage({
     if (myName && (p.toLowerCase() === myName.toLowerCase() || first(p) === first(myName))) {
       defaults[p] = { who: "me" };
     } else if (SIBLINGS.test(p)) {
-      defaults[p] = { who: "split", parentId: "", kids: p.split(SIBLINGS).map((s) => s.trim()).filter(Boolean) };
+      // Kids already in the family by these names: their parent with an account
+      // in the group, else you (an admin keeps lists for kids whose parents
+      // haven't joined), so the review can tell what's already there.
+      const names = p.split(SIBLINGS).map((s) => s.trim()).filter(Boolean);
+      const known = familyKids.filter((k) => names.some((n) => n.toLowerCase() === k.name.toLowerCase()));
+      const parent = known.flatMap((k) => k.parentIds).find((id) => members.some((m) => m.id === id));
+      const parentId = parent ?? (known.length > 0 ? actor.id : "");
+      defaults[p] = { who: "split", parentId, kids: names };
     } else {
       const m = members.find((x) => x.id !== actor.id && first(x.name) === first(p));
       defaults[p] = m ? { who: "member", userId: m.id } : { who: "name" };
@@ -101,6 +111,7 @@ export default async function ReviewImportPage({
           draftId={draft.id}
           lists={draft.sheet.lists}
           existing={draft.existing}
+          existingGifts={draft.existingGifts}
           people={people}
           groups={groups.map((g) => ({ id: g.id, name: g.name }))}
           initialGroupId={groupId}

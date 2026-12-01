@@ -61,6 +61,8 @@ export type ListSummary = {
   occasion: Occasion;
   occasionDate: string;
   itemCount: number;
+  /** Gifts already received (not in itemCount). */
+  gotCount: number;
   mine: boolean;
   /** Owner, or shared with manage (e.g. a co-parent on a kid's list). */
   canManage: boolean;
@@ -193,6 +195,7 @@ export async function listsFor(actor: Actor): Promise<{ current: ListSummary[]; 
     `select l.id, l.owner_id, l.recipient_name, l.occasion,
        to_char(l.occasion_date, 'YYYY-MM-DD') as occasion_date,
        (select count(*)::int from gyfte_items i where i.list_id = l.id and i.received_at is null) as item_count,
+       (select count(*)::int from gyfte_items i where i.list_id = l.id and i.received_at is not null) as got_count,
        exists (select 1 from gyfte_groups g join group_members m on m.group_id = g.access_group_id
                where g.id = l.group_id and m.user_id = $1) as in_my_group
      from gyfte_lists l
@@ -210,6 +213,7 @@ export async function listsFor(actor: Actor): Promise<{ current: ListSummary[]; 
     occasion: r.occasion,
     occasionDate: r.occasion_date,
     itemCount: r.item_count,
+    gotCount: r.got_count,
     mine: r.owner_id === actor.id,
     canManage: r.owner_id === actor.id || managed.has(r.id),
     inMyGroup: r.in_my_group,

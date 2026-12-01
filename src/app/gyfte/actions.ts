@@ -21,7 +21,7 @@ import { claimItem, dismissClaim, unclaimItem } from "@/lib/gyfte/claims";
 import { createListLink, revokeListLink, setSharing, shareLikeLast } from "@/lib/gyfte/sharing";
 import { applyImportDraft, createImportDraft, discardImportDraft } from "@/lib/gyfte/imports";
 import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
-import { addKid, addKidParent, deleteKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
+import { addKid, addKidParent, deleteKid, mergeKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
 import { connectName } from "@/lib/gyfte/connect";
 import { moveList } from "@/lib/gyfte/move";
@@ -253,7 +253,7 @@ export async function setFamilyLinkAction(_: FormState, form: FormData): Promise
 
 export async function addKidAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    await addKid(actor, text(form, "groupId"), text(form, "name"));
+    await addKid(actor, text(form, "groupId"), text(form, "name"), { underParent: text(form, "underParent") });
     return "Added";
   });
 }
@@ -267,30 +267,37 @@ export async function addKidParentAction(_: FormState, form: FormData): Promise<
 
 export async function removeKidParentAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    await removeKidParent(actor, text(form, "id"), text(form, "userId"));
-    return "Parent removed";
-  }, "Only the kid's parents can change their parents.");
+    const { keeper } = await removeKidParent(actor, text(form, "id"), text(form, "userId"));
+    return keeper === actor.id ? "Parent removed. You keep their lists until a parent joins." : keeper ? "Parent removed. An admin keeps their lists until a parent joins." : "Parent removed";
+  }, "Only the kid's parents or an admin can change their parents.");
 }
 
 export async function deleteKidAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    await deleteKid(actor, text(form, "id"));
-    return "Deleted";
-  }, "Only the kid's parents can delete them.");
+    const { deletedLists } = await deleteKid(actor, text(form, "id"));
+    return deletedLists > 0 ? `Deleted, with ${deletedLists} ${deletedLists === 1 ? "list" : "lists"}` : "Deleted";
+  }, "Only the kid's parents or an admin can delete them.");
+}
+
+export async function mergeKidAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    const { lists } = await mergeKid(actor, text(form, "id"), text(form, "intoId"));
+    return `Merged. ${lists} ${lists === 1 ? "list" : "lists"} moved.`;
+  }, "Only admins can merge kids.");
 }
 
 export async function addPlaceholderParentAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
     await addPlaceholderParent(actor, text(form, "groupId"), text(form, "kidId"), text(form, "name"));
     return "Parent added";
-  }, "Only the kid's parents can change their parents.");
+  }, "Only the kid's parents or an admin can change their parents.");
 }
 
 export async function removePlaceholderParentAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
     await removePlaceholderParent(actor, text(form, "id"), text(form, "placeholderId"));
     return "Parent removed";
-  }, "Only the kid's parents can change their parents.");
+  }, "Only the kid's parents or an admin can change their parents.");
 }
 
 export async function claimPlaceholderAction(_: FormState, form: FormData): Promise<FormState> {

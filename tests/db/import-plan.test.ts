@@ -4,6 +4,7 @@ import { AccessDenied, addToGroup, type Actor } from "@/lib/access";
 import { getList, InputError } from "@/lib/gyfte/data";
 import { createGyfteGroup, groupPage } from "@/lib/gyfte/groups";
 import { addKid } from "@/lib/gyfte/kids";
+import { giftKey } from "@/lib/gyfte/sheet-import";
 import { applyImportDraft, createImportDraft, getImportDraft } from "@/lib/gyfte/imports";
 import { setMyName } from "@/lib/account";
 import { pool } from "@/lib/db";
@@ -129,6 +130,44 @@ describeDb("importing into a group: who each tab is", () => {
     // Someone outside the group's lists aren't listed.
     const stranger = await makeUser({ isAdmin: true });
     expect((await getImportDraft(stranger, (await draft(stranger)).id)).existing).toEqual([]);
+  });
+
+  it("skips gifts already in the family when a tab is imported again another way", async () => {
+    const first = await draft(hudson);
+    const tabs: Record<string, TabPlan> = {
+      Sam: { who: "skip" },
+      Avery: { who: "skip" },
+      "Kit and Lou": { who: "split", parentId: parent.id, kids: ["Kit", "Lou"], rows: {} },
+    };
+    const made = await applyImportDraft(hudson, first.id, { keep: first.keys, plan: { groupId, tabs } });
+    expect(made.gifts).toBeGreaterThan(0);
+
+    // The review knows those gifts, by family, year, person and gift, whatever the mapping.
+    const second = await draft(hudson);
+    const list = second.sheet.lists.find((l) => l.person === "Kit and Lou")!;
+    const gifts = (await getImportDraft(hudson, second.id)).existingGifts;
+    expect(gifts).toContain(giftKey(groupId, list.year, "kit", list.items[0].name));
+    // Mapped as just a name this time: nothing is duplicated.
+    const again = await applyImportDraft(hudson, second.id, {
+      keep: second.keys,
+      plan: { groupId, tabs: { ...tabs, "Kit and Lou": { who: "name" } } },
+    });
+    expect(again).toEqual({ lists: 0, gifts: 0 });
+  });
+
+  it("reuses kids already in the family by name, even ones whose parents have no account", async () => {
+    const kit = await addKid(hudson, groupId, "Kit", { underParent: "Robin" });
+    const { id, keys } = await draft(hudson);
+    await applyImportDraft(hudson, id, {
+      keep: keys,
+      plan: { groupId, tabs: { Sam: { who: "skip" }, Avery: { who: "skip" }, "Kit and Lou": { who: "split", parentId: hudson.id, kids: ["Kit", "Lou"], rows: {} } } },
+    });
+    const { rows } = await admin.query(
+      `select distinct k.id from gyfte_kids k join gyfte_list_kids lk on lk.kid_id = k.id join gyfte_lists l on l.id = lk.list_id
+       where l.group_id = $1 and lower(k.name) = 'kit'`,
+      [groupId],
+    );
+    expect(rows.map((r) => r.id)).toEqual([kit]);
   });
 
   it("refuses choices outside the group or that don't make sense", async () => {
