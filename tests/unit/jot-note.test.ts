@@ -1,22 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, snoozeTimes, toggleMark } from "@/lib/jot/note";
+import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, snoozeTimes, tidyOrder, toggleMark } from "@/lib/jot/note";
 import { InputError } from "@/lib/errors";
 
 describe("Jot: cleaning a note", () => {
   it("keeps what a note may hold and defaults the rest", () => {
-    expect(cleanFields({ body: "Milk\r\nEggs", colour: "pink", importance: "urgent", remindAt: "2027-01-02T15:00:00Z", remindBy: "email", sneaky: 1 })).toEqual({
+    expect(cleanFields({ body: "Milk\r\nEggs", colour: "pink", importance: "urgent", remindAt: "2027-01-02T15:00:00Z", remindBy: "email", size: "wide", font: "handwriting", sneaky: 1 })).toEqual({
       body: "Milk\nEggs",
       colour: "pink",
       importance: "urgent",
       remindAt: "2027-01-02T15:00:00.000Z",
       remindBy: "email",
+      size: "wide",
+      font: "handwriting",
     });
-    expect(cleanFields({ body: 3, colour: "black", importance: "!!", remindAt: "" })).toEqual({
+    expect(cleanFields({ body: 3, colour: "black", importance: "!!", remindAt: "", size: "huge", font: "comic" })).toEqual({
       body: "",
       colour: "yellow",
       importance: "none",
       remindAt: null,
       remindBy: "email",
+      size: "normal",
+      font: "plain",
     });
   });
 
@@ -45,7 +49,7 @@ describe("Jot: old Stickies files", () => {
     ]);
     const notes = notesInStickiesFile(file);
     expect(notes.map((n) => n.importance)).toEqual(["none", "important", "important", "urgent", "later", "none"]);
-    expect(notes[0]).toEqual({ body: "Old shape", colour: "blue", importance: "none", remindAt: null, remindBy: "email", createdAt: "2026-11-02T10:00:00.000Z", trashedAt: null });
+    expect(notes[0]).toEqual({ body: "Old shape", colour: "blue", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain", createdAt: "2026-11-02T10:00:00.000Z", trashedAt: null });
     expect(notes[1].remindAt).toBe("2026-11-10T04:23:00.000Z");
     expect(notes[2].remindBy).toBe("none");
     expect(notes[3].colour).toBe("yellow");
@@ -94,5 +98,19 @@ describe("Jot: formatting", () => {
     const t = snoozeTimes(now);
     expect(new Date(t.hour)).toEqual(new Date(2026, 11, 31, 23, 15, 0));
     expect(new Date(t.tomorrow)).toEqual(new Date(2027, 0, 1, 9, 0, 0)); // across the year
+  });
+
+  it("tidies up gaps a wide note leaves, otherwise keeps your order", () => {
+    const n = (id: string, wide = false) => ({ id, wide });
+    // 3 columns: A B | C(wide) won't fit beside them, so D moves up into the gap.
+    expect(tidyOrder([n("A"), n("B"), n("C", true), n("D"), n("E")], 3)).toEqual(["A", "B", "D", "C", "E"]);
+    // Nothing to fill with: the order stays.
+    expect(tidyOrder([n("A"), n("B"), n("C", true), n("D", true)], 3)).toEqual(["A", "B", "C", "D"]);
+    // 2 columns: A then a wide note leaves a gap after A; B fills it.
+    expect(tidyOrder([n("A"), n("W", true), n("B")], 2)).toEqual(["A", "B", "W"]);
+    // One column on a phone: never any gaps.
+    expect(tidyOrder([n("A"), n("W", true), n("B")], 1)).toEqual(["A", "W", "B"]);
+    // Already tidy.
+    expect(tidyOrder([n("W", true), n("A"), n("B"), n("C")], 3)).toEqual(["W", "A", "B", "C"]);
   });
 });

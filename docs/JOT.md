@@ -22,7 +22,7 @@ Anyone Hudson turns it on for (People → a person → Apps → **Jot**); admins
 
 ## Data
 
-One row per note in `jot_notes`: text (up to 20,000 characters), colour (yellow, pink, blue, green, orange, lilac), label (`importance`: none, important, urgent, later), reminder time and how (`remind_by`), when the reminder went out (`reminded_at`), board position, and `trashed_at` for the Trash.
+One row per note in `jot_notes`: text (up to 20,000 characters), colour (yellow, pink, blue, green, orange, lilac), label (`importance`: none, important, urgent, later), `size` (normal, wide, tall) and `font` (plain, typewriter, handwriting) since 2026-12-01, reminder time and how (`remind_by`), when the reminder went out (`reminded_at`), board position, and `trashed_at` for the Trash.
 
 - **Order:** new and restored notes go on top. Reorder moves a note up or down (tap or keyboard, the same pattern as Mosey). "By label" only changes the view.
 - **Trash:** a trashed note can't be edited until it's restored. Notes over 30 days old are deleted when the Trash is next opened; "Empty trash" (two taps) deletes the rest at once. Nothing else empties it.
@@ -40,18 +40,18 @@ One row per note in `jot_notes`: text (up to 20,000 characters), colour (yellow,
 
 ## Importing from Stickies
 
-Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `data/trash.json`). Each note is added as a new one above what's there, in the old order, with its text, colour, label (old gold/red/green and true read as Important/Urgent/Later), reminder ("Text my phone" off becomes show-only), and created time. Trashed notes go to the Trash with their days left; ones deleted over 30 days ago are skipped. All or nothing; importing twice makes copies. Fonts, sizes, grid cells and kanban column names don't carry over. The real files weren't in the handover pack (personal data), so they come from the old box.
+Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `data/trash.json`). Each note is added as a new one above what's there, in the old order, with its text, colour, label (old gold/red/green and true read as Important/Urgent/Later), reminder ("Text my phone" off becomes show-only), and created time. Trashed notes go to the Trash with their days left; ones deleted over 30 days ago are skipped. All or nothing; importing twice makes copies. Fonts, sizes, grid cells and kanban column names don't carry over (imported notes start Normal and Plain). The real files weren't in the handover pack (personal data), so they come from the old box.
 
 ## What changed from Stickies, and why
 
 - **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape texture, tilt or handwriting fonts. Since 2026-12-01 the board moves back toward the old layout in that calm look: label tabs on the top edge, × and colour dots on each card, a red corner when due (docs/DESIGN.md). Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
-- **Editing on its own page** (tap a note) instead of in place on the board: one big text box on a phone, and the colour, label and reminder below it. Board cards stay readable.
-- **Left out on purpose:** four fonts, three sizes / the 2x2 grid with free cells, Tidy up, kanban drag and editable column names. "By label" covers the kanban view. Any can come back if missed.
+- **Editing on the card** (since 2026-12-01; first rebuilt with editing on its own page): tap a note's text to write in it; Reminder and Label open inside the card; the dots change its colour; × moves it to the Trash. Everything saves by itself, and "Saved ✓" shows only once the server confirms. The note's own page (`/jot/[id]`) stays for reminder emails and old links.
+- **Left out on purpose:** the 2x2 grid with free cells and free resizing (fixed Normal, Wide and Tall sizes instead, since 2026-12-01), a fourth font, kanban drag and editable column names. "By label" covers the kanban view.
 - **Buddy adding notes by text** isn't part of warbag. An assistant could add notes later through its own account (CLAUDE.md, assistant access) if Hudson wants it.
 
 ## Roadmap (each needs Hudson's go)
 
-1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~ (done 2026-12-01), **edit in place** on the card everywhere (reminder, label on the card too), **sizes and fonts** (fixed wide or tall sizes, not free resizing; sans, typewriter, handwriting), **drag to reorder** by the tab, plus Tidy up.
+1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~, ~~edit in place~~, ~~sizes and fonts~~ and ~~drag to reorder with Tidy up~~ (all done 2026-12-01). The board steps are finished.
 2. **Texting reminders:** on hold until shared texting exists (see Reminders).
 3. Share a note or a set of notes with a person or group (warbag's grants: view, contribute).
 4. Search across notes.

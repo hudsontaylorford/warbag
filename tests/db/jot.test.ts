@@ -13,7 +13,7 @@ import {
   notesFor,
   restoreNote,
   saveNote,
-  setColour,
+  setOrder,
   trashCount,
   trashFor,
   trashNote,
@@ -57,6 +57,16 @@ describeDb("Jot", () => {
     expect(await notesFor(hudson)).toEqual([]);
   });
 
+  it("keeps a note's size and font, plain and normal by default", async () => {
+    const { friend } = await people();
+    const id = await createNote(friend, note("Styled", { size: "tall", font: "typewriter" }));
+    expect(await getNote(friend, id)).toMatchObject({ size: "tall", font: "typewriter" });
+    await saveNote(friend, id, { ...(await getNote(friend, id)), size: "wide", font: "handwriting" });
+    expect(await getNote(friend, id)).toMatchObject({ size: "wide", font: "handwriting" });
+    const plain = await createNote(friend, note("Plain"));
+    expect(await getNote(friend, plain)).toMatchObject({ size: "normal", font: "plain" });
+  });
+
   it("keeps each note private to its owner, admins included", async () => {
     const { hudson, friend } = await people();
     const id = await createNote(friend, note("Private"));
@@ -67,10 +77,6 @@ describeDb("Jot", () => {
     await expect(trashNote(hudson, id)).rejects.toBeInstanceOf(AccessDenied);
     await expect(restoreNote(hudson, id)).rejects.toBeInstanceOf(AccessDenied);
     await expect(moveNote(hudson, id, "up")).rejects.toBeInstanceOf(AccessDenied);
-    await expect(setColour(hudson, id, "pink")).rejects.toBeInstanceOf(AccessDenied);
-    await setColour(friend, id, "pink");
-    expect((await getNote(friend, id)).colour).toBe("pink");
-    await expect(setColour(friend, id, "plaid")).rejects.toBeInstanceOf(InputError);
     await expect(getNote(friend, "not-a-uuid")).rejects.toBeInstanceOf(AccessDenied);
     // Emptying your own Trash never touches anyone else's.
     await trashNote(friend, id);
@@ -97,6 +103,25 @@ describeDb("Jot", () => {
     await moveNote(friend, a, "up");
     await moveNote(friend, a, "up"); // already first: nothing happens
     expect((await notesFor(friend)).map((n) => n.body)).toEqual(["A", "C", "B"]);
+  });
+
+  it("saves a whole new order, only of your own board as it is now", async () => {
+    const { hudson, friend } = await people();
+    const a = await createNote(friend, note("A"));
+    const b = await createNote(friend, note("B"));
+    const c = await createNote(friend, note("C"));
+    await setOrder(friend, [b, a, c]);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["B", "A", "C"]);
+    // Someone else's board, a list that's out of date, or nonsense: nothing changes.
+    await expect(setOrder(hudson, [c, b, a])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, [c, b])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, [c, b, b])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, "c,b,a")).rejects.toBeInstanceOf(InputError);
+    await trashNote(friend, a);
+    await expect(setOrder(friend, [c, b, a])).rejects.toBeInstanceOf(InputError);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["B", "C"]);
+    await setOrder(friend, [c, b]);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["C", "B"]);
   });
 
   it("Trash: keeps notes 30 days, restores to the top, and empties only on request", async () => {

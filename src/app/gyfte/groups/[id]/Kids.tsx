@@ -290,7 +290,7 @@ function AddParent({ kidId, options }: { kidId: string; options: { id: string; n
           </option>
         ))}
       </select>
-      <button type="submit" disabled={pending} className="min-h-11 px-1 text-sm text-button disabled:opacity-50">
+      <button type="submit" disabled={pending} className="min-h-11 min-w-11 px-1 text-sm text-button disabled:opacity-50">
         {pending ? "Adding…" : "Add"}
       </button>
       {state.error && <Alert>{state.error}</Alert>}

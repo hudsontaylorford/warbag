@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { AccessDenied, audit, canUseApp, type Actor } from "../access";
 import { InputError } from "../errors";
-import { cleanFields, isColour, notesInStickiesFile, TRASH_DAYS, type Note, type NoteFields, type RemindBy } from "./note";
+import { cleanFields, notesInStickiesFile, TRASH_DAYS, type Note, type NoteFields, type RemindBy } from "./note";
 
 /**
  * Jot notes on the server. Who may do what:
@@ -26,6 +26,8 @@ type Row = {
   importance: Note["importance"];
   remind_at: Date | null;
   remind_by: RemindBy;
+  size: Note["size"];
+  font: Note["font"];
   reminded_at: Date | null;
   position: number;
   created_at: Date;
@@ -33,7 +35,7 @@ type Row = {
   trashed_at: Date | null;
 };
 
-const COLUMNS = "id, owner_id, body, colour, importance, remind_at, remind_by, reminded_at, position, created_at, updated_at, trashed_at";
+const COLUMNS = "id, owner_id, body, colour, importance, remind_at, remind_by, size, font, reminded_at, position, created_at, updated_at, trashed_at";
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const toNote = (r: Row): Note => ({
@@ -43,6 +45,8 @@ const toNote = (r: Row): Note => ({
   importance: r.importance,
   remindAt: iso(r.remind_at),
   remindBy: r.remind_by,
+  size: r.size,
+  font: r.font,
   remindedAt: iso(r.reminded_at),
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
@@ -129,9 +133,9 @@ export async function createNote(actor: Actor, raw: unknown): Promise<string> {
   await roomFor(actor, 1);
   const f = cleanFields(raw);
   const { rows } = await pool.query<{ id: string }>(
-    `insert into jot_notes (owner_id, body, colour, importance, remind_at, remind_by, reminded_at, position)
-     values ($1, $2, $3, $4, $5, $6, ${sentIfPast(f.remindAt)}, $7) returning id`,
-    [actor.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, await topPosition(pool, actor)],
+    `insert into jot_notes (owner_id, body, colour, importance, remind_at, remind_by, reminded_at, position, size, font)
+     values ($1, $2, $3, $4, $5, $6, ${sentIfPast(f.remindAt)}, $7, $8, $9) returning id`,
+    [actor.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, await topPosition(pool, actor), f.size, f.font],
   );
   await audit(pool, actor.id, "jot.note.create", `${APP}/note/${rows[0].id}`);
   return rows[0].id;
@@ -148,20 +152,12 @@ export async function saveNote(actor: Actor, id: string, raw: unknown): Promise<
   const f = cleanFields(raw);
   const timeChanged = (r.remind_at?.toISOString() ?? null) !== f.remindAt;
   await pool.query(
-    `update jot_notes set body = $2, colour = $3, importance = $4, remind_at = $5, remind_by = $6,
+    `update jot_notes set body = $2, colour = $3, importance = $4, remind_at = $5, remind_by = $6, size = $7, font = $8,
        reminded_at = ${timeChanged ? sentIfPast(f.remindAt) : "reminded_at"}, updated_at = now()
      where id = $1`,
-    [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy],
+    [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, f.size, f.font],
   );
   return f;
-}
-
-/** Changes only a note's colour (the dots on a board card). */
-export async function setColour(actor: Actor, id: string, colour: unknown): Promise<void> {
-  if (!isColour(colour)) throw new InputError("Pick one of the colours shown.");
-  const r = await own(actor, id);
-  if (r.trashed_at) throw new AccessDenied();
-  await pool.query("update jot_notes set colour = $2, updated_at = now() where id = $1", [r.id, colour]);
 }
 
 /** Moves a note to the Trash, where it stays 30 days. No reminder goes out from the Trash. */
@@ -193,6 +189,39 @@ export async function emptyTrash(actor: Actor): Promise<number> {
   const { rowCount } = await pool.query("delete from jot_notes where owner_id = $1 and trashed_at is not null", [actor.id]);
   await audit(pool, actor.id, "jot.trash.empty", `${APP}/note`, { count: rowCount ?? 0 });
   return rowCount ?? 0;
+}
+
+/**
+ * Puts this person's board in the order given (a drag, or Tidy up). The
+ * list must be exactly the notes on their board now; if a note was added
+ * or trashed elsewhere meanwhile, nothing changes and they're told to
+ * reload. Renumbers the board 0, 1, 2…
+ */
+export async function setOrder(actor: Actor, ids: unknown): Promise<void> {
+  await requireApp(actor);
+  if (!Array.isArray(ids) || ids.length > MAX_NOTES || !ids.every((x) => typeof x === "string" && UUID.test(x))) throw new InputError("That order couldn't be read.");
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const { rows } = await client.query<{ id: string; position: number }>(
+      "select id, position from jot_notes where owner_id = $1 and trashed_at is null order by position, created_at desc for update",
+      [actor.id],
+    );
+    const mine = new Set(rows.map((r) => r.id));
+    if (new Set(ids).size !== ids.length || ids.length !== rows.length || !ids.every((x) => mine.has(x))) {
+      throw new InputError("Your notes changed in another window. Reload the page, then try again.");
+    }
+    const was = new Map(rows.map((r) => [r.id, r.position]));
+    for (let k = 0; k < ids.length; k++) {
+      if (was.get(ids[k]) !== k) await client.query("update jot_notes set position = $2 where id = $1", [ids[k], k]);
+    }
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 /** Swaps a note with its neighbour on the board. */

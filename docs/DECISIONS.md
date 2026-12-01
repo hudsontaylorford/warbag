@@ -11,6 +11,22 @@ Pre-launch setup was clumsy: an admin could only connect a parent without an acc
 - **Note:** a person connected by email is in the family from then on: if they signed in at warbag.rodeo they'd see the family's lists, as any invited member would. Nothing tells them unless the email box is ticked.
 - Parents who aren't admins still connect their own kids' parents without an account (unchanged).
 
+## 2026-12-01 · Deploys: the build's database step uses Neon's direct connection (Hudson)
+
+Production builds sat 25 to 40 minutes in `scripts/migrate.mjs` (PR 109's log: 10:56:18 to 11:35:59 with nothing to apply). Its "one build at a time" lock belongs to the database session, and through Neon's pooled `DATABASE_URL` that session outlived the build, so the next build waited for the pooler to drop it. Hudson asked for the fix in the Gyfte chat.
+
+- **On Vercel, the database step connects with `DATABASE_URL_UNPOOLED`** (already set by the Neon integration for Production and Preview) and unlocks before disconnecting. The app itself keeps the pooled `DATABASE_URL`.
+- **Off Vercel it only ever uses `DATABASE_URL`,** so tests and local runs can't pick up another database's address.
+
+## 2026-12-01 · Gyfte: contrast and tap-target check (Hudson)
+
+The same measured check Mosey had on 2026-11-28, on every Gyfte page the family uses: My list, new list, a list as owner and as a shopper (claim states, Got it open, editing a gift), Family, a family group with Manage and Add a kid (admin), I'm getting, import upload and review, Account's picture setting, and signed out the family link, Ask to join and a list from it. iPhone size, made-up data, as admin, as a non-admin shopper and signed out.
+
+- **Text contrast:** every piece of text passed WCAG AA (about 650 measured; the lowest 4.83:1).
+- **Tap targets under 44px, now fixed:** gift names that open the shop (24px tall); on I'm getting, the gift and the list line under it (24px and 17px); on the family link, a person's name and their "2025 list ›" were two 20px links to the same place, now one link for both lines; year links and the other-years arrows (39 to 43px wide); short names like "Sam" on the family page and "Add" beside a kid's parents (34 to 35px wide). Padding is offset by margin where it can be, so pages look the same, except I'm getting rows, which are a little taller.
+- The check was a one-off script, not part of the test suite.
+
+
 ## 2026-12-01 · Room Tuner: the recorder comes first, starting in the browser (Hudson)
 
 - **Order:** the unprocessed iPhone recorder moves ahead of the quick test in Room Tuner's roadmap (docs/ROOMTUNE.md). This lifts "the unprocessed iPhone recorder stays out of scope" (2026-11-23).
@@ -18,6 +34,7 @@ Pre-launch setup was clumsy: an admin could only connect a parent without an acc
 - **Same privacy as uploads:** audio stays on the phone; only the 55 numbers per spot are kept. Spots not yet saved as a round stay in that browser only (numbers, never audio) until saved or discarded.
 - Rounds and recordings made this way are labeled "iPhone mic, recorded here" and "Recorded here". The native Swift recorder (measurement mode) is still the step for real accuracy, but it's **on hold**: Hudson isn't building Swift now.
 - **Room Tuner pauses** after this (Hudson, same day). Next when it resumes: Hudson's iPhone Safari try of the browser recorder, then pick between the quick test and the native recorder.
+
 ## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
 
 Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
@@ -52,6 +69,9 @@ Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the pict
 - **Texting is on hold** ("we need to adapt texting for other projects"): built once for warbag and Hudson's other projects first, then Jot uses it. Supersedes "texting kept for later" (2026-11-25) as the next step.
 - **Board direction:** Hudson shared a screenshot of the old Stickies board as "the UX we need to start working towards" (labels as tabs on the note, editing and controls on the card, colour dots, larger and wider notes, a choice of font). This reopens "No tape, tilt, shadows or handwriting fonts" and "a note opens on its own page" (2026-11-25, DESIGN.md); the exact steps are agreed with Hudson before anything changes.
 - **Steps agreed** (Hudson, same day): **old layout, calm look**: label tabs on the top edge, × and colour dots on each card, a soft shadow, a red corner when due; flat paper, no tilt or tape texture. **Edit on the card, everywhere** (a phone board goes to one column so cards are wide enough to type in). **First step: the card**, then edit in place, then sizes and fonts, then drag to reorder; each its own PR, each reviewed before the next. Supersedes "No tape, tilt, shadows" and the phone's 2-column board (2026-11-25).
+- **Edit in place** (Hudson: "go ahead with edit in place", same day): notes are written on the board. Supersedes "a note opens on its own page" (2026-11-25) for the board; the note's own page stays for reminder emails and old links.
+- **Sizes and fonts** (Hudson: "go ahead with sizes and fonts", same day): each note has a fixed **size** (Normal; Wide, two columns from tablet up; Tall, a taller card) and a **font** (Plain, the app's sans; Typewriter, Courier Prime; Handwriting, Caveat), under **Style** on the card and the note page. Fixed sizes rather than free resizing, after Hudson's old note that Stickies sizes felt finicky. Very long notes step the text down a size or two (also from that note). The two fonts load on Jot pages only. Supersedes "no handwriting fonts" (2026-11-25) for a font a person picks; the default stays Plain. Wide cards can leave a gap in a row: filling it would show notes out of your order.
+- **Drag to reorder and Tidy up** (Hudson: "go ahead with drag to reorder", same day; the last step): in your own order, drag a note by the tab on its top edge (the label, or a small ··· tab on a note without one), with mouse, pen or finger; the others make room and the page scrolls near the edges; Escape cancels. The new order shows while it saves and goes back, with a message, if the server says no. **Tidy up** closes gaps wide notes leave by moving the next normal note up, otherwise keeping your order; it's saved like a drag. **Reorder** (tap and keyboard, Mosey's pattern) stays as the way without a pointer. No drag in By label.
 
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 

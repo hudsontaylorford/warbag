@@ -84,7 +84,7 @@ export default async function GroupPage({
         {r.latest ? (
           <Link
             href={`/gyfte/${r.latest.id}${keep({})}`}
-            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {r.name}
           </Link>
@@ -139,7 +139,7 @@ export default async function GroupPage({
                 {y}
               </span>
             ) : (
-              <Link key={y} href={`/gyfte/groups/${page.id}${keep({ year: y })}`} className="min-h-11 content-center text-accent underline-offset-4 hover:underline">
+              <Link key={y} href={`/gyfte/groups/${page.id}${keep({ year: y })}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
                 {y}
               </Link>
             ),

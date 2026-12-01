@@ -20,6 +20,15 @@ export const IMPORTANCE_LABEL: Record<Importance, string> = {
   none: "No label",
 };
 
+/** A note's size on the board: fixed sizes, not free resizing (Hudson's old note: sizes felt finicky). */
+export const SIZES = ["normal", "wide", "tall"] as const;
+export type Size = (typeof SIZES)[number];
+export const SIZE_LABEL: Record<Size, string> = { normal: "Normal", wide: "Wide", tall: "Tall" };
+
+export const FONTS = ["plain", "typewriter", "handwriting"] as const;
+export type Font = (typeof FONTS)[number];
+export const FONT_LABEL: Record<Font, string> = { plain: "Plain", typewriter: "Typewriter", handwriting: "Handwriting" };
+
 export const COLOUR_LABEL: Record<Colour, string> = {
   yellow: "Yellow",
   pink: "Pink",
@@ -46,6 +55,8 @@ export type NoteFields = {
   /** ISO time, or null for no reminder. */
   remindAt: string | null;
   remindBy: RemindBy;
+  size: Size;
+  font: Font;
 };
 
 export type Note = NoteFields & {
@@ -57,7 +68,7 @@ export type Note = NoteFields & {
   remindedAt: string | null;
 };
 
-export const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
+const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
 const isImportance = (v: unknown): v is Importance => typeof v === "string" && (IMPORTANCE as readonly string[]).includes(v);
 
 /** A time the database can hold, as ISO, or null. Throws on nonsense. */
@@ -83,6 +94,8 @@ export function cleanFields(raw: unknown): NoteFields {
     importance: isImportance(r.importance) ? r.importance : "none",
     remindAt: cleanTime(r.remindAt, "The reminder"),
     remindBy: r.remindBy === "none" ? "none" : "email",
+    size: (SIZES as readonly unknown[]).includes(r.size) ? (r.size as Size) : "normal",
+    font: (FONTS as readonly unknown[]).includes(r.font) ? (r.font as Font) : "plain",
   };
 }
 
@@ -133,6 +146,8 @@ export function notesInStickiesFile(text: string): ImportedNote[] {
       remindAt: lenient(o.reminder),
       // The old "Text my phone" switch: off means show on the note only.
       remindBy: o.remind_text === false ? "none" : "email",
+      size: "normal",
+      font: "plain",
       createdAt: lenient(o.created),
       trashedAt: lenient(o.trashed_at),
     };
@@ -197,3 +212,32 @@ export function snoozeTimes(now: Date): { hour: string; tomorrow: string } {
   tomorrow.setHours(9, 0, 0, 0);
   return { hour: hour.toISOString(), tomorrow: tomorrow.toISOString() };
 }
+
+/**
+ * Tidy up: the board's order with the gaps closed. A wide note that won't
+ * fit in what's left of a row (one slot) would leave a gap, so the next
+ * normal note moves up into it; otherwise your order stays as it is.
+ * `columns` is how many the board shows now (1 on a phone: nothing moves).
+ */
+export function tidyOrder(notes: { id: string; wide: boolean }[], columns: number): string[] {
+  if (columns < 2) return notes.map((n) => n.id);
+  const queue = [...notes];
+  const out: string[] = [];
+  let used = 0; // slots taken in the current row
+  while (queue.length) {
+    const width = queue[0].wide ? 2 : 1;
+    if (used + width > columns) {
+      const filler = queue.findIndex((n) => !n.wide);
+      if (filler > 0) {
+        out.push(queue.splice(filler, 1)[0].id);
+        used = (used + 1) % columns;
+        continue;
+      }
+      used = 0; // nothing to fill with: the gap stays
+    }
+    out.push(queue.shift()!.id);
+    used = (used + width) % columns;
+  }
+  return out;
+}
+
