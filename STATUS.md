@@ -119,7 +119,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
 2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account".
-3. **Check it on your phone in Safari.** The readability and tap-size check done for Mosey hasn't been run on Gyfte yet.
+3. **Check it on your phone in Safari.** The readability and tap-size check ran on 2026-12-01 (22 pages at iPhone size in Chromium, made-up data): all text passes; five kinds of tap target were under 44px and are fixed in PR NNN.
 4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then use Connect for any name-only lists that belong to someone with an account.
 5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.
 

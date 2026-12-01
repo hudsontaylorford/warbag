@@ -87,14 +87,14 @@ export default async function ListPage({
           {(prev || next) && (
             <nav aria-label="Other years" className="mt-2 flex items-center gap-4 text-sm">
               {prev ? (
-                <Link href={`/gyfte/${prev.id}${asQ}`} className="min-h-11 content-center text-accent underline-offset-4 hover:underline">
+                <Link href={`/gyfte/${prev.id}${asQ}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
                   ‹ {prev.year}
                 </Link>
               ) : (
                 <span />
               )}
               {next && (
-                <Link href={`/gyfte/${next.id}${asQ}`} className="min-h-11 content-center text-accent underline-offset-4 hover:underline">
+                <Link href={`/gyfte/${next.id}${asQ}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
                   {next.year} ›
                 </Link>
               )}

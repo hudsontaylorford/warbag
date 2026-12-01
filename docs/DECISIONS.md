@@ -2,6 +2,14 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: contrast and tap-target check (Hudson)
+
+The same measured check Mosey had on 2026-11-28, on every Gyfte page the family uses: My list, new list, a list as owner and as a shopper (claim states, Got it open, editing a gift), Family, a family group with Manage and Add a kid (admin), I'm getting, import upload and review, Account's picture setting, and signed out the family link, Ask to join and a list from it. iPhone size, made-up data, as admin, as a non-admin shopper and signed out.
+
+- **Text contrast:** every piece of text passed WCAG AA (about 650 measured; the lowest 4.83:1).
+- **Tap targets under 44px, now fixed:** gift names that open the shop (24px tall); on I'm getting, the gift and the list line under it (24px and 17px); on the family link, a person's name and their "2025 list ›" were two 20px links to the same place, now one link for both lines; year links and the other-years arrows (39 to 43px wide); short names like "Sam" on the family page and "Add" beside a kid's parents (34 to 35px wide). Padding is offset by margin where it can be, so pages look the same, except I'm getting rows, which are a little taller.
+- The check was a one-off script, not part of the test suite.
+
 ## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
 
 Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
