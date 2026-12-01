@@ -43,33 +43,33 @@ export default async function FamilyLinkPage({
 
   const Row = ({ r }: { r: GroupRowView }) => (
     <li className={`flex min-h-14 items-center justify-between gap-4 py-2 ${r.nested ? "pl-6" : ""}`}>
-      <div className="flex min-w-0 flex-col">
-        <span className={`break-words ${r.nested ? "" : "font-semibold"}`}>
-          {r.nested && <span aria-hidden className="text-soft">↳ </span>}
-          {r.list || r.latest ? (
-            <Link
-              href={`/j/${token}/l/${(r.list ?? r.latest)!.id}`}
-              className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {r.name}
-            </Link>
+      {r.list || r.latest ? (
+        <Link
+          href={`/j/${token}/l/${(r.list ?? r.latest)!.id}`}
+          className="group flex min-h-11 min-w-0 flex-col justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <span className={`break-words underline-offset-4 group-hover:underline ${r.nested ? "" : "font-semibold"}`}>
+            {r.nested && <span aria-hidden className="text-soft">↳ </span>}
+            {r.name}
+          </span>
+          {r.list ? (
+            <span className="text-sm text-accent">
+              {giftTotals(r.list.gifts, r.list.got).gifts}
+              {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
+            </span>
           ) : (
-            r.name
+            <span className="text-sm text-accent">{r.latest!.year} list ›</span>
           )}
-        </span>
-        {r.list ? (
-          <Link href={`/j/${token}/l/${r.list.id}`} className="text-sm text-accent underline-offset-4 hover:underline">
-            {giftTotals(r.list.gifts, r.list.got).gifts}
-            {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
-          </Link>
-        ) : r.latest ? (
-          <Link href={`/j/${token}/l/${r.latest.id}`} className="text-sm text-accent underline-offset-4 hover:underline">
-            {r.latest.year} list ›
-          </Link>
-        ) : (
+        </Link>
+      ) : (
+        <div className="flex min-w-0 flex-col">
+          <span className={`break-words ${r.nested ? "" : "font-semibold"}`}>
+            {r.nested && <span aria-hidden className="text-soft">↳ </span>}
+            {r.name}
+          </span>
           <span className="text-sm text-soft">{r.placeholder ? "No account yet" : "No list yet"}</span>
-        )}
-      </div>
+        </div>
+      )}
       {r.userId && thisYear && <ThisIsMe token={token} userId={r.userId} from={from} />}
     </li>
   );
@@ -94,7 +94,7 @@ export default async function FamilyLinkPage({
               {y}
             </span>
           ) : (
-            <Link key={y} href={`/j/${token}?year=${y}`} className="min-h-11 content-center text-accent underline-offset-4 hover:underline">
+            <Link key={y} href={`/j/${token}?year=${y}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
               {y}
             </Link>
           ),

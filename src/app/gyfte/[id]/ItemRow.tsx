@@ -72,7 +72,7 @@ export function ItemRow({
               href={item.links[0]}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className={`font-semibold break-words text-button ${received ? "text-soft" : ""}`}
+              className={`-my-2.5 self-start py-2.5 font-semibold break-words text-button ${received ? "text-soft" : ""}`}
             >
               {received && <GotMark />}
               {item.name}

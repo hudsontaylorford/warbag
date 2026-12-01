@@ -17,7 +17,7 @@ export function ClaimRow({ claim }: { claim: MyClaim }) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">
           {claim.link && !claim.removed ? (
-            <a href={claim.link} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold break-words text-accent underline-offset-4 hover:underline">
+            <a href={claim.link} target="_blank" rel="noopener noreferrer nofollow" className="-mt-3 self-start pt-3 pb-2 font-semibold break-words text-accent underline-offset-4 hover:underline">
               {claim.itemName}
             </a>
           ) : (
@@ -25,7 +25,7 @@ export function ClaimRow({ claim }: { claim: MyClaim }) {
           )}
           <span className="text-sm text-soft">
             {claim.listId && !claim.removed ? (
-              <Link href={`/gyfte/${claim.listId}`} className="underline-offset-4 hover:underline">
+              <Link href={`/gyfte/${claim.listId}`} className="-mb-3 inline-flex min-h-11 items-start pt-1 underline-offset-4 hover:underline">
                 {claim.listTitle}
               </Link>
             ) : (
