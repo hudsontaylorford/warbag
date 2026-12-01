@@ -108,6 +108,56 @@ test("a note's size and font stay as chosen", async ({ page }) => {
   expect(await saved.getByText(word).evaluate((el) => getComputedStyle(el.closest("[style]")!).fontFamily)).toMatch(/jot-hand|Caveat/i);
 });
 
+test("drag a note by its tab to a new place, and it stays there", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await page.setViewportSize({ width: 1280, height: 900 }); // three columns, all in view
+  await signIn(page, OWNER);
+  await page.goto("/jot");
+  for (const name of ["Third", "Second", "First"]) {
+    await page.getByRole("button", { name: "New note" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill(`${name} ${tag}`);
+    await expect(cardWith(page, `${name} ${tag}`).getByText("Saved ✓")).toBeVisible();
+    await page.getByRole("heading", { name: "Notes" }).click();
+  }
+  await page.reload();
+  const order = async () =>
+    (await page.locator("ul[aria-label='Your notes'] > li").allInnerTexts()).map((t) => t.match(new RegExp(`(First|Second|Third) ${tag}`))?.[1]).filter(Boolean);
+  expect(await order()).toEqual(["First", "Second", "Third"]);
+
+  // Grab First by its tab and drop it on Third.
+  const handle = cardWith(page, `First ${tag}`).getByTitle("Drag to move");
+  const from = (await handle.boundingBox())!;
+  const to = (await cardWith(page, `Third ${tag}`).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 15 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(order).toEqual(["Second", "Third", "First"]);
+  await expect(page.getByText("Saving the order…")).toHaveCount(0);
+  await expect(page.getByText(/wasn't saved|changed in another window/)).toHaveCount(0);
+  await page.reload();
+  expect(await order()).toEqual(["Second", "Third", "First"]);
+
+  // A tap on the tab without moving isn't a drag.
+  await cardWith(page, `Second ${tag}`).getByTitle("Drag to move").click();
+  expect(await order()).toEqual(["Second", "Third", "First"]);
+
+  // On a phone (one column), drag Third up onto Second.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const h = (await cardWith(page, `Third ${tag}`).getByTitle("Drag to move").boundingBox())!;
+  const second = (await cardWith(page, `Second ${tag}`).boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2, { steps: 15 });
+  await page.mouse.up();
+  await expect.poll(order).toEqual(["Third", "Second", "First"]);
+  await expect(page.getByText("Saving the order…")).toHaveCount(0);
+  await page.reload();
+  expect(await order()).toEqual(["Third", "Second", "First"]);
+});
+
 test("a note page left empty is never made", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto("/jot");

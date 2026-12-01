@@ -13,6 +13,7 @@ import {
   notesFor,
   restoreNote,
   saveNote,
+  setOrder,
   trashCount,
   trashFor,
   trashNote,
@@ -102,6 +103,25 @@ describeDb("Jot", () => {
     await moveNote(friend, a, "up");
     await moveNote(friend, a, "up"); // already first: nothing happens
     expect((await notesFor(friend)).map((n) => n.body)).toEqual(["A", "C", "B"]);
+  });
+
+  it("saves a whole new order, only of your own board as it is now", async () => {
+    const { hudson, friend } = await people();
+    const a = await createNote(friend, note("A"));
+    const b = await createNote(friend, note("B"));
+    const c = await createNote(friend, note("C"));
+    await setOrder(friend, [b, a, c]);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["B", "A", "C"]);
+    // Someone else's board, a list that's out of date, or nonsense: nothing changes.
+    await expect(setOrder(hudson, [c, b, a])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, [c, b])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, [c, b, b])).rejects.toBeInstanceOf(InputError);
+    await expect(setOrder(friend, "c,b,a")).rejects.toBeInstanceOf(InputError);
+    await trashNote(friend, a);
+    await expect(setOrder(friend, [c, b, a])).rejects.toBeInstanceOf(InputError);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["B", "C"]);
+    await setOrder(friend, [c, b]);
+    expect((await notesFor(friend)).map((n) => n.body)).toEqual(["C", "B"]);
   });
 
   it("Trash: keeps notes 30 days, restores to the top, and empties only on request", async () => {

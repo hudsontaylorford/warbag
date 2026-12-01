@@ -191,6 +191,39 @@ export async function emptyTrash(actor: Actor): Promise<number> {
   return rowCount ?? 0;
 }
 
+/**
+ * Puts this person's board in the order given (a drag, or Tidy up). The
+ * list must be exactly the notes on their board now; if a note was added
+ * or trashed elsewhere meanwhile, nothing changes and they're told to
+ * reload. Renumbers the board 0, 1, 2…
+ */
+export async function setOrder(actor: Actor, ids: unknown): Promise<void> {
+  await requireApp(actor);
+  if (!Array.isArray(ids) || ids.length > MAX_NOTES || !ids.every((x) => typeof x === "string" && UUID.test(x))) throw new InputError("That order couldn't be read.");
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const { rows } = await client.query<{ id: string; position: number }>(
+      "select id, position from jot_notes where owner_id = $1 and trashed_at is null order by position, created_at desc for update",
+      [actor.id],
+    );
+    const mine = new Set(rows.map((r) => r.id));
+    if (new Set(ids).size !== ids.length || ids.length !== rows.length || !ids.every((x) => mine.has(x))) {
+      throw new InputError("Your notes changed in another window. Reload the page, then try again.");
+    }
+    const was = new Map(rows.map((r) => [r.id, r.position]));
+    for (let k = 0; k < ids.length; k++) {
+      if (was.get(ids[k]) !== k) await client.query("update jot_notes set position = $2 where id = $1", [ids[k], k]);
+    }
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 /** Swaps a note with its neighbour on the board. */
 export async function moveNote(actor: Actor, id: string, direction: "up" | "down"): Promise<void> {
   const r = await own(actor, id);

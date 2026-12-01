@@ -46,12 +46,12 @@ Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `d
 
 - **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape texture, tilt or handwriting fonts. Since 2026-12-01 the board moves back toward the old layout in that calm look: label tabs on the top edge, × and colour dots on each card, a red corner when due (docs/DESIGN.md). Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
 - **Editing on the card** (since 2026-12-01; first rebuilt with editing on its own page): tap a note's text to write in it; Reminder and Label open inside the card; the dots change its colour; × moves it to the Trash. Everything saves by itself, and "Saved ✓" shows only once the server confirms. The note's own page (`/jot/[id]`) stays for reminder emails and old links.
-- **Left out on purpose:** the 2x2 grid with free cells and free resizing (fixed Normal, Wide and Tall sizes instead, since 2026-12-01), a fourth font, kanban drag and editable column names. "By label" covers the kanban view. Tidy up comes with drag to reorder.
+- **Left out on purpose:** the 2x2 grid with free cells and free resizing (fixed Normal, Wide and Tall sizes instead, since 2026-12-01), a fourth font, kanban drag and editable column names. "By label" covers the kanban view.
 - **Buddy adding notes by text** isn't part of warbag. An assistant could add notes later through its own account (CLAUDE.md, assistant access) if Hudson wants it.
 
 ## Roadmap (each needs Hudson's go)
 
-1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~, ~~edit in place~~ and ~~sizes and fonts~~ (all done 2026-12-01), **drag to reorder** by the tab, plus Tidy up.
+1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~, ~~edit in place~~, ~~sizes and fonts~~ and ~~drag to reorder with Tidy up~~ (all done 2026-12-01). The board steps are finished.
 2. **Texting reminders:** on hold until shared texting exists (see Reminders).
 3. Share a note or a set of notes with a person or group (warbag's grants: view, contribute).
 4. Search across notes.

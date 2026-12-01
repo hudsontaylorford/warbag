@@ -87,6 +87,7 @@
 |---|---|
 | Note | One sticky note. |
 | Style | A note's size on the board (**Normal**, **Wide**, **Tall**) and **Font** (**Plain**, **Typewriter**, **Handwriting**). |
+| Tidy up | Closes the gaps wide notes leave on the board, keeping your order otherwise. Saved like a drag. |
 | Discard note | × on a new card that was never saved: it just goes (nothing to put in the Trash). On a saved note, × is **Move to Trash**. |
 | Label | Important, Urgent or Later (or None). "By label" groups notes by it; it never changes your order. |
 | Reminder | A time on a note. **Email me** sends one email then; **Only show it on the note** just turns the note red. "Due" once the time has passed. |

@@ -178,7 +178,23 @@ function CardText({ fields, editing, setEditing, setBody, flush, autoFocus }: { 
  * corner, and its Reminder opens with the snooze choices.
  * `note` is null for a new card, which isn't saved until it has some text.
  */
-export function NoteCard({ note, email, onCreated, onDiscard }: { note: Note | null; email: string; onCreated?: (id: string) => void; onDiscard?: () => void }) {
+export function NoteCard({
+  note,
+  email,
+  onCreated,
+  onDiscard,
+  onGrab,
+  drag,
+}: {
+  note: Note | null;
+  email: string;
+  onCreated?: (id: string) => void;
+  onDiscard?: () => void;
+  /** Set on the board in your own order: the tab on the top edge drags the note. */
+  onGrab?: (e: React.PointerEvent<HTMLElement>) => void;
+  /** While this note is being dragged: how far it has moved from its place. */
+  drag?: { x: number; y: number } | null;
+}) {
   const now = useNow();
   const initial: NoteFields = note
     ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy, size: note.size, font: note.font }
@@ -191,17 +207,27 @@ export function NoteCard({ note, email, onCreated, onDiscard }: { note: Note | n
   const discard = () => onDiscard?.();
 
   return (
-    <li className={`min-w-0 pt-3 ${fields.size === "wide" ? "sm:col-span-2" : ""}`}>
+    <li data-note-id={id ?? undefined} data-wide={fields.size === "wide" ? "" : undefined} className={`min-w-0 pt-3 ${fields.size === "wide" ? "sm:col-span-2" : ""} ${drag ? "relative z-20" : ""}`}>
       <div
         onBlur={(e) => {
           // A new card left empty disappears when you leave it, as on its own page.
           if (!id && !fields.body.trim() && !e.currentTarget.contains(e.relatedTarget as Node | null)) discard();
         }}
-        className={`relative flex h-full ${fields.size === "tall" ? "min-h-[30rem]" : "min-h-44"} flex-col rounded-[var(--radius-control)] text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12),0_4px_12px_rgb(0_0_0/0.06)] ${tint[fields.colour]}`}
+        style={drag ? { transform: `translate(${drag.x}px, ${drag.y}px) rotate(1deg)` } : undefined}
+        className={`relative flex h-full ${fields.size === "tall" ? "min-h-[30rem]" : "min-h-44"} flex-col rounded-[var(--radius-control)] text-ink ${drag ? "pointer-events-none shadow-[0_8px_24px_rgb(0_0_0/0.18)]" : "shadow-[0_1px_3px_rgb(0_0_0/0.12),0_4px_12px_rgb(0_0_0/0.06)]"} ${tint[fields.colour]}`}
       >
-        {label && (
-          <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-sm border border-ink/15 bg-page px-3 py-0.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase">
-            {label}
+        {(label || (onGrab && id)) && (
+          // The tab on the top edge: the label, if any. On the board in your
+          // own order it's also the handle to drag the note by, with a 44px
+          // hit area around it (Reorder is the keyboard and tap way).
+          <span
+            onPointerDown={onGrab && id ? onGrab : undefined}
+            title={onGrab && id ? "Drag to move" : undefined}
+            className={`absolute -top-[23px] left-1/2 z-10 flex h-11 min-w-16 -translate-x-1/2 items-center justify-center ${onGrab && id ? "cursor-grab touch-none select-none active:cursor-grabbing" : "pointer-events-none"}`}
+          >
+            <span className="rounded-sm border border-ink/15 bg-page px-3 py-0.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase">
+              {label ?? <span aria-hidden className="tracking-[0.2em] text-ink/50">···</span>}
+            </span>
           </span>
         )}
         {due && <span aria-hidden className="absolute top-0 right-0 size-0 rounded-tr-[var(--radius-control)] border-t-[20px] border-l-[20px] border-t-red-700 border-l-transparent" />}
