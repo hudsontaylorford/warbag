@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, toggleMark } from "@/lib/jot/note";
+import { cleanFields, daysLeft, inlineParts, notesInStickiesFile, snoozeTimes, toggleMark } from "@/lib/jot/note";
 import { InputError } from "@/lib/errors";
 
 describe("Jot: cleaning a note", () => {
@@ -87,5 +87,12 @@ describe("Jot: formatting", () => {
     expect(daysLeft(new Date(t).toISOString(), t + 1000)).toBe(30);
     expect(daysLeft(new Date(t).toISOString(), t - 5000)).toBe(30); // a browser clock a little behind
     expect(daysLeft(new Date(t).toISOString(), t + 29.5 * 86_400_000)).toBe(1);
+  });
+
+  it("snoozes an hour from now, or to 9 AM tomorrow in this time zone", () => {
+    const now = new Date(2026, 11, 31, 22, 15, 42); // Dec 31, 10:15:42 PM local
+    const t = snoozeTimes(now);
+    expect(new Date(t.hour)).toEqual(new Date(2026, 11, 31, 23, 15, 0));
+    expect(new Date(t.tomorrow)).toEqual(new Date(2027, 0, 1, 9, 0, 0)); // across the year
   });
 });

@@ -145,6 +145,7 @@ describeDb("Jot", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0].subject).toBe("Reminder: Call the florist");
     expect(mine[0].text).toContain(`/jot/${id}`);
+    expect(mine[0].text).toContain("snooze");
     sent.length = 0;
     await sendDueReminders();
     expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(0);

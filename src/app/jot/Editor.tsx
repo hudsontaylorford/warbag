@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, toggleMark, type Note, type NoteFields } from "@/lib/jot/note";
+import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, snoozeTimes, toggleMark, type Note, type NoteFields } from "@/lib/jot/note";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { trashNoteAction } from "./actions";
@@ -114,6 +114,33 @@ function Reminder({ fields, update, email }: { fields: NoteFields; update: (c: P
 }
 
 /**
+ * Shown at the top of a note once its reminder is due (where a reminder
+ * email lands): remind again in an hour or tomorrow at 9, or clear it.
+ */
+function Snooze({ fields, update }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void }) {
+  const now = useNow();
+  if (now === null || !fields.remindAt || Date.parse(fields.remindAt) > now) return null;
+  const t = snoozeTimes(new Date(now));
+  const choice = "inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink/40 px-4 text-sm font-semibold hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  return (
+    <section aria-label="Reminder due" className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-red-700 p-3">
+      <p className="text-sm font-semibold text-red-700">Due {whenLabel(fields.remindAt, now)}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={choice} onClick={() => update({ remindAt: t.hour }, true)}>
+          In an hour
+        </button>
+        <button type="button" className={choice} onClick={() => update({ remindAt: t.tomorrow }, true)}>
+          Tomorrow at 9 AM
+        </button>
+        <button type="button" className="min-h-11 px-2 text-sm text-button" onClick={() => update({ remindAt: null }, true)}>
+          No reminder
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
  * Writing a note: the text first, then its colour, label and reminder.
  * Everything saves by itself. `note` is null for a new note.
  */
@@ -151,6 +178,7 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
           ‹ Notes
         </Link>
         <h1 className="sr-only">{note ? "Note" : "New note"}</h1>
+        <Snooze fields={fields} update={update} />
         <textarea
           aria-label="Note"
           value={fields.body}
