@@ -78,6 +78,8 @@
 | Off target | How far the sound is from the target curve, in dB (lower is better). |
 | Good fit | The latest round needs no change worth making: keep what's on the speaker. |
 | View link | Anyone with it sees one setup without signing in; can't change anything. |
+| Record on this phone | Records a spot on the setup's own page instead of in Voice Memos. Spots wait on that phone until **Save as Round N** or **Discard these recordings**. |
+| Recorded here | A recording made with Record on this phone. A round of them is "iPhone mic, recorded here". |
 
 ## Jot words
 

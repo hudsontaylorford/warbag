@@ -24,10 +24,12 @@ import {
   widthName,
   type Mic,
   type Round,
+  type RoundFile,
   type Setup,
 } from "@/lib/roomtune/setup";
 import { Chart, GainChips, Sliders, Stats } from "./ResultParts";
 import { NoisePlayer } from "./NoisePlayer";
+import { Recorder, SPOTS } from "./Recorder";
 import { SetupLink } from "./SetupLink";
 import { control } from "./SetupBuilder";
 import { useSaver, type SaveState } from "./useSaver";
@@ -36,6 +38,7 @@ import { deleteSetupAction } from "./actions";
 
 
 const MIC_NOTES: Record<Mic, string> = {
+  browser: "Recorded on this page. Bass readings below about 150 Hz are treated with caution.",
   phone: "Bass readings below about 150 Hz are treated with caution.",
   app: "Use an app that exports a WAV with its iPhone mic correction applied.",
   cal: "Apply the mic's calibration file in your recording software before uploading.",
@@ -61,6 +64,10 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
   const [spl, setSpl] = useState(initial.lastLevel.spl == null ? "" : String(initial.lastLevel.spl));
   const [micPref, setMicPref] = usePref("mic");
   const mic: Mic = micPref === "app" || micPref === "cal" ? micPref : "phone";
+  const [takesPref, setTakesPref] = usePref(`takes.${initial.id}`);
+  const takes = readTakes(takesPref);
+  const setTakes = (t: (RoundFile | null)[]) => setTakesPref(JSON.stringify(t));
+  const takenHere = takes.filter((t): t is RoundFile => !!t);
   const [status, setStatus] = useState("");
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -94,7 +101,16 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
       setProblems(notes);
       return;
     }
-    const { mode, roundId: target } = fileMode.current;
+    addRecordings(results, notes, fileMode.current.mode, fileMode.current.roundId, mic);
+  }
+
+  function saveTakes() {
+    setProblems([]);
+    addRecordings(takenHere, [], "new", undefined, "browser");
+    setTakesPref("");
+  }
+
+  function addRecordings(results: RoundFile[], notes: string[], mode: "new" | "add" | "replace", target: string | undefined, roundMic: Mic) {
     let shown = "";
     let message = "";
     update((cur) => {
@@ -104,10 +120,10 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
       if (mode === "new" || !rs.length) {
         const n = (latestRound(cur)?.n ?? 0) + 1;
         const splNum = spl.trim() === "" ? null : Math.round(Number(spl));
-        r = { id: newId("r"), n, date: Date.now(), eqDuring: cur.bands.map((_, i) => snap(cur, during[i] ?? 0, i)), mic, vol: vol.trim(), spl: Number.isFinite(splNum) ? splNum : null, pos: { ...cur.position }, files: results };
+        r = { id: newId("r"), n, date: Date.now(), eqDuring: cur.bands.map((_, i) => snap(cur, during[i] ?? 0, i)), mic: roundMic, vol: vol.trim(), spl: Number.isFinite(splNum) ? splNum : null, pos: { ...cur.position }, files: results };
         rs = [...rs, r];
         extra = { lastLevel: { vol: r.vol, spl: r.spl }, currentEq: r.eqDuring.slice() };
-        message = `Round ${r.n}: ${results.length} recording${results.length > 1 ? "s" : ""} analyzed.`;
+        message = `Round ${r.n}: ${results.length} recording${results.length > 1 ? "s" : ""} ${roundMic === "browser" ? "saved" : "analyzed"}.`;
       } else {
         const old = mode === "add" && !target ? latestRound(cur)! : rs.find((x) => x.id === target)!;
         r = { ...old, files: mode === "replace" ? results : [...old.files, ...results].slice(0, 12) };
@@ -243,9 +259,10 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
             onChange={(e) => update((cur) => ({ ...cur, position: { ...cur.position, on: e.target.value } }))}
           />
         </div>
+        <Recorder takes={takes} onTakes={setTakes} />
       </Step>
 
-      <Step n="3" title="Upload a round">
+      <Step n="3" title="Add a round">
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-semibold">EQ on the speaker during this round (dB)</legend>
           <p className="text-sm text-soft">The tool takes this EQ back out of the recording to see the room itself.</p>
@@ -282,13 +299,29 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
             name="mic"
             value={mic}
             onChange={setMicPref}
-            options={(Object.keys(MIC_LABELS) as Mic[]).map((m) => ({ value: m, label: MIC_LABELS[m] }))}
+            options={(Object.keys(MIC_LABELS) as Mic[]).filter((m) => m !== "browser").map((m) => ({ value: m, label: MIC_LABELS[m] }))}
           />
           <p className="text-sm text-soft">{MIC_NOTES[mic]}</p>
         </div>
+        {takenHere.length > 0 && (
+          <div className="flex flex-col gap-2 border-y border-line py-3">
+            <p>
+              <b>
+                {takenHere.length} of {SPOTS} spots recorded on this phone.
+              </b>{" "}
+              They&apos;re saved with the EQ, volume and meter reading above, as recorded here.
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button disabled={busy} onClick={saveTakes}>
+                Save as Round {next}
+              </Button>
+              <TwoTap label="Discard these recordings" confirm="Tap again to discard them" onConfirm={() => setTakesPref("")} />
+            </div>
+          </div>
+        )}
         <input ref={files} type="file" accept="audio/*,.m4a,.wav,.mp3,.caf,.aac" multiple hidden onChange={(e) => onFiles(e.target.files)} data-testid="round-files" />
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Button disabled={busy} onClick={() => pick("new")}>
+          <Button variant={takenHere.length ? "quiet" : undefined} disabled={busy} onClick={() => pick("new")}>
             Upload Round {next}
           </Button>
           {latest && (
@@ -607,7 +640,7 @@ function RoundRow({ s, r, showing, busy, onShow, onPick, onDelete }: { s: Setup;
         <span className="text-sm text-soft">{when(r.date)}</span>
       </div>
       <p className="text-sm">
-        {[level, `EQ on speaker: ${eqText(s, r.eqDuring)}`, { phone: "iPhone mic", app: "measurement app", cal: "calibrated mic" }[r.mic], pos].filter(Boolean).join(" · ")}
+        {[level, `EQ on speaker: ${eqText(s, r.eqDuring)}`, { phone: "iPhone mic", browser: "iPhone mic, recorded here", app: "measurement app", cal: "calibrated mic" }[r.mic], pos].filter(Boolean).join(" · ")}
       </p>
       <ul className="flex flex-col gap-0.5 text-sm text-soft">
         {r.files.map((f, i) => (
@@ -707,4 +740,16 @@ function PhoneChecklist() {
       </ul>
     </More>
   );
+}
+
+/** Spots recorded on this phone and not yet saved, kept in this browser only (numbers, never audio). */
+function readTakes(raw: string | null): (RoundFile | null)[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return v.slice(0, SPOTS).map((t) => (t && typeof t === "object" && Array.isArray(t.levels) ? (t as RoundFile) : null));
+  } catch {
+    return [];
+  }
 }

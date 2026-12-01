@@ -78,12 +78,13 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **The same tool as the old page, in warbag's look:** play pink noise, record rounds at 3 spots, upload, see the room against the target, copy the suggested slider values, save presets, measure band width. Recordings are analyzed in the browser (Lossless included); only 55 numbers per recording are saved.
 - **Saved to your account** after each change, confirmed by the server. **Import setups** reads the old page's export file. **View link** per setup for anyone without an account.
 - **Fill from a screenshot** on a new setup reads the speaker app's EQ screen, using Mosey's Anthropic key.
+- **Record on this phone** (step 2): open the setup on Phone B and record each spot on the page instead of in Voice Memos; then **Save as Round N** in step 3. It asks the browser to turn voice processing off and says if it didn't. Same accuracy as Voice Memos, one less step. Spots wait on that phone (numbers only) until saved or discarded.
 
 ### Left (Hudson)
-1. **Try it on your phone in Safari**, including a Voice Memos upload and Fill from a screenshot (automated tests use Chromium; screenshot reading has no automated test because it calls Claude). Done on 2026-11-25: imported the old setups, made the old claude.ai page private.
+1. **Try it on your phone in Safari**, including a Voice Memos upload, Fill from a screenshot and **Record on this phone** (automated tests use Chromium with a simulated mic; screenshot reading has no automated test because it calls Claude). For the recorder: does Safari ask for the mic, does it say voice processing is off, and does a round recorded here look like one from Voice Memos at the same spots? Done on 2026-11-25: imported the old setups, made the old claude.ai page private.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/ROOMTUNE.md; first up is an unprocessed iPhone recorder.
+- **Paused** (Hudson, 2026-12-01). The native iPhone recorder (measurement mode, the real accuracy win) is on hold: no Swift for now. When Room Tuner resumes: your Safari try above, then the quick test or the native recorder. Roadmap in docs/ROOMTUNE.md.
 
 ## Jot (sticky notes)
 

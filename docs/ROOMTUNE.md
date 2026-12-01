@@ -12,6 +12,7 @@ Built as a standalone page in November 2026 and moved into warbag on 2026-11-23 
 | `src/lib/roomtune/alac.ts` | MP4 demuxer and Apple Lossless decoder (Chrome and Firefox can't decode ALAC). Bit-exact vs ffmpeg. |
 | `src/lib/roomtune/setup.ts` | The Setup document, templates, the analysis behind the result panel, measure band width, and `cleanSetup` (the server's check on every save and import). |
 | `src/lib/roomtune/recordings.ts` | Reads uploaded recordings in the browser. Audio never leaves the device. |
+| `src/lib/roomtune/recorder.ts` | Records the phone's mic on the page ("Record on this phone"), with voice processing turned off where the browser allows. |
 | `src/lib/roomtune/setups.ts` | Server: who may open, save, import, delete and link a setup. |
 | `src/lib/roomtune/eq-ai.ts` | Server: reads an EQ screenshot with Claude (the image isn't kept). |
 | `src/app/roomtune/` | The pages. `/rt/[token]` is a setup's view link. |
@@ -118,12 +119,22 @@ Each item needs Hudson's go. Roughly in order of value; each says what it fixes.
 - In warbag (2026-11-23, PR 57; status and docs PRs 58 and 59): native app at /roomtune with warbag's sign-in and look; setups saved on the server per
   person; access per person under People → Apps; a view-only link per setup; import of the standalone export file;
   "Fill from a screenshot" through warbag's own Claude key.
+- Browser recorder (2026-12-01): "Record on this phone" in step 2 records each spot on the page and saves them as a round
+  from step 3. Asks for echo cancellation, noise suppression and auto gain off and reports what the browser did
+  (`track.getSettings()`). Rounds are labeled "iPhone mic, recorded here" and keep the phone-mic bass caution.
+  Unsaved spots wait in that browser (numbers only). Tested in Chromium with a simulated room fed through a fake mic
+  (the saved spectrum matched the room within 0.1 dB RMS); not yet tried in iPhone Safari.
 
 ### Next
 
-0. **Quick test (replaces today's Round 1 / Round 2 routine).** See "Measurement tests" below. Small build, fixes the
+**Paused (Hudson, 2026-12-01).** Hudson moved the recorder ahead of the quick test; the browser version is done (above).
+The native one is on hold because Hudson isn't building Swift now. When Room Tuner resumes: Hudson tries "Record on this
+phone" in iPhone Safari (does it ask for the mic, does it say voice processing is off, does a round match Voice Memos
+at the same spots), then pick item 0 or 1.
+
+0. **Unprocessed iPhone recorder, native.** On hold (no Swift for now). See the section below. Biggest accuracy win left for phone-only users.
+1. **Quick test (replaces today's Round 1 / Round 2 routine).** See "Measurement tests" below. Small build, fixes the
    biggest weakness found so far: EQ effects were never measured with the mic standing still.
-1. **Unprocessed iPhone recorder.** See the section below. Biggest accuracy win left for phone-only users.
 2. **Phone mic correction from one calibrated session.** Record the same pink noise at the same spot with the iPhone
    and with a calibrated USB mic (UMIK-1/2) once. The difference, smoothed, is that phone's correction curve; save it per
    device and subtract it from every later phone recording. Works with today's upload flow, no native app needed.
@@ -241,8 +252,8 @@ Tuner do what REW can't: translate the result into one app's fixed sliders. Smal
 suppression and auto gain (`getUserMedia` constraints), but it can't choose iOS's *measurement* audio mode, which is
 what removes the built-in mic's bass filter and voice tuning. WebKit also has an open bug (still present on iOS 26)
 where capture quality drops once the mic is in use. So in-browser recording is a convenience (no AirDrop, guided
-spots), not an accuracy upgrade. It's still worth building on your own domain for the workflow; record WAV, check
-`track.getSettings()`, and label those rounds as "browser mic".
+spots), not an accuracy upgrade. Built 2026-12-01 as "Record on this phone" (see Done); it checks
+`track.getSettings()` and labels those rounds "iPhone mic, recorded here". Raw samples are analyzed in memory, not saved as WAV.
 
 **What does get unprocessed audio: a small native iOS app.**
 - Audio session: category `.playAndRecord`, mode `.measurement` (Apple's mode that minimizes system processing),
