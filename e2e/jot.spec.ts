@@ -64,3 +64,24 @@ test("someone without Jot gets not found", async ({ page }) => {
   await page.goto("/jot");
   await expect(page).toHaveURL(/sign-in/);
 });
+
+test("snooze a due reminder from the note", async ({ page }) => {
+  const word = `Snooze ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot/new");
+  await page.getByLabel("Note").fill(word);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  // A time a minute ago: the note is due at once (and, being past, is never emailed).
+  const d = new Date(Date.now() - 60_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  await page.getByLabel("When").fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+  const due = page.getByRole("region", { name: "Reminder due" });
+  await expect(due).toBeVisible();
+  await due.getByRole("button", { name: "Tomorrow at 9 AM" }).click();
+  await expect(due).toHaveCount(0);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await expect(page.getByText(/An email goes to owner@example\.test at .*9:00 AM/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Reminder due" })).toHaveCount(0);
+  await expect(page.getByText(/9:00 AM/)).toBeVisible();
+});
