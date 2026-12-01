@@ -86,6 +86,7 @@
 | Label | Means |
 |---|---|
 | Note | One sticky note. |
+| Discard note | × on a new card that was never saved: it just goes (nothing to put in the Trash). On a saved note, × is **Move to Trash**. |
 | Label | Important, Urgent or Later (or None). "By label" groups notes by it; it never changes your order. |
 | Reminder | A time on a note. **Email me** sends one email then; **Only show it on the note** just turns the note red. "Due" once the time has passed. |
 | In an hour / Tomorrow at 9 AM | Snooze choices on a due note: a new reminder time, in your own time zone. **No reminder** clears it. |

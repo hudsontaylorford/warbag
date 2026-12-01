@@ -94,12 +94,13 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
 - **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
 - **The card** (2026-12-01, first step toward the old Stickies board): label tabs on the top edge, × to move to the Trash, colour dots on each card, a red corner when due; one column on a phone, 3 on desktop.
+- **Edit in place** (2026-12-01): notes are written on the board. Tap the text to write; Reminder and Label open inside the card; New note adds an empty card on top.
 
 ### Left (Hudson)
 1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; next on the board is edit in place, then sizes and fonts, then drag to reorder (Hudson, 2026-12-01).
+- Its own roadmap is in docs/JOT.md; next on the board is sizes and fonts, then drag to reorder (Hudson, 2026-12-01).
 
 ## Gyfte
 

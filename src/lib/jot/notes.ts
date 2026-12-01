@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { AccessDenied, audit, canUseApp, type Actor } from "../access";
 import { InputError } from "../errors";
-import { cleanFields, isColour, notesInStickiesFile, TRASH_DAYS, type Note, type NoteFields, type RemindBy } from "./note";
+import { cleanFields, notesInStickiesFile, TRASH_DAYS, type Note, type NoteFields, type RemindBy } from "./note";
 
 /**
  * Jot notes on the server. Who may do what:
@@ -154,14 +154,6 @@ export async function saveNote(actor: Actor, id: string, raw: unknown): Promise<
     [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy],
   );
   return f;
-}
-
-/** Changes only a note's colour (the dots on a board card). */
-export async function setColour(actor: Actor, id: string, colour: unknown): Promise<void> {
-  if (!isColour(colour)) throw new InputError("Pick one of the colours shown.");
-  const r = await own(actor, id);
-  if (r.trashed_at) throw new AccessDenied();
-  await pool.query("update jot_notes set colour = $2, updated_at = now() where id = $1", [r.id, colour]);
 }
 
 /** Moves a note to the Trash, where it stays 30 days. No reminder goes out from the Trash. */
