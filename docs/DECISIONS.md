@@ -2,6 +2,12 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
+
+Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the picture route worked when opened directly. Shops refuse pictures shown on someone else's page.
+
+- **warbag fetches the picture and serves it** from `/gyfte/picture/<gift>` (supersedes "the browser loads the picture from the shop", 2026-12-01), after the same list access check. Public addresses only, up to 3 MB, and only if the bytes are a JPEG, PNG, GIF, WebP or AVIF (never SVG). Each person's browser keeps it for a day; nothing is stored on our side but the picture's address.
+
 ## 2026-12-01 · Jot: snooze, slow reminders are fine for now, texting on hold, board direction (Hudson)
 
 - **Snooze** (Jot roadmap #2, "sure"): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder, and the reminder email links there. No one-tap links in the email: mail scanners open links, so they could snooze on their own.
