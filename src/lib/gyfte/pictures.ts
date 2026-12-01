@@ -2,7 +2,7 @@ import "server-only";
 import { pool } from "../db";
 import type { Actor } from "../access";
 import { itemWithRole } from "./data";
-import { findLinkPicture } from "./link-picture";
+import { fetchPicture, findLinkPicture } from "./link-picture";
 
 /** "Show pictures from links": off unless the person turns it on. */
 export async function showsLinkPictures(actor: Actor): Promise<boolean> {
@@ -43,4 +43,21 @@ export async function giftPicture(
     [itemId, url, item.links[0]],
   );
   return url;
+}
+
+/**
+ * The picture's bytes, for serving from our own address (many shops refuse
+ * pictures loaded from someone else's page). Same access check as
+ * giftPicture; null when there's no picture or the shop won't send a usable one.
+ */
+export async function giftPictureFile(
+  actor: Actor,
+  itemId: string,
+  find: (link: string) => Promise<string | null> = findLinkPicture,
+  fetchFile: (url: string, page?: string) => Promise<{ type: string; body: Buffer } | null> = fetchPicture,
+): Promise<{ type: string; body: Buffer } | null> {
+  const url = await giftPicture(actor, itemId, find);
+  if (!url) return null;
+  const { rows } = await pool.query<{ links: string[] }>("select links from gyfte_items where id = $1", [itemId]);
+  return fetchFile(url, rows[0]?.links[0]);
 }

@@ -53,10 +53,15 @@ export function ItemRow({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setPictureOk(false)}
-            // A shop that refuses the picture can fail it before the page is interactive, when onError
-            // isn't listening yet (most of Amazon, Reverb and others): check once the element is attached.
+            // A missing picture can fail before the page is interactive, when onError isn't listening
+            // yet. "complete with no width" can also mean a lazy picture that hasn't loaded (some
+            // browsers), so load it once more off-screen and hide it only if that fails too.
             ref={(img) => {
-              if (img && img.complete && img.naturalWidth === 0) setPictureOk(false);
+              if (img && img.complete && img.naturalWidth === 0) {
+                const probe = new Image();
+                probe.onerror = () => setPictureOk(false);
+                probe.src = img.src;
+              }
             }}
             className="size-16 shrink-0 rounded-[var(--radius-control)] border border-line bg-field object-contain"
           />

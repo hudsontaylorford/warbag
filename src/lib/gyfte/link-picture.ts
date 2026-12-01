@@ -9,11 +9,14 @@ import https from "node:https";
  * "Show pictures from links". Server-side and defensive: only public
  * http(s) hosts (every address is checked as it's connected to, so a name
  * can't point at the server's own network), a few redirects, a short
- * timeout, and only the first part of the page is read. The picture itself
- * is never fetched here; the browser loads it from the shop.
+ * timeout, and only the first part of the page is read. The picture is
+ * fetched the same way and served from our own address (fetchPicture), since
+ * many shops refuse pictures loaded from someone else's page.
  */
 
 const MAX_BYTES = 512 * 1024;
+/** Largest picture we pass on; bigger ones are skipped, never cut short. */
+export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 const TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 3;
 
@@ -75,49 +78,76 @@ const safeLookup: typeof lookup = ((hostname: string, options: unknown, callback
   });
 }) as typeof lookup;
 
-function get(url: URL): Promise<{ status: number; location?: string; type: string; body: string }> {
+type Fetched = { status: number; location?: string; type: string; body: Buffer; tooBig: boolean };
+
+function get(
+  url: URL,
+  opts: { accept: string; wanted: RegExp; maxBytes: number; referer?: string },
+): Promise<Fetched> {
   return new Promise((resolve, reject) => {
     const mod = url.protocol === "https:" ? https : http;
-    const req = mod.get(
-      url,
-      {
-        lookup: safeLookup,
-        timeout: TIMEOUT_MS,
-        headers: {
-          "user-agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)",
-          accept: "text/html,application/xhtml+xml",
-          "accept-language": "en-US,en;q=0.8",
-        },
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        const type = String(res.headers["content-type"] ?? "");
-        if (status >= 300 && status < 400) {
-          res.resume();
-          return resolve({ status, location: res.headers.location, type, body: "" });
+    const headers: Record<string, string> = {
+      "user-agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)",
+      accept: opts.accept,
+      "accept-language": "en-US,en;q=0.8",
+    };
+    if (opts.referer) headers.referer = opts.referer;
+    const req = mod.get(url, { lookup: safeLookup, timeout: TIMEOUT_MS, headers }, (res) => {
+      const status = res.statusCode ?? 0;
+      const type = String(res.headers["content-type"] ?? "");
+      if (status >= 300 && status < 400) {
+        res.resume();
+        return resolve({ status, location: res.headers.location, type, body: Buffer.alloc(0), tooBig: false });
+      }
+      if (!opts.wanted.test(type)) {
+        res.resume();
+        return resolve({ status, type, body: Buffer.alloc(0), tooBig: false });
+      }
+      let size = 0;
+      let tooBig = false;
+      let settled = false;
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => {
+        size += c.length;
+        chunks.push(c);
+        if (size >= opts.maxBytes) {
+          tooBig = true;
+          res.destroy();
         }
-        if (!/html/i.test(type)) {
-          res.resume();
-          return resolve({ status, type, body: "" });
-        }
-        let size = 0;
-        const chunks: Buffer[] = [];
-        res.on("data", (c: Buffer) => {
-          size += c.length;
-          chunks.push(c);
-          if (size >= MAX_BYTES) res.destroy();
-        });
-        const done = () => resolve({ status, type, body: Buffer.concat(chunks).toString("utf8") });
-        res.on("end", done);
-        res.on("close", done);
-        res.on("error", done);
-      },
-    );
+      });
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve({ status, type, body: Buffer.concat(chunks), tooBig });
+      };
+      res.on("end", done);
+      res.on("close", done);
+      res.on("error", done);
+    });
     const timer = setTimeout(() => req.destroy(new Error("timeout")), TIMEOUT_MS);
     req.on("timeout", () => req.destroy(new Error("timeout")));
     req.on("error", reject);
     req.on("close", () => clearTimeout(timer));
   });
+}
+
+/** Follows up to MAX_REDIRECTS redirects, each to a public address. */
+async function getFollowing(start: URL, opts: Parameters<typeof get>[1]): Promise<(Fetched & { url: URL }) | null> {
+  let url: URL | null = start;
+  for (let hop = 0; url && hop <= MAX_REDIRECTS; hop++) {
+    let res: Fetched;
+    try {
+      res = await get(url, opts);
+    } catch {
+      return null;
+    }
+    if (res.location) {
+      url = publicUrl(res.location, url.toString());
+      continue;
+    }
+    return { ...res, url };
+  }
+  return null;
 }
 
 const decode = (s: string) =>
@@ -159,20 +189,44 @@ export function pictureInHtml(html: string, pageUrl: string): string | null {
 
 /** The picture for a gift's link, or null (none, refused, or the shop didn't answer). */
 export async function findLinkPicture(link: string): Promise<string | null> {
-  let url = publicUrl(link);
-  for (let hop = 0; url && hop <= MAX_REDIRECTS; hop++) {
-    let res;
-    try {
-      res = await get(url);
-    } catch {
-      return null;
-    }
-    if (res.location) {
-      url = publicUrl(res.location, url.toString());
-      continue;
-    }
-    if (res.status !== 200 || !res.body) return null;
-    return pictureInHtml(res.body, url.toString());
-  }
+  const url = publicUrl(link);
+  if (!url) return null;
+  const res = await getFollowing(url, { accept: "text/html,application/xhtml+xml", wanted: /html/i, maxBytes: MAX_BYTES });
+  if (!res || res.status !== 200 || res.body.length === 0) return null;
+  return pictureInHtml(res.body.toString("utf8"), res.url.toString());
+}
+
+/**
+ * What kind of picture these bytes are, read from the bytes themselves (shops
+ * often send the wrong type). Only plain picture formats: never SVG or
+ * anything else a browser could run.
+ */
+export function pictureType(bytes: Buffer): string | null {
+  const at = (offset: number, ascii: string) => bytes.subarray(offset, offset + ascii.length).toString("latin1") === ascii;
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (at(0, "GIF87a") || at(0, "GIF89a")) return "image/gif";
+  if (at(0, "RIFF") && at(8, "WEBP")) return "image/webp";
+  if (at(4, "ftyp") && (at(8, "avif") || at(8, "avis"))) return "image/avif";
   return null;
+}
+
+/**
+ * Fetches a picture found by findLinkPicture, for serving from our own
+ * address. Null if it's missing, too big, or not a plain picture.
+ */
+export async function fetchPicture(pictureUrl: string, pageUrl?: string): Promise<{ type: string; body: Buffer } | null> {
+  const url = publicUrl(pictureUrl);
+  if (!url) return null;
+  const referer = pageUrl ? publicUrl(pageUrl)?.toString() : undefined;
+  const res = await getFollowing(url, {
+    accept: "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.5",
+    // Judge by the bytes, not the header; still skip pages and SVG outright.
+    wanted: /^(?!.*(html|svg|xml|json|javascript))/i,
+    maxBytes: MAX_PICTURE_BYTES + 1,
+    referer,
+  });
+  if (!res || res.status !== 200 || res.tooBig || res.body.length === 0 || res.body.length > MAX_PICTURE_BYTES) return null;
+  const type = pictureType(res.body);
+  return type ? { type, body: res.body } : null;
 }

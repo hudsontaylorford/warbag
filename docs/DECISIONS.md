@@ -7,6 +7,12 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 - **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
 - **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
 
+## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
+
+Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the picture route worked when opened directly. Shops refuse pictures shown on someone else's page.
+
+- **warbag fetches the picture and serves it** from `/gyfte/picture/<gift>` (supersedes "the browser loads the picture from the shop", 2026-12-01), after the same list access check. Public addresses only, up to 3 MB, and only if the bytes are a JPEG, PNG, GIF, WebP or AVIF (never SVG). Each person's browser keeps it for a day; nothing is stored on our side but the picture's address.
+
 ## 2026-12-01 · Jot: snooze, slow reminders are fine for now, texting on hold, board direction (Hudson)
 
 - **Snooze** (Jot roadmap #2, "sure"): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder, and the reminder email links there. No one-tap links in the email: mail scanners open links, so they could snooze on their own.
