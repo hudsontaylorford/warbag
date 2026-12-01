@@ -4,19 +4,23 @@ import { InputError } from "@/lib/errors";
 
 describe("Jot: cleaning a note", () => {
   it("keeps what a note may hold and defaults the rest", () => {
-    expect(cleanFields({ body: "Milk\r\nEggs", colour: "pink", importance: "urgent", remindAt: "2027-01-02T15:00:00Z", remindBy: "email", sneaky: 1 })).toEqual({
+    expect(cleanFields({ body: "Milk\r\nEggs", colour: "pink", importance: "urgent", remindAt: "2027-01-02T15:00:00Z", remindBy: "email", size: "wide", font: "handwriting", sneaky: 1 })).toEqual({
       body: "Milk\nEggs",
       colour: "pink",
       importance: "urgent",
       remindAt: "2027-01-02T15:00:00.000Z",
       remindBy: "email",
+      size: "wide",
+      font: "handwriting",
     });
-    expect(cleanFields({ body: 3, colour: "black", importance: "!!", remindAt: "" })).toEqual({
+    expect(cleanFields({ body: 3, colour: "black", importance: "!!", remindAt: "", size: "huge", font: "comic" })).toEqual({
       body: "",
       colour: "yellow",
       importance: "none",
       remindAt: null,
       remindBy: "email",
+      size: "normal",
+      font: "plain",
     });
   });
 
@@ -45,7 +49,7 @@ describe("Jot: old Stickies files", () => {
     ]);
     const notes = notesInStickiesFile(file);
     expect(notes.map((n) => n.importance)).toEqual(["none", "important", "important", "urgent", "later", "none"]);
-    expect(notes[0]).toEqual({ body: "Old shape", colour: "blue", importance: "none", remindAt: null, remindBy: "email", createdAt: "2026-11-02T10:00:00.000Z", trashedAt: null });
+    expect(notes[0]).toEqual({ body: "Old shape", colour: "blue", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain", createdAt: "2026-11-02T10:00:00.000Z", trashedAt: null });
     expect(notes[1].remindAt).toBe("2026-11-10T04:23:00.000Z");
     expect(notes[2].remindBy).toBe("none");
     expect(notes[3].colour).toBe("yellow");

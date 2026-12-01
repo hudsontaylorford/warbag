@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, snoozeTimes, type Note, type NoteFields } from "@/lib/jot/note";
+import { COLOUR_LABEL, COLOURS, FONT_LABEL, FONTS, IMPORTANCE_LABEL, SIZE_LABEL, SIZES, snoozeTimes, type Note, type NoteFields } from "@/lib/jot/note";
+import { noteTextStyle } from "./fonts";
 import { markKeys } from "./keys";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
@@ -116,6 +117,46 @@ export function Reminder({ fields, update, email, canClear = true }: { fields: N
   );
 }
 
+const choiceChip =
+  "inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink/40 px-4 text-sm font-semibold peer-checked:border-ink peer-checked:bg-ink peer-checked:text-page peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
+
+/** Size on the board (Normal, Wide, Tall) and font (Plain, Typewriter, Handwriting). */
+export function StylePicker({ fields, update, name = "style" }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void; name?: string }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Size on the board</legend>
+        <div className="flex flex-wrap gap-2">
+          {SIZES.map((k) => (
+            <label key={k} className="cursor-pointer">
+              <input type="radio" name={`${name}-size`} value={k} checked={fields.size === k} onChange={() => update({ size: k }, true)} className="peer sr-only" />
+              <span className={choiceChip}>{SIZE_LABEL[k]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Font</legend>
+        <div className="flex flex-wrap gap-2">
+          {FONTS.map((k) => {
+            const t = noteTextStyle(k);
+            return (
+              <label key={k} className="cursor-pointer">
+                <input type="radio" name={`${name}-font`} value={k} checked={fields.font === k} onChange={() => update({ font: k }, true)} className="peer sr-only" />
+                <span className={choiceChip}>
+                  <span style={t.style} className={k === "handwriting" ? "text-lg font-normal" : ""}>
+                    {FONT_LABEL[k]}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
 /** The label choices: None, Important, Urgent, Later. */
 export function LabelPicker({ fields, update, name = "importance" }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void; name?: string }) {
   return (
@@ -169,8 +210,8 @@ export function Snooze({ fields, update }: { fields: NoteFields; update: (c: Par
 export function Editor({ note, email }: { note: Note | null; email: string }) {
   const router = useRouter();
   const initial: NoteFields = note
-    ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy }
-    : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email" };
+    ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy, size: note.size, font: note.font }
+    : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain" };
   const { id, fields, update, state, retry, flush } = useNoteSaver(note?.id ?? null, initial);
   const isNew = !id && !fields.body.trim();
 
@@ -201,7 +242,8 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
           rows={10}
           maxLength={20000}
           placeholder="Write something…"
-          className={`min-h-[45vh] w-full resize-y rounded-[var(--radius-control)] p-4 text-base leading-relaxed text-ink placeholder:text-soft ${tint[fields.colour]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+          style={noteTextStyle(fields.font).style}
+          className={`min-h-[45vh] w-full resize-y rounded-[var(--radius-control)] p-4 ${noteTextStyle(fields.font).className} text-ink placeholder:text-soft ${tint[fields.colour]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         />
         <Status state={state} isNew={isNew} retry={retry} />
         <p className="text-sm text-soft">
@@ -223,6 +265,8 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
       </fieldset>
 
       <LabelPicker fields={fields} update={update} />
+
+      <StylePicker fields={fields} update={update} />
 
       <Reminder fields={fields} update={update} email={email} />
 
