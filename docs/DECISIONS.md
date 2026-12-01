@@ -2,9 +2,9 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
-## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson; built now, merged after the Mosey trial)
+## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson)
 
-Asked from the Mosey chat; Hudson said build it now in a PR and hold it until after the trial.
+Asked from the Mosey chat. Built in a PR to hold until after the trial; Hudson merged it the same day. The trial uses Ask to join, so its guests have accounts and never see this.
 
 - **Where:** Account → "Save with your email", for guests only, linked from the guest's "Your link" panel on a trip ("Or save with your email").
 - **Code first:** a 6-digit code goes to the email; nothing changes until it's entered. The code is stored hashed, works for 10 minutes and 5 tries; 3 codes an hour per guest and per email. The reply is the same whether or not the email has an account.
@@ -12,6 +12,23 @@ Asked from the Mosey chat; Hudson said build it now in a PR and hold it until af
 - **An account has it:** one transaction merges the guest into it. Trip access moves (the higher level wins); they take over the guest's name on each trip's people list, unless the account already has a name on that trip, which it keeps (the guest's name is left unlinked for the organizer, and the page says so). "Added by" history moves to the account. The guest's sessions end and the row is deleted. Anything else of the guest's that would be deleted with it refuses the whole merge (the list of columns comes from the database, so a new table can't be missed). Then this device signs in as the account, once, within 10 minutes. Logged.
 - **Old guest links** stop working and say "This place was saved to an account" with Sign in.
 - Signing in by proving an email is the same proof as the sign-in code, so the merge adds no new way in.
+
+## 2026-12-01 · Gyfte: connect people before they join (Hudson)
+
+Pre-launch setup was clumsy: an admin could only connect a parent without an account, or lists under just a name, to someone already in the family group, and each was a separate step (Allison took three: join, connect her as a parent, connect her 2025 list). Hudson asked for an evaluation of (1) one pending person, (2) a picker with people outside the group and invite on connect, (3) auto-match on join.
+
+- **Chosen: (1) and (2) together, as one "Connect" per pending person** (Family → Manage → "People who haven't joined", admins only). A parent without an account and lists under the same name in the family are one pending person, shown as one row (with their kids, lists and years) and one row on Family. Connect them to someone in the family, to **anyone by email** (their account is made if needed and they're added to the family; nothing is emailed unless the box is ticked), or, for a name with lists and no kids of its own, to **a kid in the family** (Lennox's lists to Lennox under Bethany; a kid of the same name is picked by default). Everything under the name moves in one transaction: the placeholder becomes a real parent (lists an admin kept become theirs), name-only lists become theirs. Claims stay. Nothing is deleted. Refused with nothing changed, and nobody made or added, if they already have a list for the same occasion and day. Audited as `gyfte.pending.connect` (replaces `gyfte.lists.connect`).
+- **Not chosen: (3) auto-match.** Names aren't reliable ("Allison" vs "Allison Ford"), and silently changing who owns lists is something an admin should see happen. Connecting by email before they join covers the same need.
+- **Note:** a person connected by email is in the family from then on: if they signed in at warbag.rodeo they'd see the family's lists, as any invited member would. Nothing tells them unless the email box is ticked.
+- Parents who aren't admins still connect their own kids' parents without an account (unchanged).
+- **After Hudson's review (same day):** never a second account. The picker also lists people who have an account but aren't in the family (Allison and Elliot have Mosey accounts), and connecting adds them. By email, an account with that email is always reused; if someone of the same name has an account under another email, it's refused and shows that email, unless "It's someone else" is ticked. Finding or making the account, adding them to the family and connecting are one transaction (the invite email, if ticked, goes after it's saved), so a failure never leaves someone added but not connected.
+
+## 2026-12-01 · Deploys: the build's database step uses Neon's direct connection (Hudson)
+
+Production builds sat 25 to 40 minutes in `scripts/migrate.mjs` (PR 109's log: 10:56:18 to 11:35:59 with nothing to apply). Its "one build at a time" lock belongs to the database session, and through Neon's pooled `DATABASE_URL` that session outlived the build, so the next build waited for the pooler to drop it. Hudson asked for the fix in the Gyfte chat.
+
+- **On Vercel, the database step connects with `DATABASE_URL_UNPOOLED`** (already set by the Neon integration for Production and Preview) and unlocks before disconnecting. The app itself keeps the pooled `DATABASE_URL`.
+- **Off Vercel it only ever uses `DATABASE_URL`,** so tests and local runs can't pick up another database's address.
 
 ## 2026-12-01 · Gyfte: contrast and tap-target check (Hudson)
 

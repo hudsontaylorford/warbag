@@ -11,7 +11,12 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import pg from "pg";
 
-const url = process.env.DATABASE_URL;
+// A direct connection, not Neon's pooled one: the lock below belongs to the
+// database session, and through the pooler that session outlives this
+// script, so the next production build waited up to 40 minutes for it.
+// Only on Vercel: tests and local runs pass DATABASE_URL for a throwaway
+// database, and must never pick up another address.
+const url = (process.env.VERCEL && process.env.DATABASE_URL_UNPOOLED) || process.env.DATABASE_URL;
 if (!url) {
   console.log("migrate: no DATABASE_URL, skipping");
   process.exit(0);
@@ -27,6 +32,7 @@ const dir = path.join(import.meta.dirname, "..", "db", "migrations");
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 
+let locked = false;
 try {
   await client.query(`create table if not exists schema_migrations (
     name text primary key,
@@ -34,6 +40,7 @@ try {
   )`);
   // One build at a time: concurrent deploys wait here instead of racing.
   await client.query("select pg_advisory_lock(727274)");
+  locked = true;
 
   const done = new Set(
     (await client.query("select name from schema_migrations")).rows.map((r) => r.name),
@@ -68,5 +75,7 @@ try {
     console.log(res.rows[0].created ? "migrate: owner account created" : "migrate: owner account ok");
   }
 } finally {
+  // Released by disconnecting too; unlocking first doesn't depend on that.
+  if (locked) await client.query("select pg_advisory_unlock(727274)").catch(() => {});
   await client.end();
 }
