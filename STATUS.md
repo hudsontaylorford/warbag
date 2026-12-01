@@ -135,7 +135,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 1. **No email to Hudson for join requests:** only the count beside Manage on the family page.
 2. **Admin group page** lists everyone on warbag with a checkbox; needs search once the family is all in.
 3. The Connect button has no browser test (its rules are covered by database tests).
-4. Link pictures depend on each shop's page: J.Crew confirmed on live (2026-12-01); others, Amazon especially, not yet tried.
+4. Link pictures depend on each shop's page: J.Crew confirmed on live (2026-12-01); others, Amazon especially, not yet tried. Reported 2026-12-01: no pictures showing on a list. The picture route now streams (open PR, not merged), a "no picture" answer is checked again after a day instead of forever, and Vercel's logs say per gift whether the page offered no picture or the shop refused the picture (`gyfte picture:` lines, shop host only).
 5. Non-admins who add a kid always become that kid's parent; only admins see "Under a parent without an account". Hudson chose to keep it (2026-12-01, option A); Add a kid now says so and points to an admin (PR 104).
 6. Preview deployments can't send sign-in codes and sit behind Vercel's own login, so a preview can't be tested signed in. Hudson to decide (2026-12-01).
 

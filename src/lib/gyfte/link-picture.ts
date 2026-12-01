@@ -3,6 +3,7 @@ import { lookup } from "node:dns";
 import { isIP } from "node:net";
 import http from "node:http";
 import https from "node:https";
+import type { Readable } from "node:stream";
 
 /**
  * Finds the picture a shop page offers for sharing (its og:image), for
@@ -10,8 +11,8 @@ import https from "node:https";
  * http(s) hosts (every address is checked as it's connected to, so a name
  * can't point at the server's own network), a few redirects, a short
  * timeout, and only the first part of the page is read. The picture is
- * fetched the same way and served from our own address (fetchPicture), since
- * many shops refuse pictures loaded from someone else's page.
+ * fetched the same way and streamed from our own address (openPicture),
+ * since many shops refuse pictures loaded from someone else's page.
  */
 
 const MAX_BYTES = 512 * 1024;
@@ -211,22 +212,104 @@ export function pictureType(bytes: Buffer): string | null {
   return null;
 }
 
-/**
- * Fetches a picture found by findLinkPicture, for serving from our own
- * address. Null if it's missing, too big, or not a plain picture.
- */
-export async function fetchPicture(pictureUrl: string, pageUrl?: string): Promise<{ type: string; body: Buffer } | null> {
-  const url = publicUrl(pictureUrl);
-  if (!url) return null;
-  const referer = pageUrl ? publicUrl(pageUrl)?.toString() : undefined;
-  const res = await getFollowing(url, {
-    accept: "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.5",
-    // Judge by the bytes, not the header; still skip pages and SVG outright.
-    wanted: /^(?!.*(html|svg|xml|json|javascript))/i,
-    maxBytes: MAX_PICTURE_BYTES + 1,
-    referer,
+export type PictureStream = { type: string; length: number | null; stream: ReadableStream<Uint8Array> };
+
+const NOT_PICTURE = /html|svg|xml|json|javascript/i;
+
+function request(url: URL, headers: Record<string, string>): Promise<http.IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.get(url, { lookup: safeLookup, timeout: TIMEOUT_MS, headers }, resolve);
+    // Stalls (no data for TIMEOUT_MS) end the request, also once it's streaming.
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
   });
-  if (!res || res.status !== 200 || res.tooBig || res.body.length === 0 || res.body.length > MAX_PICTURE_BYTES) return null;
-  const type = pictureType(res.body);
-  return type ? { type, body: res.body } : null;
+}
+
+/**
+ * Opens a picture found by findLinkPicture and passes its bytes on as they
+ * arrive, for serving from our own address. Null if it's missing, too big,
+ * or not a plain picture (judged by its first bytes, never SVG or a page).
+ * The same public-address rules as everything else here.
+ */
+export async function openPicture(pictureUrl: string, pageUrl?: string): Promise<PictureStream | null> {
+  let url = publicUrl(pictureUrl);
+  const headers: Record<string, string> = {
+    "user-agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)",
+    accept: "image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.5",
+    "accept-language": "en-US,en;q=0.8",
+  };
+  const referer = pageUrl ? publicUrl(pageUrl)?.toString() : undefined;
+  if (referer) headers.referer = referer;
+  for (let hop = 0; url && hop <= MAX_REDIRECTS; hop++) {
+    let res: http.IncomingMessage;
+    try {
+      res = await request(url, headers);
+    } catch {
+      return null;
+    }
+    const status = res.statusCode ?? 0;
+    if (status >= 300 && status < 400 && res.headers.location) {
+      res.resume();
+      url = publicUrl(res.headers.location, url.toString());
+      continue;
+    }
+    const length = Number(res.headers["content-length"]) || null;
+    if (status !== 200 || NOT_PICTURE.test(String(res.headers["content-type"] ?? "")) || (length !== null && length > MAX_PICTURE_BYTES)) {
+      res.destroy();
+      return null;
+    }
+    return pictureStream(res, length);
+  }
+  return null;
+}
+
+/**
+ * Reads just enough of a download to know what kind of picture it is, then
+ * passes the rest through as it arrives. Past `max` bytes it stops with an
+ * error (the browser drops the broken picture, and the row hides it).
+ */
+export async function pictureStream(source: Readable, length: number | null, max = MAX_PICTURE_BYTES): Promise<PictureStream | null> {
+  const chunks = source[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
+  let head = Buffer.alloc(0);
+  try {
+    while (head.length < 16) {
+      const next = await chunks.next();
+      if (next.done) break;
+      head = Buffer.concat([head, Buffer.from(next.value)]);
+    }
+  } catch {
+    source.destroy();
+    return null;
+  }
+  const type = pictureType(head);
+  if (!type || head.length > max) {
+    source.destroy();
+    return null;
+  }
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      sent = head.length;
+      controller.enqueue(new Uint8Array(head));
+    },
+    async pull(controller) {
+      try {
+        const next = await chunks.next();
+        if (next.done) return controller.close();
+        sent += next.value.length;
+        if (sent > max) {
+          source.destroy();
+          return controller.error(new Error("Picture too big"));
+        }
+        controller.enqueue(new Uint8Array(next.value));
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+    cancel() {
+      source.destroy();
+    },
+  });
+  return { type, length, stream };
 }
