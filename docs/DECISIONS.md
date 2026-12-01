@@ -2,6 +2,16 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Gyfte: connect people before they join (Hudson)
+
+Pre-launch setup was clumsy: an admin could only connect a parent without an account, or lists under just a name, to someone already in the family group, and each was a separate step (Allison took three: join, connect her as a parent, connect her 2025 list). Hudson asked for an evaluation of (1) one pending person, (2) a picker with people outside the group and invite on connect, (3) auto-match on join.
+
+- **Chosen: (1) and (2) together, as one "Connect" per pending person** (Family → Manage → "People who haven't joined", admins only). A parent without an account and lists under the same name in the family are one pending person, shown as one row (with their kids, lists and years) and one row on Family. Connect them to someone in the family, to **anyone by email** (their account is made if needed and they're added to the family; nothing is emailed unless the box is ticked), or, for a name with lists and no kids of its own, to **a kid in the family** (Lennox's lists to Lennox under Bethany; a kid of the same name is picked by default). Everything under the name moves in one transaction: the placeholder becomes a real parent (lists an admin kept become theirs), name-only lists become theirs. Claims stay. Nothing is deleted. Refused with nothing changed, and nobody made or added, if they already have a list for the same occasion and day. Audited as `gyfte.pending.connect` (replaces `gyfte.lists.connect`).
+- **Not chosen: (3) auto-match.** Names aren't reliable ("Allison" vs "Allison Ford"), and silently changing who owns lists is something an admin should see happen. Connecting by email before they join covers the same need.
+- **Note:** a person connected by email is in the family from then on: if they signed in at warbag.rodeo they'd see the family's lists, as any invited member would. Nothing tells them unless the email box is ticked.
+- Parents who aren't admins still connect their own kids' parents without an account (unchanged).
+- **After Hudson's review (same day):** never a second account. The picker also lists people who have an account but aren't in the family (Allison and Elliot have Mosey accounts), and connecting adds them. By email, an account with that email is always reused; if someone of the same name has an account under another email, it's refused and shows that email, unless "It's someone else" is ticked. Finding or making the account, adding them to the family and connecting are one transaction (the invite email, if ticked, goes after it's saved), so a failure never leaves someone added but not connected.
+
 ## 2026-12-01 · Deploys: the build's database step uses Neon's direct connection (Hudson)
 
 Production builds sat 25 to 40 minutes in `scripts/migrate.mjs` (PR 109's log: 10:56:18 to 11:35:59 with nothing to apply). Its "one build at a time" lock belongs to the database session, and through Neon's pooled `DATABASE_URL` that session outlived the build, so the next build waited for the pooler to drop it. Hudson asked for the fix in the Gyfte chat.

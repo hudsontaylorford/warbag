@@ -48,6 +48,7 @@
 | Pick this / Your pick | Choosing one option for yourself; tap your pick again to clear it. |
 | Who picked what | Everyone's pick for a set of options. |
 | Ungroup | Turns options back into ordinary stops, keeping picks. |
+| People who haven't joined | Admins: a parent without an account and lists under just a name, as one row per name, each with one Connect. |
 | Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
 | N gifts · N got it | A list's size: every gift, and how many are already received. |
 | People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |

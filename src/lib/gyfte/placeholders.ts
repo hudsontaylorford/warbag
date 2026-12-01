@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, audit, type Actor } from "../access";
@@ -104,6 +105,47 @@ export async function claimablePlaceholders(actor: Actor, groupId: string): Prom
 }
 
 /**
+ * Inside a transaction: makes `userId` a parent of every kid the placeholder
+ * has (first in line), gives them the kids' lists (lists an admin kept become
+ * theirs; the rest they can edit) and removes the placeholder. Callers check
+ * who may do this and that the person is in the placeholder's group.
+ */
+export async function claimPlaceholderIn(client: PoolClient, actor: Actor, placeholderId: string, userId: string): Promise<number> {
+  const kids = await client.query<{ kid_id: string }>(
+    "select kid_id from gyfte_kid_placeholder_parents where placeholder_id = $1 for update",
+    [placeholderId],
+  );
+  for (const { kid_id } of kids.rows) {
+    // First in line, so the kid shows under them, as under the placeholder.
+    await client.query(
+      `insert into gyfte_kid_parents (kid_id, user_id, added_at)
+       values ($1, $2, coalesce((select min(added_at) from gyfte_kid_parents where kid_id = $1), now()) - interval '1 millisecond')
+       on conflict (kid_id, user_id) do update set added_at = excluded.added_at`,
+      [kid_id, userId],
+    );
+    // Lists an admin kept while the kid had no parent with an account become theirs.
+    await client.query(
+      `update gyfte_lists l set owner_id = $2, updated_at = now()
+       where l.id in (select list_id from gyfte_list_kids where kid_id = $1) and l.owner_id <> $2
+         and not exists (select 1 from gyfte_list_kids o join gyfte_kid_parents p on p.kid_id = o.kid_id
+                         where o.list_id = l.id and p.user_id = l.owner_id)`,
+      [kid_id, userId],
+    );
+    await client.query("delete from item_grants where app = 'gyfte' and item_type = 'list' and user_id = $2 and item_id in (select list_id::text from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id where lk.kid_id = $1 and l.owner_id = $2)", [kid_id, userId]);
+    await client.query(
+      `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
+       select 'gyfte', 'list', lk.list_id, $2, 'manage', $3
+       from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id
+       where lk.kid_id = $1 and l.owner_id <> $2
+       on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
+      [kid_id, userId, actor.id],
+    );
+  }
+  await client.query("delete from gyfte_placeholder_parents where id = $1", [placeholderId]);
+  return kids.rowCount ?? 0;
+}
+
+/**
  * The person has an account now: connects the placeholder to them. Needs an
  * admin, or a parent of one of its kids, in the placeholder's group; the
  * person must be in the group too.
@@ -130,45 +172,15 @@ export async function claimPlaceholder(actor: Actor, placeholderId: string, user
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const kids = await client.query<{ kid_id: string }>(
-      "select kid_id from gyfte_kid_placeholder_parents where placeholder_id = $1 for update",
-      [placeholderId],
-    );
-    for (const { kid_id } of kids.rows) {
-      // First in line, so the kid shows under them, as under the placeholder.
-      await client.query(
-        `insert into gyfte_kid_parents (kid_id, user_id, added_at)
-         values ($1, $2, coalesce((select min(added_at) from gyfte_kid_parents where kid_id = $1), now()) - interval '1 millisecond')
-         on conflict (kid_id, user_id) do update set added_at = excluded.added_at`,
-        [kid_id, userId],
-      );
-      // Lists an admin kept while the kid had no parent with an account become theirs.
-      await client.query(
-        `update gyfte_lists l set owner_id = $2, updated_at = now()
-         where l.id in (select list_id from gyfte_list_kids where kid_id = $1) and l.owner_id <> $2
-           and not exists (select 1 from gyfte_list_kids o join gyfte_kid_parents p on p.kid_id = o.kid_id
-                           where o.list_id = l.id and p.user_id = l.owner_id)`,
-        [kid_id, userId],
-      );
-      await client.query("delete from item_grants where app = 'gyfte' and item_type = 'list' and user_id = $2 and item_id in (select list_id::text from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id where lk.kid_id = $1 and l.owner_id = $2)", [kid_id, userId]);
-      await client.query(
-        `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
-         select 'gyfte', 'list', lk.list_id, $2, 'manage', $3
-         from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id
-         where lk.kid_id = $1 and l.owner_id <> $2
-         on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
-        [kid_id, userId, actor.id],
-      );
-    }
-    await client.query("delete from gyfte_placeholder_parents where id = $1", [placeholderId]);
+    const kids = await claimPlaceholderIn(client, actor, placeholderId, userId);
     await audit(client, actor.id, "gyfte.kid.placeholder.claim", `gyfte/group/${group.id}`, {
       placeholderId,
       name: ph.rows[0].name,
       userId,
-      kids: kids.rowCount,
+      kids,
     });
     await client.query("commit");
-    return { name: ph.rows[0].name, kids: kids.rowCount ?? 0 };
+    return { name: ph.rows[0].name, kids };
   } catch (err) {
     await client.query("rollback");
     throw err;

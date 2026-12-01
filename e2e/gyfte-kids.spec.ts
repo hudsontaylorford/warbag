@@ -78,7 +78,7 @@ test("name a parent without an account; the kid shows under them, and an admin c
   await kid.getByLabel("Parent without an account").fill(`Brother ${tag}`);
   await kid.getByRole("button", { name: "Add parent" }).click();
   await expect(kid).toContainText(`Brother ${tag} (no account yet)`);
-  await expect(page.getByRole("heading", { name: "Parents without an account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "People who haven't joined" })).toBeVisible();
 
   const rows = page.locator("section", { has: page.getByRole("heading", { name: "Christmas" }) }).getByRole("listitem");
   await expect(rows.filter({ hasText: `Brother ${tag}` })).toContainText("No account yet");
@@ -129,4 +129,36 @@ test("an admin adds a kid under a parent without an account, then deletes the ki
   await expect(kid).toContainText("1 list (0 gifts) will be deleted");
   await kid.getByRole("button", { name: `Yes, delete Lennox ${tag}` }).click();
   await expect(page.getByRole("listitem").filter({ hasText: `Lennox ${tag}` })).toHaveCount(0);
+});
+
+test("an admin connects a parent who hasn't joined by email, in one step", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await signIn(page, OWNER);
+  await page.goto("/gyfte");
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "New group" }).click();
+  await page.getByLabel("Group name").fill(`Pending ${tag}`);
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("heading", { name: `Pending ${tag}` })).toBeVisible();
+
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "Add a kid" }).click();
+  await page.getByLabel("Kid's name").fill(`Wren ${tag}`);
+  await page.getByLabel("Under a parent without an account").fill(`Allie ${tag}`);
+  await page.getByRole("button", { name: "Add kid" }).click();
+
+  const pending = page.locator("section", { has: page.getByRole("heading", { name: "People who haven't joined" }) });
+  const row = pending.getByRole("listitem").filter({ hasText: `Allie ${tag}` });
+  await expect(row).toContainText(`Parent of Wren ${tag}`);
+  await row.getByLabel(`Who Allie ${tag} is`).selectOption("email");
+  await row.getByLabel(`Allie ${tag}'s email`).fill(`allie-${tag}@example.test`);
+  await expect(row).toContainText(`They become the parent of Wren ${tag}`);
+  await row.getByRole("button", { name: "Connect" }).click();
+  await expect(pending.getByRole("status")).toContainText(`Connected Allie ${tag}`);
+  await expect(pending.getByRole("status")).toContainText("Nothing was emailed.");
+  // Allie is in the family now, as Wren's parent.
+  const kids = page.locator("section", { has: page.getByRole("heading", { name: "Kids", exact: true }) });
+  const wren = kids.getByRole("listitem").filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^Wren ${tag}$`) }) });
+  await expect(wren).toContainText(`Parents: Allie ${tag}`);
+  await expect(wren).not.toContainText("no account yet");
 });

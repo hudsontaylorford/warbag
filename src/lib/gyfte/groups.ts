@@ -272,8 +272,22 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
   // Parents without an account yet, with their kids.
   const placeholders = new Map<string, string>();
   for (const k of kids) if (k.placeholders[0]) placeholders.set(k.placeholders[0].id, k.placeholders[0].name);
+  // A name-only list under the same name is theirs too (one pending person): it opens from their row.
+  const nameOnly = (l: (typeof visible)[number]) => !l.recipient_user_id && (listKids.get(l.id) ?? []).length === 0;
+  const pendingNames = new Set<string>();
   for (const [id, name] of [...placeholders].sort((x, y) => x[1].localeCompare(y[1]))) {
-    christmas.push({ name, userId: null, isYou: false, list: null, latest: null, placeholder: true });
+    const key = name.toLowerCase();
+    pendingNames.add(key);
+    const own = christmasLists.find((l) => nameOnly(l) && l.recipient_name.toLowerCase() === key && !placed.has(l.id));
+    if (own) placed.add(own.id);
+    christmas.push({
+      name,
+      userId: null,
+      isYou: false,
+      list: own ? view(own) : null,
+      latest: own ? null : latestOf((l) => nameOnly(l) && l.recipient_name.toLowerCase() === key),
+      placeholder: true,
+    });
     pushKids(kids.filter((k) => homeOf(k) === `ph:${id}`));
   }
   // Anything else filed here (name-only lists, people not in the group).
@@ -283,7 +297,7 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
     }
   }
   // Name-only people with only earlier lists (e.g. imported history): one row, opening the latest.
-  const shown = new Set(christmas.filter((r) => !r.userId && !r.nested && r.list).map((r) => r.name.toLowerCase()));
+  const shown = new Set([...christmas.filter((r) => !r.userId && !r.nested && r.list).map((r) => r.name.toLowerCase()), ...pendingNames]);
   for (const l of earlier) {
     const key = l.recipient_name.toLowerCase();
     if (l.recipient_user_id || (listKids.get(l.id) ?? []).length > 0 || shown.has(key)) continue;
