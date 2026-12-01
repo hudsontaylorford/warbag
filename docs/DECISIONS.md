@@ -2,6 +2,13 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Deploys: the build's database step uses Neon's direct connection (Hudson)
+
+Production builds sat 25 to 40 minutes in `scripts/migrate.mjs` (PR 109's log: 10:56:18 to 11:35:59 with nothing to apply). Its "one build at a time" lock belongs to the database session, and through Neon's pooled `DATABASE_URL` that session outlived the build, so the next build waited for the pooler to drop it. Hudson asked for the fix in the Gyfte chat.
+
+- **On Vercel, the database step connects with `DATABASE_URL_UNPOOLED`** (already set by the Neon integration for Production and Preview) and unlocks before disconnecting. The app itself keeps the pooled `DATABASE_URL`.
+- **Off Vercel it only ever uses `DATABASE_URL`,** so tests and local runs can't pick up another database's address.
+
 ## 2026-12-01 · Gyfte: contrast and tap-target check (Hudson)
 
 The same measured check Mosey had on 2026-11-28, on every Gyfte page the family uses: My list, new list, a list as owner and as a shopper (claim states, Got it open, editing a gift), Family, a family group with Manage and Add a kid (admin), I'm getting, import upload and review, Account's picture setting, and signed out the family link, Ask to join and a list from it. iPhone size, made-up data, as admin, as a non-admin shopper and signed out.
