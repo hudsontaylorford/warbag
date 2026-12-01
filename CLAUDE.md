@@ -60,6 +60,21 @@ Clarity over cleverness. Correctness over speed. Privacy over convenience. One c
 - Before calling something done: `npm run lint`, `npx tsc --noEmit`, `npm run build`, plus tests for any logic or access rule touched.
 - Optional PR "Context / decisions" section: 1-3 bullets, under 100 words, only for things the diff doesn't explain.
 
+## Starting a new chat
+
+Hudson may work on warbag in individual chats rather than a project (2026-11-30), so this repo carries the context on its own. In a fresh session:
+
+1. Read this file, then `STATUS.md` (what's live, what's left and whose step it is), then `ROADMAP.md`. Read `docs/DECISIONS.md` (newest first) before changing a rule, `docs/DESIGN.md` before a visual change, `docs/LANGUAGE.md` before writing a label. Per-app docs: `docs/ROOMTUNE.md`, `docs/JOT.md`.
+2. Check open PRs and the last few merges (`gh api repos/hudsontaylorford/warbag/pulls?state=all&per_page=10`), so you don't redo shipped work.
+3. Only when Hudson asks: check "Warbag — AI Handoffs" for recent notes, and "00 — AI Projects Handoff Index" (in "AI Projects") for the next unused `WRB-YYYYMMDD-NN`.
+4. After shipping, update `STATUS.md` (and `ROADMAP.md` or `docs/DECISIONS.md` if they changed) in the same PR or a docs PR right after. That's the handoff to the next chat.
+
+Working notes:
+- **Local checks:** Postgres 16 is often preinstalled in cloud containers (`pg_ctlcluster 16 main start`); point `TEST_DATABASE_URL` at a throwaway database (the tests wipe it). `npm run build` needs a local `BETTER_AUTH_SECRET` (any value).
+- **Trip guests are user rows with `isGuest`:** any new query that lists people (People, pickers, emails) must exclude them.
+- **Old app sources** (Stickies, song_writer, apartment_watch zips and the intake notes) are in Drive "Warbag — Project Archive". Room Tuner's original files are already ported (docs/ROOMTUNE.md).
+- Screenshots go to Drive with the handoff note they belong to, made-up data only.
+
 ## Merging
 
 Standing permission from Hudson (2026-11-20): **Claude may merge its PRs into `main` once the PR's `check` is green.** Merging deploys to production.
@@ -81,7 +96,8 @@ Hudson sometimes uses ChatGPT for planning and review (read-only on GitHub), and
 Drive layout (since 2026-11-23; folder ids and links don't change). Use these folders as they are: don't duplicate, move or reorganize documents unless Hudson asks.
 
 - Parent: "AI Projects" (`1yQ2I_PbzSvY8_5Q6Kycr09r_XCAYPDcr`), shared by several projects.
-- "Warbag — AI Handoffs" (`1nBldALR3PRPlhLtLvajDzwSjfk96HEH0`): the ChatGPT ↔ Claude and Instinct ↔ Claude notes and screenshots.
+- "Warbag — AI Handoffs" (`1nBldALR3PRPlhLtLvajDzwSjfk96HEH0`): the ChatGPT ↔ Claude and Instinct ↔ Claude notes and screenshots. The latest full status and roadmap note is WRB-20261130-03.
+- "00 — AI Projects Handoff Index" (in "AI Projects"): every project's prefix and the next unused ID. Hudson keeps it; read it, don't edit it.
 - "Warbag — Brand Explorations" (`1zsXWbRtphcfLKweC5Sw2SSgl3F2ouF9k`): look-and-feel explorations.
 - "Warbag — Project Archive" (`17FpWKRvgM4RDtF6HVf39B_4NLIxxI2e9`): past material, for reference.
 - Crewmaxxing's and Chirk's handoff folders sit under the same parent but belong to those separate apps; sharing a parent changes nothing about keeping them separate.

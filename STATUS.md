@@ -1,11 +1,11 @@
 # Status
 
-**2026-11-28.** Mosey is ready for a private family trial on **December 1** with the Ford Christmas Trip (Dec 17 to 24); what's left is Hudson's own checks. Gyfte is paused and ready for Christmas. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 90).
+**2026-11-30 (evening, ET).** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24); the checks before it are Hudson's and none were confirmed done as of Nov 30. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 94).
 
-- **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md.
-- **Drive, "Warbag — AI Handoffs":** latest Claude note WRB-20261124-01 v2 (this status and the full roadmap); latest Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief) and WRB-20261127-02 (agenda view, answered in v2); screenshots of every Mosey page, phone and desktop, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
+- **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md. **Starting a new chat:** CLAUDE.md, "Starting a new chat".
+- **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
 
-## Before December 1 (Hudson)
+## Mosey trial: Hudson's checks (open as of Nov 30)
 
 1. **Christmas trip tidy-up:** Money → People and households: tick **Kid** for the three kids and check their households (one name may be Lenox or Lennox); link your own account to your name. On the Plan, fill in **Staying** for the nights you move (More for this day → Add area, tag or staying).
 2. **People cleanup** (WRB-20261127-01): Gyfte → Family → Sample family → **Delete sample family**; then rename the 2-person "Ford Family" to "Ford Family (old)", check nothing uses it (the trip's Who's on the trip, Gyfte families, list sharing), and delete it. Keep or remove "Instinct test (newcomer)": your call (suggested: keep until after the trial).
@@ -14,7 +14,7 @@
 5. **Pick how family join:** Ask to join (you tap Add; they sign in with an email code; verified by Instinct) or **Join and edit, no sign-in** (Manage → Trip link; not yet tried by a person). Then an Instinct real-phone run of that path and your own **iPhone walkthrough in Safari** (automated tests emulate an iPhone in Chromium).
 6. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
 
-Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 90 by a person.
+Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 94 by a person (each passed lint, types, build and automated tests before merging).
 
 ## Mosey (trip planner)
 
@@ -74,9 +74,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **Fill from a screenshot** on a new setup reads the speaker app's EQ screen, using Mosey's Anthropic key.
 
 ### Left (Hudson)
-1. **Import your setup:** Room Tuner → Import setups → `room-tuner-setups.json`.
-2. **Try it on your phone in Safari**, including a Voice Memos upload and Fill from a screenshot (automated tests use Chromium; screenshot reading has no automated test because it calls Claude).
-3. **Turn off the old page's public link** (claude.ai artifact "Room Tuner": set it to private), once you're happy here.
+1. **Try it on your phone in Safari**, including a Voice Memos upload and Fill from a screenshot (automated tests use Chromium; screenshot reading has no automated test because it calls Claude). Done on 2026-11-25: imported the old setups, made the old claude.ai page private.
 
 ### Next (needs Hudson's go)
 - Its own roadmap is in docs/ROOMTUNE.md; first up is an unprocessed iPhone recorder.
@@ -95,39 +93,41 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ## Gyfte
 
-**Paused since 2026-11-22, feature-complete for Christmas 2026 and not yet opened to the family.** Since then it has picked up the hub's changes: app-first branding (family see "Gyfte", not warbag), share-link previews, and its own tab letter. Screenshots (made-up data, before those changes): Drive "Warbag — AI Handoffs" › "Warbag · All pages · current (after PR 24, 2026-11-21)".
+**Paused from 2026-11-22 for Christmas; reopened 2026-11-30 for one review round** (Instinct's WRB-20261130-02: 8 bugs and 5 look suggestions, all Gyfte). Not yet opened to the family. Since the pause it has also picked up the hub's changes: app-first branding (family see "Gyfte", not warbag), share-link previews, its own tab letter.
 
 ### What's live
 
 - **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), copy to this year (owner or a co-parent).
-- **Gyfte, family:** family groups (year › people › lists, kids nested under parents, joint kids' lists); names open their list, or their latest earlier one. Claims are never shown to the person a list is for. Organizer tools are under Manage on each page. Since PR 92/93: a kid's parents can be changed (one with an account always stays), a parent without an account can be named so kids show under them until they join and are connected, and admins can move a list to someone else ("Move to someone else" on the list).
+- **Gyfte, family:** family groups (year › people › lists, kids nested under parents, joint kids' lists); names open their list, or their latest earlier one; rows show "N got it" beside the gift count; a joint "(together)" row stays when only an earlier joint list exists. Claims are never shown to the person a list is for. Organizer tools are under Manage on each page.
+- **Kids' parents** (PRs 92, 93): **Change parents or delete** under Your kids removes a parent (one with an account always stays; lists they started move to the next parent) or deletes a kid with no lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); once they join, an admin or the kid's parent connects them under "Parents without an account" and they become a real parent. Placeholders manage nothing.
+- **Move to someone else** (PR 93, admins only, Hudson's call): on a list, move it to a member, a kid, kids together or a name. Gifts, claims and date stay; edit rights follow the new person; a second list for the same day is refused.
+- **"Quiet shop" look** (PR 94, Hudson picked option A): a berry Gyfte colour for gift actions only; "I'll get this" filled, "You're getting this" outlined with Undo, "Claimed by …" dashed; price chips; store as "Target ↗"; received gifts in a "Got it" tray. **Show pictures from links** on Account, off by default: a small picture from the shop's page beside each linked gift. **Untested against real shops** (some, Amazon especially, may block it; then no picture shows).
 - **Getting people in:** a family link for the group chat (all years, names and wanted gifts, never claims). "This is me" emails that person a one-tap sign-in link back to the list they had open. "Ask to join" takes a name and email; Hudson taps Add or Decline under Manage (a count shows beside Manage).
-- **Import:** upload the gift sheet (.xlsx), review per tab (me, someone in the group, a kid, kids together with split rows, just a name, skip), pick the group, import. Afterwards, Manage › "Lists under just a name" connects name-only lists to a person, every year at once.
+- **Import:** upload the gift sheet (.xlsx), review per tab (me, someone in the group, a kid, kids together with split rows, just a name, skip), pick the group, import. The review checks existing lists for whoever each tab is mapped to; rows with no year heading start unticked; the importer keeps "Can edit" on kids' lists it makes for another parent (PR 92). Afterwards, Manage › "Lists under just a name" connects name-only lists to a person, every year at once.
 - **Sample family** with View as, for trying things without real data.
 
 ### Left to do before the family uses it (Hudson)
 
-1. **Check it on your phone in Safari.** Automated tests use Chromium emulating an iPhone. The readability and tap-size check done for Mosey hasn't been run on Gyfte yet.
-2. **Run the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab, in any order. Then use Connect for any name-only lists that belong to someone with an account.
-3. **Go / no-go before inviting anyone:** who sees what, claim surprises protected, a walkthrough as a family member. Nothing goes to family until Hudson says so.
-4. Then share the family link in the group chat.
+1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
+2. **Name the real parents of kids imported under you** (some kids' lists made on Nov 30 sit under Hudson): Change parents or delete → Parent without an account, then connect them when they join.
+3. **Check it on your phone in Safari.** The readability and tap-size check done for Mosey hasn't been run on Gyfte yet.
+4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then use Connect for any name-only lists that belong to someone with an account.
+5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.
 
 ### Known issues
 
 1. **No email to Hudson for join requests:** only the count beside Manage on the family page.
 2. **Admin group page** lists everyone on warbag with a checkbox; needs search once the family is all in.
 3. The Connect button has no browser test (its rules are covered by database tests).
+4. Link pictures depend on each shop's page; none have been fetched from a real shop yet.
 
 ### Later (parked)
 
 - Turn off the family link once everyone has an account.
-- Request-a-group for non-admins; photos (upload or image link); previews of gift links inside a list; list/grid view; drag to reorder; Chirk gift-exchange link; screenshot import.
-- Last Gyfte-specific ChatGPT review: WRB-20261121-07; last Gyfte-specific Claude note: WRB-20261121-06 v2.
-
-### Where to pick up
-
-Start with step 1 above (the import review reset was fixed in PR 26). Decisions behind all of this are in docs/DECISIONS.md (newest first); words in docs/LANGUAGE.md.
+- Request-a-group for non-admins; uploaded photos; list/grid view; drag to reorder; per-person monograms (WRB-20261130-02, not picked); Chirk gift-exchange link; screenshot import.
 
 ## Waiting on
 
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
+- **Songwriting:** Hudson's idea to start it is deferred until after the Mosey trial (2026-11-30).
+- **Reviews by a person:** PRs 66 to 94 haven't been read by hand.

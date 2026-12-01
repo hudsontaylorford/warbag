@@ -11,6 +11,16 @@ From Instinct's review WRB-20261130-02 ("Gyfte looks too much like Mosey"). Huds
 - **Received gifts in a "Got it" tray** (wash panel, folded).
 - **Pictures from links are off by default.** Hudson wasn't sure thumbnails would look good, so each person turns on "Show pictures from links" on their Account page. The server reads the page's og:image (public hosts only, short timeout, first 512 KB), caches the address on the gift, and the browser loads the picture from the shop. No picture, no box.
 
+## 2026-11-30 · Gyfte: kids' parents, parents without an account, moving lists (Hudson, from WRB-20261130-02)
+
+Instinct's review found 8 Gyfte bugs and made 5 look suggestions. The bugs are fixed in PR 92; Hudson's answers on the open questions are built in PR 93 (the look is the 2026-12-01 entry).
+
+- **A kid's parents can change** ("Change parents or delete" under Your kids): removing a parent moves lists they started to the next parent, and their edit rights end unless they're still a parent on a joint list. One parent with an account always stays. A kid with no lists can be deleted. Both are audited.
+- **Parents without an account** (migration 0028): a kid can show under a named parent who hasn't joined. Hudson: they **must be claimable**, so once the person has an account an admin or the kid's parent connects them, and they become a real parent (first in line, edit rights on the kid's lists). A placeholder manages nothing.
+- **Moving a list to someone else is admin only** (Hudson): a member, a kid, kids together or a name, within the list's family. Gifts, claims and the date stay; ownership and edit rights follow the new person. A second list for the same person and day is refused.
+- **Import fixes:** the importer keeps "Can edit" on kids' lists it makes for another parent; the review checks existing lists for whoever each tab is mapped to, not only name lists; rows with no year heading start unticked, so nothing lands in the wrong year by default.
+- **Family page:** a joint "(together)" row falls back to the latest earlier joint list, like single rows; rows show "N got it".
+
 ## 2026-11-28 · Mosey: contrast and tap-target check, and Manage beside the tabs (Hudson)
 
 Before the December 1 trial, a measured check of every page the family uses (sign-in, trips, Plan with Manage, the stop editor and add box, Ideas, Money, Settle up, Account, the trip link and its Ideas), at iPhone size, as organizer and signed out.
