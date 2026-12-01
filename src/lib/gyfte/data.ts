@@ -640,7 +640,8 @@ export async function updateItem(
     });
   if (links.length > 5) throw new InputError("Up to 5 links.");
   await pool.query(
-    `update gyfte_items set name = $2, notes = $3, size = $4, color = $5, price = $6, links = $7, updated_at = now()
+    `update gyfte_items set name = $2, notes = $3, size = $4, color = $5, price = $6, links = $7, updated_at = now(),
+       image_url = case when links = $7 then image_url end, image_checked_at = case when links = $7 then image_checked_at end
      where id = $1`,
     [
       itemId,

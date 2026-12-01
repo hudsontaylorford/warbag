@@ -18,6 +18,8 @@
   /* Accents, used sparingly */
   --color-accent: #00508f; /* links */
   --color-ember: #b4461a; /* burnt orange: marks and small highlights */
+  --color-gyfte: #8c2f39; /* Gyfte berry: gift actions only (claim, price, Got it) */
+  --color-gyfte-wash: #f3e1dc; /* behind "You're getting this" */
   --color-cream: #ffcd82; /* warm cream on navy fields */
   --color-mist: #c9d3dc; /* secondary text on navy fields */
 

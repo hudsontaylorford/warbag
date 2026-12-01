@@ -30,31 +30,39 @@ export function ClaimButton({
   const [undoState, undoFormAction, undoing] = useActionState(unclaimAction, {});
   const error = claimState.error ?? undoState.error;
 
+  // Three states that look different at a glance: open (filled berry),
+  // yours (pale berry with Undo), someone else's (dashed, not a button).
+  const mineCls = "inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-gyfte bg-gyfte-wash px-3 text-sm font-semibold text-gyfte";
+  const takenCls = "inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-dashed border-line px-3 text-sm text-soft";
+  const taken = claim && !claim.mine ? (claim.by ? `Claimed by ${claim.by}` : "Claimed") : "";
+
   let body: React.ReactNode;
   if (readOnly) {
     if (!claim && !canClaim) return null;
-    body = (
-      <span className="text-sm text-soft">
-        {claim?.mine ? "You're getting this ✓" : claim ? (claim.by ? `Claimed by ${claim.by}` : "Claimed") : "Not claimed yet"}
-      </span>
+    body = claim?.mine ? (
+      <span className={`${mineCls} self-start`}>✓ You&apos;re getting this</span>
+    ) : claim ? (
+      <span className={`${takenCls} self-start`}>{taken}</span>
+    ) : (
+      <span className="text-sm text-soft">Not claimed yet</span>
     );
   } else if (claim?.mine) {
     body = (
-      <form action={undoFormAction} className="flex items-center gap-3">
+      <form action={undoFormAction} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="id" value={itemId} />
-        <span className="text-sm font-semibold">You&apos;re getting this ✓</span>
+        <span className={mineCls}>✓ You&apos;re getting this</span>
         <button type="submit" disabled={undoing} className="min-h-11 px-1 text-sm text-button">
           {undoing ? "Undoing…" : "Undo"}
         </button>
       </form>
     );
   } else if (claim) {
-    body = <span className="text-sm text-soft">{claim.by ? `Claimed by ${claim.by}` : "Claimed"}</span>;
+    body = <span className={`${takenCls} self-start`}>{taken}</span>;
   } else if (canClaim) {
     body = (
       <form action={claimFormAction}>
         <input type="hidden" name="id" value={itemId} />
-        <button type="submit" disabled={claiming} className={`${small} bg-wash text-ink hover:bg-line`}>
+        <button type="submit" disabled={claiming} className={`${small} bg-gyfte text-white hover:opacity-90`}>
           {claiming ? "Claiming…" : "I'll get this"}
         </button>
       </form>
