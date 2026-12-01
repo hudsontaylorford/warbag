@@ -10,6 +10,7 @@ Pre-launch setup was clumsy: an admin could only connect a parent without an acc
 - **Not chosen: (3) auto-match.** Names aren't reliable ("Allison" vs "Allison Ford"), and silently changing who owns lists is something an admin should see happen. Connecting by email before they join covers the same need.
 - **Note:** a person connected by email is in the family from then on: if they signed in at warbag.rodeo they'd see the family's lists, as any invited member would. Nothing tells them unless the email box is ticked.
 - Parents who aren't admins still connect their own kids' parents without an account (unchanged).
+- **After Hudson's review (same day):** never a second account. The picker also lists people who have an account but aren't in the family (Allison and Elliot have Mosey accounts), and connecting adds them. By email, an account with that email is always reused; if someone of the same name has an account under another email, it's refused and shows that email, unless "It's someone else" is ticked. Finding or making the account, adding them to the family and connecting are one transaction (the invite email, if ticked, goes after it's saved), so a failure never leaves someone added but not connected.
 
 ## 2026-12-01 · Deploys: the build's database step uses Neon's direct connection (Hudson)
 
