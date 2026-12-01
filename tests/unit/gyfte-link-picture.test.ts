@@ -1,6 +1,7 @@
+import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { createServer } from "node:http";
-import { fetchPicture, findLinkPicture, isPrivateAddress, pictureInHtml, pictureType, publicUrl } from "@/lib/gyfte/link-picture";
+import { findLinkPicture, openPicture, pictureStream, isPrivateAddress, pictureInHtml, pictureType, publicUrl } from "@/lib/gyfte/link-picture";
 
 describe("link pictures", () => {
   it("knows private and loopback addresses", () => {
@@ -59,10 +60,31 @@ describe("link pictures", () => {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as { port: number }).port;
-    expect(await fetchPicture(`http://127.0.0.1:${port}/a.png`)).toBeNull();
-    expect(await fetchPicture(`http://localhost/a.png`)).toBeNull();
-    expect(await fetchPicture(`file:///etc/passwd`)).toBeNull();
+    expect(await openPicture(`http://127.0.0.1:${port}/a.png`)).toBeNull();
+    expect(await openPicture(`http://localhost/a.png`)).toBeNull();
+    expect(await openPicture(`file:///etc/passwd`)).toBeNull();
     expect(hits).toBe(0);
     server.close();
+  });
+
+  it("streams a picture through as it arrives, judged by its first bytes", async () => {
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    // The first bytes arrive in small pieces; everything is passed on unchanged.
+    const parts = [Buffer.from(png.slice(0, 3)), Buffer.from(png.slice(3)), Buffer.alloc(20, 1), Buffer.alloc(5, 2)];
+    const pic = await pictureStream(Readable.from(parts), 36);
+    expect(pic).toMatchObject({ type: "image/png", length: 36 });
+    const out = Buffer.from(await new Response(pic!.stream).arrayBuffer());
+    expect(out.equals(Buffer.concat(parts))).toBe(true);
+
+    expect(await pictureStream(Readable.from([Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>")]), null)).toBeNull();
+    expect(await pictureStream(Readable.from([Buffer.from("<!doctype html><title>Blocked</title>")]), null)).toBeNull();
+    expect(await pictureStream(Readable.from([]), null)).toBeNull();
+  });
+
+  it("stops a picture that turns out bigger than the limit", async () => {
+    const big = [Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array(12).fill(0)]), Buffer.alloc(64), Buffer.alloc(64)];
+    const pic = await pictureStream(Readable.from(big), null, 100);
+    expect(pic?.type).toBe("image/jpeg");
+    await expect(new Response(pic!.stream).arrayBuffer()).rejects.toThrow();
   });
 });
