@@ -21,7 +21,7 @@ import { claimItem, dismissClaim, unclaimItem } from "@/lib/gyfte/claims";
 import { createListLink, revokeListLink, setSharing, shareLikeLast } from "@/lib/gyfte/sharing";
 import { applyImportDraft, createImportDraft, discardImportDraft } from "@/lib/gyfte/imports";
 import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
-import { addKid, addKidParent, startKidList } from "@/lib/gyfte/kids";
+import { addKid, addKidParent, deleteKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
 import { connectName } from "@/lib/gyfte/connect";
 
@@ -261,6 +261,20 @@ export async function addKidParentAction(_: FormState, form: FormData): Promise<
     await addKidParent(actor, text(form, "kidId"), text(form, "userId"));
     return "Parent added";
   });
+}
+
+export async function removeKidParentAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await removeKidParent(actor, text(form, "id"), text(form, "userId"));
+    return "Parent removed";
+  }, "Only the kid's parents can change their parents.");
+}
+
+export async function deleteKidAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await deleteKid(actor, text(form, "id"));
+    return "Deleted";
+  }, "Only the kid's parents can delete them.");
 }
 
 export async function startKidListAction(_: FormState, form: FormData): Promise<FormState> {

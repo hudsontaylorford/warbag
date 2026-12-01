@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addKidAction, addKidParentAction, startKidListAction } from "../../actions";
+import { addKidAction, addKidParentAction, deleteKidAction, removeKidParentAction, startKidListAction } from "../../actions";
+import { ConfirmForm } from "@/components/ui/forms";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
@@ -63,6 +64,36 @@ export function YourKids({
               <span className="font-semibold">{k.name}</span>
               <span className="text-sm text-soft">Parents: {k.parents.map((p) => p.name).join(", ")}</span>
               <AddParent kidId={k.id} options={members.filter((m) => !k.parents.some((p) => p.id === m.id))} />
+              <details>
+                <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Change parents or delete</summary>
+                <div className="flex flex-col gap-3 py-2">
+                  {k.parents.length > 1 ? (
+                    k.parents.map((p) => {
+                      const next = k.parents.find((o) => o.id !== p.id)!;
+                      return (
+                        <ConfirmForm
+                          key={p.id}
+                          action={removeKidParentAction}
+                          id={k.id}
+                          hidden={{ userId: p.id }}
+                          label={`Remove ${p.name}`}
+                          confirm={`Yes, remove ${p.name}`}
+                          consequence={`${p.name} will no longer be ${k.name}'s parent. Any of ${k.name}'s lists they started move to ${next.name}. You can add them back later.`}
+                        />
+                      );
+                    })
+                  ) : (
+                    <p className="text-sm text-soft">To change {k.name}&apos;s parent, add the right parent first, then remove {k.parents[0]?.name}.</p>
+                  )}
+                  <ConfirmForm
+                    action={deleteKidAction}
+                    id={k.id}
+                    label={`Delete ${k.name}`}
+                    confirm={`Yes, delete ${k.name}`}
+                    consequence={`${k.name} will be removed from Gyfte. Only a kid with no lists can be deleted; delete their lists first.`}
+                  />
+                </div>
+              </details>
             </li>
           ))}
         </ul>

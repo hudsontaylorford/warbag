@@ -42,6 +42,7 @@ export default async function ReviewImportPage({
   const members = membersByGroup[groupId] ?? [];
 
   const items = draft.sheet.lists.flatMap((l) => l.items);
+  const undated = draft.sheet.lists.filter((l) => l.yearAssumed).reduce((n, l) => n + l.items.length, 0);
   const people = [...new Set(draft.sheet.lists.map((l) => l.person))];
   const years = draft.sheet.lists.map((l) => l.year);
   const myName = user.name || "";
@@ -75,8 +76,9 @@ export default async function ReviewImportPage({
           Found <span className="font-semibold">{items.length} gifts</span> for {people.length}{" "}
           {people.length === 1 ? "person" : "people"}, {Math.min(...years)} to {Math.max(...years)}.{" "}
           {items.filter((i) => i.received).length} were marked as received and{" "}
-          {items.filter((i) => !i.include).length} look like headings (unticked). For each person, check who they are, then
-          untick anything you don&apos;t want.
+          {items.filter((i) => !i.include).length} look like headings (unticked).{" "}
+          {undated > 0 && <>{undated} have no year in the sheet, so they start unticked too. </>}
+          For each person, check who they are, then untick anything you don&apos;t want.
         </p>
         {(draft.sheet.skippedRows.length > 0 || draft.sheet.skippedTabs.length > 0) && (
           <details>

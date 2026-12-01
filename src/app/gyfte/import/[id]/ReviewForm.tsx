@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import type { ImportedList } from "@/lib/gyfte/sheet-import";
+import { kidNamesKey, type ImportedItem, type ImportedList } from "@/lib/gyfte/sheet-import";
 import { storeName } from "@/lib/gyfte/links";
 import { applyImportAction, discardImportAction } from "../../actions";
 import { Button } from "@/components/ui/Button";
@@ -46,8 +46,9 @@ export function ReviewForm({
   const members = membersByGroup[groupId] ?? [];
   const [applyState, applyAction, applying] = useActionState(applyImportAction, {});
   const [discardState, discardAction, discarding] = useActionState(discardImportAction, {});
+  // Rows ticked by the reviewer. Headings and rows with no year in the sheet start unticked.
   const [keep, setKeep] = useState<Set<string>>(
-    () => new Set(lists.filter((l) => !existing.includes(l.key)).flatMap((l) => l.items.filter((i) => i.include).map((i) => i.key))),
+    () => new Set(lists.filter((l) => !l.yearAssumed).flatMap((l) => l.items.filter((i) => i.include).map((i) => i.key))),
   );
   const [tabs, setTabs] = useState<Record<string, TabState>>(() =>
     Object.fromEntries(
@@ -105,6 +106,35 @@ export function ReviewForm({
     ),
   });
 
+  // Which list each row would land in, under the choices made so far, and
+  // whether that list already exists (applying skips those rows).
+  const have = useMemo(() => new Set(existing), [existing]);
+  const targetOf = (list: ImportedList, item: ImportedItem): string | null => {
+    const t = tabs[list.person];
+    switch (t.who) {
+      case "me":
+        return `user:${meId}|${list.year}`;
+      case "member":
+        return t.userId ? `user:${t.userId}|${list.year}` : null;
+      case "name":
+        return `name:${meId}|${list.person.toLowerCase()}|${list.year}`;
+      case "kid":
+        return t.parentId ? `kid:${t.parentId}|${kidNamesKey([t.kidName])}|${list.year}` : null;
+      case "split": {
+        const to = rows[item.key] ?? "both";
+        return t.parentId ? `kid:${t.parentId}|${kidNamesKey(to === "both" ? kidNames(list.person) : [to])}|${list.year}` : null;
+      }
+      default:
+        return null;
+    }
+  };
+  const isThere = (list: ImportedList, item: ImportedItem) => {
+    const key = targetOf(list, item);
+    return key !== null && have.has(key);
+  };
+  const kept = lists.flatMap((l) => l.items.filter((i) => keep.has(i.key) && !isThere(l, i)).map((i) => i.key));
+  const keptSet = new Set(kept);
+
   const update = (p: string, patch: Partial<TabState>) => setTabs({ ...tabs, [p]: { ...tabs[p], ...patch } });
   // Switching groups keeps every choice, except people who aren't in the new
   // group: those picks are cleared (and "someone in the group" needs a group).
@@ -132,7 +162,7 @@ export function ReviewForm({
     setKeep(next);
   };
   const people2 = [{ id: meId, name: "Me" }, ...members.filter((m) => m.id !== meId)];
-  const keptCount = [...keep].filter((k) => tabs[k.split("|")[0]]?.who !== "skip").length;
+  const keptCount = kept.filter((k) => tabs[k.split("|")[0]]?.who !== "skip").length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -158,14 +188,14 @@ export function ReviewForm({
       <form action={applyAction} className="flex flex-col gap-6">
         <input type="hidden" name="id" value={draftId} />
         <input type="hidden" name="plan" value={plan} />
-        {[...keep].map((k) => (
+        {kept.map((k) => (
           <input key={k} type="hidden" name="keep" value={k} />
         ))}
 
         <div className="flex flex-col divide-y divide-line border-y border-line">
           {byPerson.map(({ person, lists: theirs }) => {
             const t = tabs[person];
-            const ticked = theirs.flatMap((l) => l.items).filter((i) => keep.has(i.key)).length;
+            const ticked = theirs.flatMap((l) => l.items).filter((i) => keptSet.has(i.key)).length;
             const kids = t.who === "split" ? kidNames(person) : [];
             return (
               <details key={person} className="py-2">
@@ -225,13 +255,17 @@ export function ReviewForm({
                 {t.who !== "skip" && (
                   <div className="flex flex-col gap-4 py-2">
                     {theirs.map((list) => {
-                      const already = existing.includes(list.key);
+                      const there = list.items.filter((i) => isThere(list, i)).length;
+                      const already = there > 0 && there === list.items.length;
                       return (
-                        <fieldset key={list.key} className="flex flex-col gap-1.5" disabled={already}>
+                        <fieldset key={list.key} className="flex flex-col gap-1.5">
                           <legend className="mb-1 text-sm font-semibold">
                             Christmas {list.year}
-                            {list.yearAssumed && <span className="font-normal text-soft"> (no year in the sheet; newest year assumed)</span>}
+                            {list.yearAssumed && (
+                              <span className="font-normal text-soft"> (no year in the sheet, so {list.year} is a guess: tick the rows if it&apos;s right)</span>
+                            )}
                             {already && <span className="font-normal text-soft"> · already in Gyfte, skipped</span>}
+                            {there > 0 && !already && <span className="font-normal text-soft"> · some already in Gyfte, skipped</span>}
                           </legend>
                           <div className="flex flex-col divide-y divide-line">
                             {list.items.map((item) => {
@@ -247,12 +281,14 @@ export function ReviewForm({
                                 .join(" · ");
                               const text = `${item.name} ${item.notes} ${item.size}`.toLowerCase();
                               const mentions = kids.filter((k) => k && text.includes(k.toLowerCase()));
+                              const skipped = isThere(list, item);
                               return (
                                 <div key={item.key} className="flex flex-col gap-1 py-2">
                                   <label className="flex min-h-11 cursor-pointer items-start gap-3">
                                     <input
                                       type="checkbox"
-                                      checked={!already && keep.has(item.key)}
+                                      checked={!skipped && keep.has(item.key)}
+                                      disabled={skipped}
                                       onChange={(e) => toggle(item.key, e.target.checked)}
                                       className="mt-0.5 size-5 shrink-0 accent-ink"
                                     />

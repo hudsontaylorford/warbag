@@ -4,7 +4,7 @@ import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, type Actor } from "../access";
 import { canUseGyfte } from "./data";
-import { readGiftSheet, type SheetImport } from "./sheet-import";
+import { kidNamesKey, readGiftSheet, type SheetImport } from "./sheet-import";
 import { applyPlan, type ImportPlan } from "./import-plan";
 
 /**
@@ -48,7 +48,7 @@ export type ImportDraft = {
   createdAt: Date;
   appliedAt: Date | null;
   sheet: SheetImport;
-  /** List keys ("Kim|2024") that already exist as lists, and will be skipped. */
+  /** Lists that already exist, as keys (see existingTargets); the review skips matching rows. */
   existing: string[];
 };
 
@@ -63,15 +63,54 @@ async function loadDraft(actor: Actor, id: string) {
   return rows[0] as { id: string; fileName: string; createdAt: Date; appliedAt: Date | null; data: SheetImport };
 }
 
-/** Lists this person already owns for the same person and Christmas. */
-async function existingKeys(actor: Actor, sheet: SheetImport): Promise<Set<string>> {
-  const { rows } = await pool.query<{ name: string; year: number }>(
-    `select lower(recipient_name) as name, extract(year from occasion_date)::int as year
-     from gyfte_lists where owner_id = $1 and occasion = 'christmas'`,
+/**
+ * Christmas lists that already exist for anyone this import could map a
+ * tab to, as keys the review can match whatever is picked for each tab:
+ *   user:<userId>|<year>                   someone's own list (you or a member)
+ *   kid:<parentId>|<kid names>|<year>      a kid's or joint list, per parent
+ *   name:<ownerId>|<name>|<year>           a name-only list you manage
+ * Only people in your groups (and you) are covered, the same people the
+ * review lets you pick. Applying skips the same lists, so these only make
+ * the review honest; they don't guard anything.
+ */
+async function existingTargets(actor: Actor): Promise<string[]> {
+  const people = `(select m2.user_id from group_members m1
+                   join gyfte_groups g on g.access_group_id = m1.group_id
+                   join group_members m2 on m2.group_id = m1.group_id
+                   where m1.user_id = $1 union select $1)`;
+  const keys = new Set<string>();
+  const own = await pool.query<{ user_id: string; year: number }>(
+    `select distinct recipient_user_id as user_id, extract(year from occasion_date)::int as year
+     from gyfte_lists where occasion = 'christmas' and recipient_user_id in ${people}`,
     [actor.id],
   );
-  const have = new Set(rows.map((r) => `${r.name}|${r.year}`));
-  return new Set(sheet.lists.filter((l) => have.has(`${l.person.toLowerCase()}|${l.year}`)).map((l) => l.key));
+  for (const r of own.rows) keys.add(`user:${r.user_id}|${r.year}`);
+  const named = await pool.query<{ name: string; year: number }>(
+    `select distinct lower(recipient_name) as name, extract(year from occasion_date)::int as year
+     from gyfte_lists l where owner_id = $1 and occasion = 'christmas' and recipient_user_id is null
+       and not exists (select 1 from gyfte_list_kids where list_id = l.id)`,
+    [actor.id],
+  );
+  for (const r of named.rows) keys.add(`name:${actor.id}|${r.name}|${r.year}`);
+  const kids = await pool.query<{ year: number; names: string[]; parents: string[][] }>(
+    `select extract(year from l.occasion_date)::int as year,
+       array_agg(k.name order by k.id) as names,
+       array_agg((select array_agg(p.user_id) from gyfte_kid_parents p where p.kid_id = k.id) order by k.id) as parents
+     from gyfte_lists l
+     join gyfte_list_kids lk on lk.list_id = l.id
+     join gyfte_kids k on k.id = lk.kid_id
+     where l.occasion = 'christmas'
+       and exists (select 1 from gyfte_list_kids x join gyfte_kid_parents p on p.kid_id = x.kid_id
+                   where x.list_id = l.id and p.user_id in ${people})
+     group by l.id`,
+    [actor.id],
+  );
+  for (const r of kids.rows) {
+    // A parent of every kid on the list (how the import finds kids: by parent and name).
+    const shared = (r.parents[0] ?? []).filter((p) => r.parents.every((ps) => (ps ?? []).includes(p)));
+    for (const p of shared) keys.add(`kid:${p}|${kidNamesKey(r.names)}|${r.year}`);
+  }
+  return [...keys];
 }
 
 export async function getImportDraft(actor: Actor, id: string): Promise<ImportDraft> {
@@ -82,7 +121,7 @@ export async function getImportDraft(actor: Actor, id: string): Promise<ImportDr
     createdAt: d.createdAt,
     appliedAt: d.appliedAt,
     sheet: d.data,
-    existing: [...(await existingKeys(actor, d.data))],
+    existing: await existingTargets(actor),
   };
 }
 

@@ -186,3 +186,89 @@ export async function kidsOfList(listId: string): Promise<string[]> {
   ]);
   return rows.map((r) => r.kid_id);
 }
+
+/**
+ * Takes a parent off a kid (another parent, or yourself). The kid keeps at
+ * least one parent. Lists the removed parent started move to a remaining
+ * parent, and their edit rights on the kid's lists end, unless they're
+ * still a parent of another kid on a joint list.
+ */
+export async function removeKidParent(actor: Actor, kidId: string, userId: string): Promise<void> {
+  if (!(await isParent(actor.id, kidId))) throw new AccessDenied();
+  const parents = await pool.query<{ user_id: string }>(
+    "select user_id from gyfte_kid_parents where kid_id = $1 order by added_at",
+    [kidId],
+  );
+  if (!parents.rows.some((p) => p.user_id === userId)) throw new InputError("They aren't this kid's parent.");
+  const remaining = parents.rows.map((p) => p.user_id).filter((id) => id !== userId);
+  if (remaining.length === 0) throw new InputError("A kid needs at least one parent. Add the other parent first.");
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("delete from gyfte_kid_parents where kid_id = $1 and user_id = $2", [kidId, userId]);
+    const lists = await client.query<{ list_id: string; owner_id: string; still_parent: boolean }>(
+      `select lk.list_id, l.owner_id,
+         exists (select 1 from gyfte_list_kids o join gyfte_kid_parents p on p.kid_id = o.kid_id
+                 where o.list_id = lk.list_id and p.user_id = $2) as still_parent
+       from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id where lk.kid_id = $1`,
+      [kidId, userId],
+    );
+    for (const l of lists.rows) {
+      if (l.owner_id === userId) {
+        const next = remaining[0];
+        await client.query("update gyfte_lists set owner_id = $2, updated_at = now() where id = $1", [l.list_id, next]);
+        // The new owner needs no separate grant.
+        await client.query(
+          "delete from item_grants where app = 'gyfte' and item_type = 'list' and item_id = $1 and user_id = $2",
+          [l.list_id, next],
+        );
+        if (l.still_parent) {
+          await client.query(
+            `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
+             values ('gyfte', 'list', $1, $2, 'manage', $3)
+             on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
+            [l.list_id, userId, actor.id],
+          );
+        }
+      } else if (!l.still_parent) {
+        await client.query(
+          "delete from item_grants where app = 'gyfte' and item_type = 'list' and item_id = $1 and user_id = $2 and role = 'manage'",
+          [l.list_id, userId],
+        );
+      }
+    }
+    await client.query("insert into audit_events (actor_id, action, target, detail) values ($1, 'gyfte.kid.parent.remove', $2, $3)", [
+      actor.id,
+      `gyfte-kid/${kidId}`,
+      JSON.stringify({ userId, lists: lists.rowCount }),
+    ]);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Deletes a kid added by mistake. Only a kid with no lists: their lists go first. */
+export async function deleteKid(actor: Actor, kidId: string): Promise<void> {
+  if (!(await isParent(actor.id, kidId))) throw new AccessDenied();
+  const { rows } = await pool.query<{ name: string; lists: number }>(
+    "select k.name, (select count(*)::int from gyfte_list_kids where kid_id = k.id) as lists from gyfte_kids k where k.id = $1",
+    [kidId],
+  );
+  if (!rows[0]) throw new AccessDenied();
+  if (rows[0].lists > 0) {
+    throw new InputError(
+      `${rows[0].name} has ${rows[0].lists} ${rows[0].lists === 1 ? "list" : "lists"}. Delete ${rows[0].lists === 1 ? "it" : "them"} first, from each list's settings.`,
+    );
+  }
+  await pool.query("delete from gyfte_kids where id = $1", [kidId]);
+  await pool.query("insert into audit_events (actor_id, action, target, detail) values ($1, 'gyfte.kid.delete', $2, $3)", [
+    actor.id,
+    `gyfte-kid/${kidId}`,
+    JSON.stringify({ name: rows[0].name }),
+  ]);
+}

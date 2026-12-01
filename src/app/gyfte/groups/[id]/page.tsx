@@ -64,7 +64,8 @@ export default async function GroupPage({
             {r.isYou && <span className="font-normal text-soft"> (you)</span>}
           </span>
           <span className="shrink-0 text-accent">
-            {r.list.gifts} {r.list.gifts === 1 ? "gift" : "gifts"} ›
+            {r.list.gifts} {r.list.gifts === 1 ? "gift" : "gifts"}
+            {r.list.got > 0 && <span className="text-soft"> · {r.list.got} got it</span>} ›
           </span>
         </Link>
       </li>
