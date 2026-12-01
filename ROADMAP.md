@@ -35,7 +35,7 @@ External links in the launcher from day one: **Chirk** (chirk.fyi) and **Crewmax
 - Personal bookmarks: anyone can add any site or URL to their launcher.
 - The look is settled (see docs/DESIGN.md): the text-only Masthead, bare letters with no tiles, no slogans or decorative marks.
 - **Polish pass** (2026-11-24): done, including the Manage link beside Plan / Ideas / Money (2026-11-28).
-- **Contrast and tap-target check:** done for Mosey and sign-in (2026-11-28); Gyfte done 2026-12-01 (all text passed; tap targets fixed in PR NNN).
+- **Contrast and tap-target check:** done for Mosey and sign-in (2026-11-28); Gyfte done 2026-12-01 (all text passed; tap targets fixed in PR 109).
 - Back pocket: "press and arrive" motion (a tapped launcher row settles into the app's header), off under reduced motion.
 
 **Sign-in and accounts** (Hudson, 2026-11-23; each needs Hudson's go):
