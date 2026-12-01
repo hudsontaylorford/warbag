@@ -15,7 +15,7 @@ Order of work. Each step is approved by Hudson before it starts.
      - "What's changed" since you last looked.
      - Lodging by night: done as a per-day "Staying" line (2026-11-27); room-by-room assignments only if real use needs them.
      - A swipe-between-days screen (from WRB-20261127-02), only if the one-line-per-day list isn't enough.
-     - Saving a "join without signing in" member by email, so they can sign in on another phone.
+     - Saving a "join without signing in" member by email, so they can sign in on another phone: built (2026-12-01), waiting to merge until after the trial.
      - Meal duties and a short shopping list on a group meal (opt-in, never required).
      - An estimated cost on a stop, kept apart from real expenses (never double counted).
      - Suggestions from people without an account (reviewed by an organizer; never Money access).

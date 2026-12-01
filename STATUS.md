@@ -148,3 +148,4 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
 - **Twang (songwriting):** named 2026-12-01; a first version is proposed but not approved or built, and waits until after the Mosey trial (2026-11-30). Voice memos are in it (up to 4 MB each).
 - **Reviews by a person:** PRs 66 to 99 haven't been read by hand.
+- **Guest "save with your email"** (built 2026-12-01, open PR, not merged): Hudson merges it after the Mosey trial. Needs no setup.

@@ -2,6 +2,17 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson; built now, merged after the Mosey trial)
+
+Asked from the Mosey chat; Hudson said build it now in a PR and hold it until after the trial.
+
+- **Where:** Account → "Save with your email", for guests only, linked from the guest's "Your link" panel on a trip ("Or save with your email").
+- **Code first:** a 6-digit code goes to the email; nothing changes until it's entered. The code is stored hashed, works for 10 minutes and 5 tries; 3 codes an hour per guest and per email. The reply is the same whether or not the email has an account.
+- **No account with that email:** the guest account becomes a real one in place (same id, so trips, picks and expenses stay theirs).
+- **An account has it:** one transaction merges the guest into it. Trip access moves (the higher level wins); they take over the guest's name on each trip's people list, unless the account already has a name on that trip, which it keeps (the guest's name is left unlinked for the organizer, and the page says so). "Added by" history moves to the account. The guest's sessions end and the row is deleted. Anything else of the guest's that would be deleted with it refuses the whole merge (the list of columns comes from the database, so a new table can't be missed). Then this device signs in as the account, once, within 10 minutes. Logged.
+- **Old guest links** stop working and say "This place was saved to an account" with Sign in.
+- Signing in by proving an email is the same proof as the sign-in code, so the merge adds no new way in.
+
 ## 2026-12-01 · Gyfte: contrast and tap-target check (Hudson)
 
 The same measured check Mosey had on 2026-11-28, on every Gyfte page the family uses: My list, new list, a list as owner and as a shopper (claim states, Got it open, editing a gift), Family, a family group with Manage and Add a kid (admin), I'm getting, import upload and review, Account's picture setting, and signed out the family link, Ask to join and a list from it. iPhone size, made-up data, as admin, as a non-admin shopper and signed out.
