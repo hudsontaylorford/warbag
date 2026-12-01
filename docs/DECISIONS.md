@@ -16,6 +16,7 @@ From the songwriting chat, reviewing the old Song Writer app (`song_writer.zip`)
 - **Just Hudson at first.** Songs are private to their owner; sharing and collaborators come later.
 - **Songs are kept until you delete them for good.** Trash never empties itself (unlike Jot's 30 days); a guarded **Delete forever** in the Trash removes a song permanently.
 - **Import from Master Writer**, Hudson's current songwriting app, from its export zip (lyrics as RTF per song, voice memos as MP3). The old Song Writer's library isn't available, so there's no import from it.
+- **Voice memos are in the first version.** Each song has Recordings (play, add, rename, delete for good), kept in the private Blob store and served only after an owner check, like Mosey receipts. MP3, M4A and WAV, checked by their bytes, up to 4 MB each (Hudson: "4mb is fine"). The Master Writer import brings them in with their songs. Recording in the browser is later.
 
 ## 2026-12-01 · Mosey: Ask to join for the family trial; save by email after it (Hudson)
 
