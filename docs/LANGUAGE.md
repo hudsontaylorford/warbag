@@ -58,6 +58,7 @@
 | Share link / Copy link | Sending the trip link: Share opens the phone's share sheet; Copy puts it on the clipboard. |
 | Join / Joined by link | Joining a trip from its trip link by picking your name, without an account (when the owner allows it). |
 | Your link | A person's own private link to a trip they joined by link, to come back on another device. |
+| Save with your email | For someone who joined by link: add an email (checked with a code) to sign in anywhere. Their old link then stops working. |
 | Turn off | Stops something working for good (a trip link, or someone who joined by link). |
 | Invite by email | Adding someone to warbag and a trip in one step from Manage. |
 | Member (trip) | Sees the trip and its money, adds ideas and expenses, suggests a day. |

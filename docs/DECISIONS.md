@@ -2,6 +2,17 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson)
+
+Asked from the Mosey chat. Built in a PR to hold until after the trial; Hudson merged it the same day. The trial uses Ask to join, so its guests have accounts and never see this.
+
+- **Where:** Account → "Save with your email", for guests only, linked from the guest's "Your link" panel on a trip ("Or save with your email").
+- **Code first:** a 6-digit code goes to the email; nothing changes until it's entered. The code is stored hashed, works for 10 minutes and 5 tries; 3 codes an hour per guest and per email. The reply is the same whether or not the email has an account.
+- **No account with that email:** the guest account becomes a real one in place (same id, so trips, picks and expenses stay theirs).
+- **An account has it:** one transaction merges the guest into it. Trip access moves (the higher level wins); they take over the guest's name on each trip's people list, unless the account already has a name on that trip, which it keeps (the guest's name is left unlinked for the organizer, and the page says so). "Added by" history moves to the account. The guest's sessions end and the row is deleted. Anything else of the guest's that would be deleted with it refuses the whole merge (the list of columns comes from the database, so a new table can't be missed). Then this device signs in as the account, once, within 10 minutes. Logged.
+- **Old guest links** stop working and say "This place was saved to an account" with Sign in.
+- Signing in by proving an email is the same proof as the sign-in code, so the merge adds no new way in.
+
 ## 2026-12-01 · Gyfte: connect people before they join (Hudson)
 
 Pre-launch setup was clumsy: an admin could only connect a parent without an account, or lists under just a name, to someone already in the family group, and each was a separate step (Allison took three: join, connect her as a parent, connect her 2025 list). Hudson asked for an evaluation of (1) one pending person, (2) a picker with people outside the group and invite on connect, (3) auto-match on join.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { joinByLinkAction, openGuestLinkAction } from "./actions";
 import { Button } from "@/components/ui/Button";
@@ -83,6 +84,9 @@ export function YourLink({ name, url }: { name: string; url: string }) {
             {copied ? "Copied ✓" : "Copy link"}
           </Button>
         </div>
+        <Link href="/account#save" className="inline-flex min-h-11 items-center self-start text-sm text-accent underline-offset-4 hover:underline">
+          Or save with your email
+        </Link>
       </div>
     </details>
   );

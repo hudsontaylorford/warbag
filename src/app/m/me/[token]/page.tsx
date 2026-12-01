@@ -5,6 +5,8 @@ import { Monogram } from "@/components/ui/Monogram";
 import { openGuestLink } from "@/lib/mosey/link-join";
 import { currentUser } from "@/lib/session";
 import { OpenGuestLink } from "@/app/mosey/LinkJoin";
+import { linkWasSaved } from "@/lib/guest-save";
+import Link from "next/link";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const token = (await params).token;
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  */
 export default async function GuestLinkPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [link, user] = await Promise.all([openGuestLink(token), currentUser()]);
+  const [link, user, saved] = await Promise.all([openGuestLink(token), currentUser(), linkWasSaved(token)]);
   if (link && user?.id === link.userId) redirect(`/mosey/${link.tripId}`);
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
@@ -41,6 +43,12 @@ export default async function GuestLinkPage({ params }: { params: Promise<{ toke
             {user ? ` You're signed in as ${user.isGuest ? user.name : user.email} here; opening it switches this device to ${link.name}.` : ""}
           </p>
           <OpenGuestLink token={token} name={link.name} />
+        </>
+      ) : saved ? (
+        <>
+          <h1 className="title">This place was saved to an account</h1>
+          <p>Whoever had this link added an email, so it no longer opens the trip. Sign in with that email instead.</p>
+          <Link href="/sign-in?next=/mosey" className="inline-flex min-h-11 items-center self-start text-accent underline-offset-4 hover:underline">Sign in</Link>
         </>
       ) : (
         <>

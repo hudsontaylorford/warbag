@@ -8,6 +8,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import * as z from "zod";
 import { pool } from "./db";
 import { sendEmail, signInCodeEmail, signInLinkEmail } from "./email";
+import { takeMergedSignIn } from "./guest-save";
 
 function baseURL(): string | undefined {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
@@ -26,6 +27,16 @@ const guestSignIn = {
     signInGuest: createAuthEndpoint.serverOnly({ method: "POST", body: z.object({ userId: z.string().min(1).max(100) }) }, async (ctx) => {
       const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
       if (!user || (user as { isGuest?: boolean }).isGuest !== true) throw new APIError("NOT_FOUND");
+      const session = await ctx.context.internalAdapter.createSession(user.id);
+      if (!session) throw new APIError("INTERNAL_SERVER_ERROR");
+      await setSessionCookie(ctx, { session, user });
+      return ctx.json({ ok: true });
+    }),
+    // After a guest proved an email and was merged into that account: this device signs in as it, once.
+    signInSavedGuest: createAuthEndpoint.serverOnly({ method: "POST", body: z.object({ saveId: z.string().min(1).max(100) }) }, async (ctx) => {
+      const userId = await takeMergedSignIn(ctx.body.saveId);
+      const user = userId ? await ctx.context.internalAdapter.findUserById(userId) : null;
+      if (!user || (user as { isGuest?: boolean }).isGuest === true) throw new APIError("NOT_FOUND");
       const session = await ctx.context.internalAdapter.createSession(user.id);
       if (!session) throw new APIError("INTERNAL_SERVER_ERROR");
       await setSessionCookie(ctx, { session, user });
