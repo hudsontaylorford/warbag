@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Twang: the songwriting app's name and first rules (Hudson)
+
+From the songwriting chat, reviewing the old Song Writer app (`song_writer.zip`) against a proposed first version. Nothing is built yet; building still waits for Hudson's go after the Mosey trial.
+
+- **Name: Twang** (letter T), from western slang like Mosey and Gyfte. Replaces "Songwriting" / "Song Writer" as the app's name.
+- **Just Hudson at first.** Songs are private to their owner; sharing and collaborators come later.
+- **Songs are kept until you delete them for good.** Trash never empties itself (unlike Jot's 30 days); a guarded **Delete forever** in the Trash removes a song permanently.
+- **Import from Master Writer**, Hudson's current songwriting app, from its export zip (lyrics as RTF per song, voice memos as MP3). The old Song Writer's library isn't available, so there's no import from it.
+
 ## 2026-12-01 · Mosey: Ask to join for the family trial; save by email after it (Hudson)
 
 - **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
