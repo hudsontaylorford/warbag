@@ -13,7 +13,7 @@ export type SaveState = { kind: "saved" | "saving" | "unsaved" | "error"; error?
  * "Saved" shows only once the server confirms; a failed save keeps the
  * change on the page with Try again.
  */
-export function useNoteSaver(initialId: string | null, initial: NoteFields) {
+export function useNoteSaver(initialId: string | null, initial: NoteFields, { onCreated }: { onCreated?: (id: string) => void } = {}) {
   const [fields, setFields] = useState(initial);
   const [id, setId] = useState(initialId);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
@@ -22,6 +22,10 @@ export function useNoteSaver(initialId: string | null, initial: NoteFields) {
   const dirty = useRef(false);
   const busy = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  const onCreatedRef = useRef(onCreated);
+  useEffect(() => {
+    onCreatedRef.current = onCreated;
+  });
 
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
@@ -42,8 +46,10 @@ export function useNoteSaver(initialId: string | null, initial: NoteFields) {
           if (r.id) {
             idRef.current = r.id;
             setId(r.id);
-            // The note has an address now: reloading or going back finds it.
-            window.history.replaceState(null, "", `/jot/${r.id}`);
+            // On the board the card says so; on its own page the note gets
+            // its address, so reloading or going back finds it.
+            if (onCreatedRef.current) onCreatedRef.current(r.id);
+            else window.history.replaceState(null, "", `/jot/${r.id}`);
           }
         }
       } catch {

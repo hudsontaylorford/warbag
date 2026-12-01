@@ -1,13 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { runAction } from "@/lib/run-action";
 import type { FormState } from "@/components/ui/form-state";
 import { currentActor } from "@/lib/session";
 import { AccessDenied } from "@/lib/access";
 import { InputError } from "@/lib/errors";
-import { createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setColour, trashNote } from "@/lib/jot/notes";
+import { createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, trashNote } from "@/lib/jot/notes";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
@@ -37,12 +36,10 @@ export async function saveNoteAction(id: string, fields: unknown): Promise<{ ok?
   return r.ok ? { ok: true } : { error: r.error };
 }
 
-/** Changes a note's colour from its card on the board. */
-export async function setColourAction(id: string, colour: unknown): Promise<{ ok?: boolean; error?: string }> {
-  const r = await quiet((actor) => setColour(actor, id, colour));
-  if (!r.ok) return { error: r.error };
-  revalidatePath("/jot");
-  return { ok: true };
+/** × on a board card: moves it to the Trash; the card leaves once the server says so. */
+export async function trashCardAction(id: string): Promise<{ ok?: boolean; error?: string }> {
+  const r = await quiet((actor) => trashNote(actor, id));
+  return r.ok ? { ok: true } : { error: r.error };
 }
 
 /** Moves a note to the Trash and goes back to the board. */

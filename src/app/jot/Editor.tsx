@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, type KeyboardEvent } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, snoozeTimes, toggleMark, type Note, type NoteFields } from "@/lib/jot/note";
+import { COLOUR_LABEL, COLOURS, IMPORTANCE_LABEL, snoozeTimes, type Note, type NoteFields } from "@/lib/jot/note";
+import { markKeys } from "./keys";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { trashNoteAction } from "./actions";
@@ -54,7 +55,7 @@ function TrashForm({ id }: { id: string }) {
   );
 }
 
-function Reminder({ fields, update, email }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void; email: string }) {
+export function Reminder({ fields, update, email, canClear = true }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void; email: string; canClear?: boolean }) {
   const now = useNow();
   const [draft, setDraft] = useState<string | null>(null);
   if (now === null) return <div className="min-h-24" />;
@@ -97,18 +98,39 @@ function Reminder({ fields, update, email }: { fields: NoteFields; update: (c: P
                 ? `An email goes to ${email} at ${whenLabel(fields.remindAt, now)}.`
                 : `The note turns red at ${whenLabel(fields.remindAt, now)}. Nothing is sent.`}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(null);
-              update({ remindAt: null }, true);
-            }}
-            className="min-h-11 self-start text-sm text-button"
-          >
-            No reminder
-          </button>
+          {canClear && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(null);
+                update({ remindAt: null }, true);
+              }}
+              className="min-h-11 self-start text-sm text-button"
+            >
+              No reminder
+            </button>
+          )}
         </>
       )}
+    </fieldset>
+  );
+}
+
+/** The label choices: None, Important, Urgent, Later. */
+export function LabelPicker({ fields, update, name = "importance" }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void; name?: string }) {
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-semibold">Label</legend>
+      <div className="flex flex-wrap gap-2">
+        {LABEL_ORDER.map((k) => (
+          <label key={k} className="cursor-pointer">
+            <input type="radio" name={name} value={k} checked={fields.importance === k} onChange={() => update({ importance: k }, true)} className="peer sr-only" />
+            <span className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink/40 px-4 text-sm font-semibold peer-checked:border-ink peer-checked:bg-ink peer-checked:text-page peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+              {k === "none" ? "None" : IMPORTANCE_LABEL[k]}
+            </span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -117,7 +139,7 @@ function Reminder({ fields, update, email }: { fields: NoteFields; update: (c: P
  * Shown at the top of a note once its reminder is due (where a reminder
  * email lands): remind again in an hour or tomorrow at 9, or clear it.
  */
-function Snooze({ fields, update }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void }) {
+export function Snooze({ fields, update }: { fields: NoteFields; update: (c: Partial<NoteFields>, now?: boolean) => void }) {
   const now = useNow();
   if (now === null || !fields.remindAt || Date.parse(fields.remindAt) > now) return null;
   const t = snoozeTimes(new Date(now));
@@ -152,16 +174,6 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
   const { id, fields, update, state, retry, flush } = useNoteSaver(note?.id ?? null, initial);
   const isNew = !id && !fields.body.trim();
 
-  // Cmd/Ctrl+B and +I: bold and italic around the selection.
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!(e.metaKey || e.ctrlKey) || (e.key !== "b" && e.key !== "i")) return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    const r = toggleMark(el.value, el.selectionStart, el.selectionEnd, e.key === "b" ? "**" : "*");
-    update({ body: r.text });
-    requestAnimationFrame(() => el.setSelectionRange(r.start, r.end));
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -185,7 +197,7 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
           autoFocus={!note}
           onChange={(e) => update({ body: e.target.value })}
           onBlur={() => void flush()}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => markKeys(e, (body) => update({ body }))}
           rows={10}
           maxLength={20000}
           placeholder="Write something…"
@@ -210,19 +222,7 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-semibold">Label</legend>
-        <div className="flex flex-wrap gap-2">
-          {LABEL_ORDER.map((k) => (
-            <label key={k} className="cursor-pointer">
-              <input type="radio" name="importance" value={k} checked={fields.importance === k} onChange={() => update({ importance: k }, true)} className="peer sr-only" />
-              <span className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink/40 px-4 text-sm font-semibold peer-checked:border-ink peer-checked:bg-ink peer-checked:text-page peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
-                {k === "none" ? "None" : IMPORTANCE_LABEL[k]}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <LabelPicker fields={fields} update={update} />
 
       <Reminder fields={fields} update={update} email={email} />
 

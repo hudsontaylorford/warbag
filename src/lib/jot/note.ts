@@ -57,7 +57,7 @@ export type Note = NoteFields & {
   remindedAt: string | null;
 };
 
-export const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
+const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
 const isImportance = (v: unknown): v is Importance => typeof v === "string" && (IMPORTANCE as readonly string[]).includes(v);
 
 /** A time the database can hold, as ISO, or null. Throws on nonsense. */
