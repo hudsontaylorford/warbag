@@ -2,6 +2,11 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-01 · Mosey: Ask to join for the family trial; save by email after it (Hudson)
+
+- **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
+- **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
+
 ## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
 
 Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the picture route worked when opened directly. Shops refuse pictures shown on someone else's page.
