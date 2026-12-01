@@ -5,7 +5,7 @@ import { IMPORTANCE, IMPORTANCE_LABEL, type Note } from "@/lib/jot/note";
 import { NoteCard } from "./NoteCard";
 import { Reorder } from "./Reorder";
 
-const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+const grid = "grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3";
 
 /**
  * The notes: in your own order (with Reorder), or grouped by label, most

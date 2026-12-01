@@ -1,18 +1,24 @@
 # Status
 
-**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24); the checks before it are Hudson's and none were confirmed done as of Nov 30. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 99).
+**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24). On Dec 1 Hudson picked Ask to join, and Instinct confirmed the trip tidy-up and the sender name on live; the rest of the checks are Hudson's. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 99).
 
 - **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md. **Starting a new chat:** CLAUDE.md, "Starting a new chat".
 - **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
 
-## Mosey trial: Hudson's checks (open as of Nov 30)
+## Mosey trial: checks before it (updated Dec 1)
 
-1. **Christmas trip tidy-up:** Money → People and households: tick **Kid** for the three kids and check their households (one name may be Lenox or Lennox); link your own account to your name. On the Plan, fill in **Staying** for the nights you move (More for this day → Add area, tag or staying).
-2. **People cleanup** (WRB-20261127-01): Gyfte → Family → Sample family → **Delete sample family**; then rename the 2-person "Ford Family" to "Ford Family (old)", check nothing uses it (the trip's Who's on the trip, Gyfte families, list sharing), and delete it. Keep or remove "Instinct test (newcomer)": your call (suggested: keep until after the trial).
-3. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
-4. **Check the sender name:** sign out and in; the code email should come from **Hudson** (`warbag@chirk.fyi`).
-5. **Pick how family join:** Ask to join (you tap Add; they sign in with an email code; verified by Instinct) or **Join and edit, no sign-in** (Manage → Trip link; not yet tried by a person). Then an Instinct real-phone run of that path and your own **iPhone walkthrough in Safari** (automated tests emulate an iPhone in Chromium).
-6. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
+Done:
+- **Christmas trip tidy-up** (Instinct, read-only on live, Dec 1): Eleanor, Genevieve and Lennox are ticked Kid in the right households, spelled Lennox; Hudson's account is linked to his name. Not re-checked: Staying on the nights the family moves.
+- **Sender name** (Instinct, Dec 1): the sign-in code email arrives from "Hudson" (`warbag@chirk.fyi`).
+- **Join method** (Hudson, Dec 1): **Ask to join** for the trial. Family open the trip link, tap Join this trip, and Hudson taps Add. It's the only path a tester has verified (Instinct's rerun, Nov 23). "Join and edit, no sign-in" stays off on the trip.
+- **Old 2-person "Ford Family" looks unused** (Instinct, Dec 1): the trip's people, Gyfte lists and sharing all point to the 13-person group. Instinct can't see groups it isn't in, so the delete confirm is the final check.
+
+Left (Hudson):
+1. **Delete the Gyfte sample family** (Gyfte → Family → Sample family → Delete sample family) and **the old "Ford Family"** (rename it "Ford Family (old)" first, read the delete confirm, then delete).
+2. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
+3. **Keep or remove "Instinct test (newcomer)"** (suggested: keep until after the trial).
+4. **iPhone walkthrough in Safari** of Ask to join: open the trip link signed out, Join this trip, Add it as the owner, then sign in as that person (automated tests only emulate an iPhone in Chromium).
+5. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
 
 Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 99 by a person (each passed lint, types, build and automated tests before merging).
 
@@ -86,12 +92,13 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now).
 - **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
 - **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
+- **The card** (2026-12-01, first step toward the old Stickies board): label tabs on the top edge, × to move to the Trash, colour dots on each card, a red corner when due; one column on a phone, 3 on desktop.
 
 ### Left (Hudson)
 1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; first up is moving the board toward the old Stickies feel (Hudson's screenshot, 2026-12-01), plan to agree first.
+- Its own roadmap is in docs/JOT.md; next on the board is edit in place, then sizes and fonts, then drag to reorder (Hudson, 2026-12-01).
 
 ## Gyfte
 
@@ -133,5 +140,5 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## Waiting on
 
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
-- **Songwriting:** Hudson's idea to start it is deferred until after the Mosey trial (2026-11-30).
+- **Twang (songwriting):** named 2026-12-01; a first version is proposed but not approved or built, and waits until after the Mosey trial (2026-11-30). Open question: voice memos in the first version.
 - **Reviews by a person:** PRs 66 to 99 haven't been read by hand.

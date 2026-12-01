@@ -94,9 +94,12 @@ test("an admin makes someone an admin after a confirm, and can take it back", as
   await page.waitForURL(/\/admin\/people\//);
   const personUrl = page.url();
 
-  // Nothing changes until the confirm.
-  await page.getByRole("button", { name: "Make admin" }).click();
-  await expect(page.getByText(/will be able to invite and remove people/)).toBeVisible();
+  // Nothing changes until the confirm. (Open-the-confirm is retried as one step: on a slow
+  // machine the page can still be re-rendering, and a click can land mid-render.)
+  await expect(async () => {
+    await page.getByRole("button", { name: "Make admin" }).click({ timeout: 5000 });
+    await expect(page.getByText(/will be able to invite and remove people/)).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Yes, make admin" }).click();
   await expect(page.getByRole("main").getByText(`${email} · Admin`)).toBeVisible();
 
@@ -106,9 +109,15 @@ test("an admin makes someone an admin after a confirm, and can take it back", as
   const res = await them.goto("/admin");
   expect(res?.status()).toBe(200);
 
-  // Take it back: their next page load is an ordinary member's.
+  // Take it back: their next page load is an ordinary member's. Wait for the page to
+  // settle on them as an admin first (CI once timed out clicking a button still re-rendering).
   await page.goto(personUrl);
-  await page.getByRole("button", { name: "Remove admin" }).click();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("main").getByText(`${email} · Admin`)).toBeVisible();
+  await expect(async () => {
+    await page.getByRole("button", { name: "Remove admin" }).click({ timeout: 5000 });
+    await expect(page.getByRole("button", { name: "Yes, remove admin" })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Yes, remove admin" }).click();
   await expect(page.getByRole("button", { name: "Make admin" })).toBeVisible();
   const after = await them.goto("/admin");
