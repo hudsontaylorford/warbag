@@ -22,7 +22,8 @@ async function newSetup(page: Page, name: string) {
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Start from").selectOption("b5");
   await page.getByRole("button", { name: "Create setup" }).click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  // The setup's page can take a while the first time on CI (the dev server compiles it on first visit).
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
 }
 
 test("measure a round, enter the fix, and it's saved", async ({ page }) => {
