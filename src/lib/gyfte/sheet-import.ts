@@ -17,7 +17,8 @@
 //   - lone short lines ("Clothes", "RV TRAILER ITEMS BELOW") kept as unticked
 //     "looks like a heading" rows
 //   - sizes Google turned into dates ("10-12" -> a date) turned back
-//   - rows before any year heading get the newest year in the file
+//   - rows before any year heading get the newest year in the file, and
+//     start unticked in the review (the year is a guess)
 
 import type ExcelJS from "exceljs";
 import { HEADER_RE, details, linksIn, tidy } from "./bulk";
@@ -47,6 +48,14 @@ export type SheetImport = {
   /** Rows left out entirely, with why. */
   skippedRows: { person: string; row: number; text: string; reason: string }[];
 };
+
+/** "eleanor,genevieve": how the import review and existing kids' lists name the same kids. */
+export function kidNamesKey(names: string[]): string {
+  return names
+    .map((n) => n.trim().replace(/\s+/g, " ").toLowerCase())
+    .sort()
+    .join(",");
+}
 
 type Cell = { text: string; links: string[]; firstRawLink: string; strike: boolean; date: Date | null; number: number | null };
 

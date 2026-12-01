@@ -203,12 +203,15 @@ export function ConfirmForm({
   id,
   label,
   consequence,
+  confirm,
   hidden = {},
 }: {
   action: Action;
   id: string;
   label: string;
   consequence: string;
+  /** The second tap's wording, when "Yes, <label>" would lowercase a name. */
+  confirm?: string;
   /** Extra hidden form fields. */
   hidden?: Record<string, string>;
 }) {
@@ -232,7 +235,7 @@ export function ConfirmForm({
       <p className="text-sm">{consequence}</p>
       <div className="flex max-w-sm gap-3">
         <Button type="submit" variant="danger" disabled={pending}>
-          {pending ? "Working…" : `Yes, ${label.toLowerCase()}`}
+          {pending ? "Working…" : (confirm ?? `Yes, ${label.toLowerCase()}`)}
         </Button>
         <Button variant="quiet" disabled={pending} onClick={() => setAsking(false)}>
           Cancel

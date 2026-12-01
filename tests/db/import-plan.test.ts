@@ -96,6 +96,41 @@ describeDb("importing into a group: who each tab is", () => {
     expect(await applyImportDraft(hudson, second.id, { keep: second.keys, plan: { groupId, tabs } })).toEqual({ lists: 0, gifts: 0 });
   });
 
+  it("leaves the importer able to fix kids' lists they made for another parent", async () => {
+    const { id, keys } = await draft(hudson);
+    await applyImportDraft(hudson, id, {
+      keep: keys,
+      plan: { groupId, tabs: { Avery: { who: "kid", parentId: parent.id, kidName: "Avery" }, Sam: { who: "skip" }, "Kit and Lou": { who: "skip" } } },
+    });
+    const { rows } = await admin.query<{ id: string }>("select id from gyfte_lists where group_id = $1", [groupId]);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect((await getList(hudson, r.id)).role).toBe("manage");
+      expect((await getList(parent, r.id)).role).toBe("manage");
+      expect((await getList(avery, r.id)).role).toBe("contribute");
+    }
+  });
+
+  it("tells the review which lists already exist, for whoever each tab is mapped to", async () => {
+    const tabs: Record<string, TabPlan> = {
+      Sam: { who: "me" },
+      Avery: { who: "member", userId: avery.id },
+      "Kit and Lou": { who: "split", parentId: parent.id, kids: ["Kit", "Lou"], rows: {} },
+    };
+    const first = await draft(hudson);
+    const years = (p: string) => [...new Set(first.sheet.lists.filter((l) => l.person === p).map((l) => l.year))];
+    await applyImportDraft(hudson, first.id, { keep: first.keys, plan: { groupId, tabs } });
+    const second = await draft(hudson);
+    const existing = (await getImportDraft(hudson, second.id)).existing;
+    for (const y of years("Sam")) expect(existing).toContain(`user:${hudson.id}|${y}`);
+    for (const y of years("Avery")) expect(existing).toContain(`user:${avery.id}|${y}`);
+    for (const y of years("Kit and Lou")) expect(existing).toContain(`kid:${parent.id}|kit,lou|${y}`);
+    expect(existing.some((k) => k.startsWith("name:"))).toBe(false);
+    // Someone outside the group's lists aren't listed.
+    const stranger = await makeUser({ isAdmin: true });
+    expect((await getImportDraft(stranger, (await draft(stranger)).id)).existing).toEqual([]);
+  });
+
   it("refuses choices outside the group or that don't make sense", async () => {
     const { id, keys } = await draft(hudson);
     const tryPlan = (gid: string | null, tabs: Record<string, TabPlan>) =>

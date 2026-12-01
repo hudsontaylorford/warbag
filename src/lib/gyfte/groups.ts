@@ -92,7 +92,8 @@ export type GroupRowView = {
   name: string;
   userId: string | null;
   isYou: boolean;
-  list: { id: string; title: string; gifts: number } | null;
+  /** gifts: still wanted; got: marked Got it. */
+  list: { id: string; title: string; gifts: number; got: number } | null;
   /** No list this year: their most recent earlier Christmas list, so the name still opens something. */
   latest?: { id: string; year: string } | null;
   /** Set on a kid's row (shown under their parent). */
@@ -150,10 +151,12 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
     occasion: Occasion;
     d: string;
     gifts: number;
+    got: number;
   }>(
     `select l.id, l.owner_id, l.recipient_user_id, l.recipient_name, l.occasion,
        to_char(l.occasion_date, 'YYYY-MM-DD') as d,
-       (select count(*)::int from gyfte_items i where i.list_id = l.id and i.received_at is null) as gifts
+       (select count(*)::int from gyfte_items i where i.list_id = l.id and i.received_at is null) as gifts,
+       (select count(*)::int from gyfte_items i where i.list_id = l.id and i.received_at is not null) as got
      from gyfte_lists l where l.group_id = $1 order by l.occasion_date`,
     [group.id],
   );
@@ -175,6 +178,7 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
     id: l.id,
     title: listTitle(l.recipient_name, l.occasion, l.d),
     gifts: l.gifts,
+    got: l.got,
   });
 
   const christmasLists = inYear.filter((l) => l.occasion === "christmas");
@@ -198,6 +202,7 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
   const kids = await kidsOfMembers(group.access_group_id, group.is_sample);
   const memberIds = members.rows.map((m) => m.id);
   const placed = new Set<string>();
+  const jointShown = new Set<string>();
   const christmas: GroupRowView[] = [];
 
   for (const m of members.rows) {
@@ -234,6 +239,24 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
       if (set.length > 1 && set.every((id) => ids.has(id)) && !placed.has(l.id)) {
         placed.add(l.id);
         christmas.push({ name: `${l.recipient_name} (together)`, userId: null, isYou: false, list: view(l), joint: true, nested: true });
+        jointShown.add(set.join(","));
+      }
+    }
+    // Joint lists with none this year: one row, opening the latest, as for each kid.
+    for (const l of earlier) {
+      const set = listKids.get(l.id) ?? [];
+      const key = set.join(",");
+      if (set.length > 1 && set.every((id) => ids.has(id)) && !jointShown.has(key)) {
+        jointShown.add(key);
+        christmas.push({
+          name: `${l.recipient_name} (together)`,
+          userId: null,
+          isYou: false,
+          list: null,
+          latest: { id: l.id, year: l.d.slice(0, 4) },
+          joint: true,
+          nested: true,
+        });
       }
     }
   }

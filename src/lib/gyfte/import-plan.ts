@@ -163,6 +163,15 @@ async function writeList(
        on conflict do nothing`,
       [listId, t.kidIds, actor.id, t.ownerId],
     );
+    // So is the importer, so they can fix or delete lists they just made for someone else's kids.
+    if (t.ownerId !== actor.id) {
+      await client.query(
+        `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
+         values ('gyfte', 'list', $1, $2, 'manage', $2)
+         on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
+        [listId, actor.id],
+      );
+    }
   }
   for (const [i, item] of items.entries()) {
     await client.query(
