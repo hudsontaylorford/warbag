@@ -50,6 +50,26 @@ export type SheetImport = {
 };
 
 /** "eleanor,genevieve": how the import review and existing kids' lists name the same kids. */
+/** A tab or list naming several people: "Eleanor and Genevieve", "A & B", "A, B". */
+export const SIBLINGS = /\s+(?:and|&)\s+|,\s*/i;
+
+const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The people a tab or list name stands for, lowercased: "Eleanor and Genevieve" → ["eleanor", "genevieve"]. */
+export function namesIn(raw: string): string[] {
+  return raw.split(SIBLINGS).map(norm).filter(Boolean);
+}
+
+/**
+ * One gift already in Gyfte: the family (group), the year, a person it was
+ * for and the gift's name. The import skips a sheet row whose gift is
+ * already on any list for the same people that year in that family,
+ * whichever way the tab is mapped, so importing a tab again can't duplicate it.
+ */
+export function giftKey(groupId: string, year: number | string, person: string, gift: string): string {
+  return `${groupId}|${year}|${norm(person)}|${norm(gift)}`;
+}
+
 export function kidNamesKey(names: string[]): string {
   return names
     .map((n) => n.trim().replace(/\s+/g, " ").toLowerCase())

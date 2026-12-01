@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { giftTotals } from "@/lib/gyfte/preview";
 import Link from "next/link";
 import { requireGyfte } from "@/lib/gyfte/page";
 import { listsFor, type ListSummary } from "@/lib/gyfte/data";
@@ -22,7 +23,8 @@ function Lists({ lists }: { lists: ListSummary[] }) {
           <Link href={`/gyfte/${l.id}`} className={rowLink}>
             <span className="font-semibold break-words">{l.title}</span>
             <span className="shrink-0 text-sm text-soft">
-              {l.itemCount} {l.itemCount === 1 ? "gift" : "gifts"} ›
+              {giftTotals(l.itemCount, l.gotCount).gifts}
+              {l.gotCount > 0 && <> · {giftTotals(l.itemCount, l.gotCount).got}</>} ›
             </span>
           </Link>
         </li>

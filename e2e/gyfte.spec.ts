@@ -48,9 +48,9 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await socks.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("Wool socks")).toHaveCount(0);
 
-  // The launcher list counts what's still wanted.
+  // The list counts every gift and how many are received, so the numbers add up.
   await page.getByRole("link", { name: "‹ My list" }).click();
-  await expect(page.getByRole("link", { name: /Tester · Christmas/ })).toContainText("0 gifts");
+  await expect(page.getByRole("link", { name: /Tester · Christmas/ })).toContainText("1 gift · 1 got it");
 });
 
 test("someone without Gyfte gets not found", async ({ page }) => {

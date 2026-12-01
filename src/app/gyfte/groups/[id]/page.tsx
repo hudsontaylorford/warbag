@@ -7,7 +7,8 @@ import { familyLink, groupPage, viewerFor, type GroupRowView } from "@/lib/gyfte
 import { siteUrl } from "@/lib/site";
 import { FamilyLink } from "./FamilyLink";
 import { StartKidList, YourKids } from "./Kids";
-import { myKids } from "@/lib/gyfte/kids";
+import { familyKidsForAdmin, myKids } from "@/lib/gyfte/kids";
+import { giftTotals } from "@/lib/gyfte/preview";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { ConfirmForm } from "@/components/ui/forms";
 import { deleteSampleAction } from "../../actions";
@@ -48,7 +49,9 @@ export default async function GroupPage({
   };
   const thisYearIsCurrent = page.year === page.years[page.years.length - 1];
   const linkToken = actor.isAdmin && !previewName && !page.isSample ? await familyLink(actor, page.id) : null;
-  const kids = previewName ? [] : await myKids(viewer);
+  // Admins manage every kid in a real family; everyone else, their own kids.
+  const adminKids = actor.isAdmin && !previewName && !page.isSample ? await familyKidsForAdmin(actor, page.id) : null;
+  const kids = previewName ? [] : (adminKids?.kids ?? (await myKids(viewer)));
   const requests = actor.isAdmin && !previewName && !page.isSample ? await joinRequests(actor, page.id) : [];
   const nameOnly = actor.isAdmin && !previewName && !page.isSample ? await nameOnlyLists(actor, page.id) : [];
   const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
@@ -67,8 +70,8 @@ export default async function GroupPage({
             {r.isYou && <span className="font-normal text-soft"> (you)</span>}
           </span>
           <span className="shrink-0 text-accent">
-            {r.list.gifts} {r.list.gifts === 1 ? "gift" : "gifts"}
-            {r.list.got > 0 && <span className="text-soft"> · {r.list.got} got it</span>} ›
+            {giftTotals(r.list.gifts, r.list.got).gifts}
+            {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
           </span>
         </Link>
       </li>
@@ -171,13 +174,17 @@ export default async function GroupPage({
         {actor.isAdmin && !page.isSample && <JoinRequests requests={requests} />}
         {actor.isAdmin && !page.isSample && <ConnectNames groupId={page.id} names={nameOnly} members={members} />}
         <Placeholders placeholders={placeholders} members={members} />
-        {thisYearIsCurrent && (
+        {(thisYearIsCurrent || adminKids) && (
           <YourKids
             groupId={page.id}
             year={page.year}
             kids={kids}
             members={members}
-            canStartJoint={page.myKids.length > 1 && !page.hasJointForMyKids}
+            canStartJoint={thisYearIsCurrent && page.myKids.length > 1 && !page.hasJointForMyKids}
+            myKidIds={page.myKids.map((k) => k.id)}
+            meId={viewer?.id ?? actor.id}
+            admin={Boolean(adminKids)}
+            placeholderNames={adminKids?.placeholderNames ?? []}
           />
         )}
 

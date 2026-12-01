@@ -53,6 +53,11 @@ export function ItemRow({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setPictureOk(false)}
+            // A shop that refuses the picture can fail it before the page is interactive, when onError
+            // isn't listening yet (most of Amazon, Reverb and others): check once the element is attached.
+            ref={(img) => {
+              if (img && img.complete && img.naturalWidth === 0) setPictureOk(false);
+            }}
             className="size-16 shrink-0 rounded-[var(--radius-control)] border border-line bg-field object-contain"
           />
         )}

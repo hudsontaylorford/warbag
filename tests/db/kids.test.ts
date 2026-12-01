@@ -4,7 +4,8 @@ import { AccessDenied, addToGroup, type Actor } from "@/lib/access";
 import { addItem, copyForward, getList, InputError, listsFor, setStarred, yearsOf } from "@/lib/gyfte/data";
 import { claimItem } from "@/lib/gyfte/claims";
 import { createGyfteGroup, createSampleFamily, deleteSampleFamily, groupPage } from "@/lib/gyfte/groups";
-import { addKid, addKidParent, deleteKid, kidsOfList, myKids, removeKidParent, renameKid, startKidList } from "@/lib/gyfte/kids";
+import { addKid, addKidParent, deleteKid, kidsOfList, mergeKid, myKids, removeKidParent, renameKid, startKidList } from "@/lib/gyfte/kids";
+import { addPlaceholderParent } from "@/lib/gyfte/placeholders";
 import { removePerson } from "@/lib/people";
 import { setMyName } from "@/lib/account";
 import { pool } from "@/lib/db";
@@ -211,6 +212,48 @@ describeDb("kids", () => {
     await expect(deleteKid(mom, other)).rejects.toBeInstanceOf(InputError);
     await deleteKid(mom, kid);
     expect((await myKids(mom)).map((k) => k.name)).toEqual(["Lennox"]);
+  });
+
+  it("lets an admin delete a kid with lists; joint lists stay for the other kid", async () => {
+    const a = await addKid(mom, groupId, "Eleanor");
+    const b = await addKid(mom, groupId, "Genevieve");
+    const own = await startKidList(mom, groupId, [a], year);
+    await addItem(mom, own, "Sled");
+    const joint = await startKidList(mom, groupId, [a, b], year);
+    await expect(deleteKid(mom, a)).rejects.toBeInstanceOf(InputError); // parents: only kids without lists
+    await expect(deleteKid(aunt, a)).rejects.toBeInstanceOf(AccessDenied);
+    expect(await deleteKid(hudson, a)).toEqual({ deletedLists: 1 });
+    const { rows } = await admin.query("select id, recipient_name from gyfte_lists where id = any($1::uuid[])", [[own, joint]]);
+    expect(rows).toEqual([{ id: joint, recipient_name: "Genevieve" }]);
+    expect(await kidsOfList(joint)).toEqual([b]);
+    const audit = await admin.query("select detail from audit_events where action = 'gyfte.kid.delete' and target = $1", [`gyfte-kid/${a}`]);
+    expect(audit.rows[0].detail).toMatchObject({ name: "Eleanor", deletedLists: 1 });
+  });
+
+  it("lets an admin merge a kid entered twice, lists and parents included", async () => {
+    const keep = await addKid(mom, groupId, "Lennox");
+    const dup = await addKid(dad, groupId, "Lennox F");
+    await addPlaceholderParent(dad, groupId, dup, "Bethany");
+    const list = await startKidList(dad, groupId, [dup], year);
+    await addItem(dad, list, "Kite");
+    await expect(mergeKid(mom, dup, keep)).rejects.toBeInstanceOf(AccessDenied);
+    await expect(mergeKid(hudson, dup, dup)).rejects.toBeInstanceOf(InputError);
+
+    // Both with a list for the same Christmas: nothing changes.
+    const clash = await startKidList(mom, groupId, [keep], year);
+    await expect(mergeKid(hudson, dup, keep)).rejects.toThrow(/both have a list/);
+    await admin.query("delete from gyfte_lists where id = $1", [clash]);
+
+    expect(await mergeKid(hudson, dup, keep)).toEqual({ lists: 1 });
+    expect(await kidsOfList(list)).toEqual([keep]);
+    const { rows } = await admin.query("select recipient_name from gyfte_lists where id = $1", [list]);
+    expect(rows[0].recipient_name).toBe("Lennox");
+    const kid = (await myKids(mom)).find((k) => k.id === keep)!;
+    expect(kid.parents.map((p) => p.name).sort()).toEqual(["Dad", "Mom"]);
+    expect(kid.placeholders.map((p) => p.name)).toEqual(["Bethany"]);
+    expect((await getList(mom, list)).role).toBe("manage");
+    const gone = await admin.query("select 1 from gyfte_kids where id = $1", [dup]);
+    expect(gone.rowCount).toBe(0);
   });
 
   it("keeps a joint row on Family when only an earlier joint list exists, and counts Got it", async () => {

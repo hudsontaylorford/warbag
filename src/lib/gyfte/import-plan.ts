@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, type Actor } from "../access";
-import type { ImportedItem, SheetImport } from "./sheet-import";
+import { giftKey, namesIn, type ImportedItem, type SheetImport } from "./sheet-import";
 
 /**
  * How a reviewed spreadsheet becomes lists. For each tab (person):
@@ -95,13 +95,32 @@ export async function validatePlan(actor: Actor, sheet: SheetImport, plan: Impor
   return { group, tabs, keep: new Set(plan.keep) };
 }
 
-async function kidFor(client: PoolClient, parentId: string, name: string, createdBy: string): Promise<string> {
+async function kidFor(
+  client: PoolClient,
+  parentId: string,
+  name: string,
+  createdBy: string,
+  group: { id: string; access_group_id: string } | null,
+): Promise<string> {
   const found = await client.query<{ id: string }>(
     `select k.id from gyfte_kids k join gyfte_kid_parents p on p.kid_id = k.id
      where p.user_id = $1 and lower(k.name) = lower($2) order by k.created_at limit 1`,
     [parentId, name],
   );
   if (found.rows[0]) return found.rows[0].id;
+  // A kid of that name already in the family (another parent's, or one whose
+  // parents have no account yet): use them rather than make a second one.
+  if (group) {
+    const inFamily = await client.query<{ id: string }>(
+      `select k.id from gyfte_kids k where lower(k.name) = lower($1) and (
+         exists (select 1 from gyfte_kid_parents p join group_members m on m.user_id = p.user_id and m.group_id = $2 where p.kid_id = k.id)
+         or exists (select 1 from gyfte_kid_placeholder_parents kp join gyfte_placeholder_parents ph on ph.id = kp.placeholder_id
+                    where kp.kid_id = k.id and ph.group_id = $3))
+       order by k.created_at limit 1`,
+      [name, group.access_group_id, group.id],
+    );
+    if (inFamily.rows[0]) return inFamily.rows[0].id;
+  }
   const made = await client.query<{ id: string }>("insert into gyfte_kids (name, created_by) values ($1, $2) returning id", [
     name,
     createdBy,
@@ -110,7 +129,14 @@ async function kidFor(client: PoolClient, parentId: string, name: string, create
   return made.rows[0].id;
 }
 
-type Target = { ownerId: string; recipientUserId: string | null; recipientName: string; kidIds: string[] };
+type Target = {
+  ownerId: string;
+  recipientUserId: string | null;
+  recipientName: string;
+  kidIds: string[];
+  /** Other names the sheet tab used for these people (the tab's own name), for skipping gifts already there. */
+  alsoNames: string[];
+};
 
 async function alreadyThere(client: PoolClient, actor: Actor, t: Target, date: string): Promise<boolean> {
   const key = [...t.kidIds].sort().join(",");
@@ -136,9 +162,28 @@ async function writeList(
   t: Target,
   year: number,
   items: ImportedItem[],
-): Promise<boolean> {
+): Promise<number> {
   const date = `${year}-12-25`;
-  if (items.length === 0 || (await alreadyThere(client, actor, t, date))) return false;
+  if (await alreadyThere(client, actor, t, date)) return 0;
+  // Gifts already on a list for the same people that year in this family are
+  // skipped, however the tab was mapped (a tab imported twice another way).
+  if (group) {
+    const people = new Set([...namesIn(t.recipientName), ...t.alsoNames.flatMap(namesIn)]);
+    const have = await client.query<{ recipient: string; kids: string[] | null; gift: string }>(
+      `select l.recipient_name as recipient,
+         (select array_agg(k.name) from gyfte_list_kids lk join gyfte_kids k on k.id = lk.kid_id where lk.list_id = l.id) as kids,
+         i.name as gift
+       from gyfte_lists l join gyfte_items i on i.list_id = l.id
+       where l.group_id = $1 and l.occasion = 'christmas' and l.occasion_date = $2`,
+      [group.id, date],
+    );
+    const known = new Set<string>();
+    for (const r of have.rows) {
+      for (const person of [...namesIn(r.recipient), ...(r.kids ?? []).flatMap(namesIn)]) known.add(giftKey(group.id, year, person, r.gift));
+    }
+    items = items.filter((it) => ![...people].some((person) => known.has(giftKey(group.id, year, person, it.name))));
+  }
+  if (items.length === 0) return 0;
   const { rows } = await client.query<{ id: string }>(
     `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date, group_id)
      values ($1, $2, $3, 'christmas', $4, $5) returning id`,
@@ -180,7 +225,7 @@ async function writeList(
       [listId, item.name, item.notes, item.size, item.color, item.price, item.links, i, item.received ? `${date}T12:00:00Z` : null, actor.id],
     );
   }
-  return true;
+  return items.length;
 }
 
 /** Writes the plan. Returns how many lists and gifts were created. */
@@ -200,17 +245,18 @@ export async function applyPlan(
     const kidCache = new Map<string, string>();
     const kid = async (parentId: string, name: string) => {
       const k = `${parentId}|${name.toLowerCase()}`;
-      if (!kidCache.has(k)) kidCache.set(k, await kidFor(client, parentId, name, actor.id));
+      if (!kidCache.has(k)) kidCache.set(k, await kidFor(client, parentId, name, actor.id, group));
       return kidCache.get(k)!;
     };
 
     for (const list of sheet.lists) {
       const tab = tabs[list.person];
       const items = list.items.filter((i) => keep.has(i.key));
-      const write = async (t: Target, which: ImportedItem[]) => {
-        if (await writeList(client, actor, group, t, list.year, which)) {
+      const write = async (t: Omit<Target, "alsoNames">, which: ImportedItem[]) => {
+        const wrote = await writeList(client, actor, group, { ...t, alsoNames: [list.person] }, list.year, which);
+        if (wrote > 0) {
           lists += 1;
-          gifts += which.length;
+          gifts += wrote;
         }
       };
       switch (tab.who) {

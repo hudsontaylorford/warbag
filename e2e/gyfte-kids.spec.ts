@@ -45,10 +45,10 @@ test("delete a kid added by mistake, from Change parents or delete", async ({ pa
   await page.getByLabel("Kid's name").fill(`Typo ${tag}`);
   await page.getByRole("button", { name: "Add kid" }).click();
   const yours = page
-    .locator("section", { has: page.getByRole("heading", { name: "Your kids" }) })
+    .locator("section", { has: page.getByRole("heading", { name: "Kids", exact: true }) })
     .getByRole("listitem")
-    .filter({ hasText: `Typo ${tag}` });
-  await yours.locator("summary", { hasText: "Change parents or delete" }).click();
+    .filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^Typo ${tag}$`) }) });
+  await yours.locator("summary", { hasText: "Change parents" }).click();
   await expect(yours).toContainText("add the right parent first");
   await yours.getByRole("button", { name: `Delete Typo ${tag}` }).click();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/kids-delete-phone.png`, fullPage: true });
@@ -71,10 +71,10 @@ test("name a parent without an account; the kid shows under them, and an admin c
   await page.getByLabel("Kid's name").fill(`Niece ${tag}`);
   await page.getByRole("button", { name: "Add kid" }).click();
   const kid = page
-    .locator("section", { has: page.getByRole("heading", { name: "Your kids" }) })
+    .locator("section", { has: page.getByRole("heading", { name: "Kids", exact: true }) })
     .getByRole("listitem")
-    .filter({ hasText: `Niece ${tag}` });
-  await kid.locator("summary", { hasText: "Change parents or delete" }).click();
+    .filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^Niece ${tag}$`) }) });
+  await kid.locator("summary", { hasText: "Change parents" }).click();
   await kid.getByLabel("Parent without an account").fill(`Brother ${tag}`);
   await kid.getByRole("button", { name: "Add parent" }).click();
   await expect(kid).toContainText(`Brother ${tag} (no account yet)`);
@@ -92,4 +92,41 @@ test("name a parent without an account; the kid shows under them, and an admin c
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/move-list-phone.png`, fullPage: true });
   await page.getByRole("button", { name: "Move list" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^Nephew ${tag} · Christmas`) })).toBeVisible();
+});
+
+test("an admin adds a kid under a parent without an account, then deletes the kid with their list", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await signIn(page, OWNER);
+  await page.goto("/gyfte");
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "New group" }).click();
+  await page.getByLabel("Group name").fill(`Kin ${tag}`);
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("heading", { name: `Kin ${tag}` })).toBeVisible();
+
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "Add a kid" }).click();
+  await page.getByLabel("Kid's name").fill(`Lennox ${tag}`);
+  await page.getByLabel("Under a parent without an account").fill(`Bethany ${tag}`);
+  await page.getByRole("button", { name: "Add kid" }).click();
+  const kid = page
+    .locator("section", { has: page.getByRole("heading", { name: "Kids", exact: true }) })
+    .getByRole("listitem")
+    .filter({ has: page.locator("span.font-semibold", { hasText: new RegExp(`^Lennox ${tag}$`) }) });
+  await expect(kid).toContainText(`Parents: Bethany ${tag} (no account yet)`);
+
+  // On Family, under Bethany; the admin can start the list.
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "Christmas" }) }).getByRole("listitem");
+  await expect(rows.filter({ hasText: `Bethany ${tag}` })).toContainText("No account yet");
+  await rows.filter({ hasText: `Lennox ${tag}` }).getByRole("button", { name: "Start list" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`^Lennox ${tag} · Christmas`) })).toBeVisible();
+
+  // Delete the kid and the list, after a confirm that says so.
+  await page.goBack();
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await kid.locator("summary", { hasText: "Change parents" }).click();
+  await kid.getByRole("button", { name: `Delete Lennox ${tag}` }).click();
+  await expect(kid).toContainText("1 list (0 gifts) will be deleted");
+  await kid.getByRole("button", { name: `Yes, delete Lennox ${tag}` }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: `Lennox ${tag}` })).toHaveCount(0);
 });

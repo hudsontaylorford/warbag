@@ -47,6 +47,8 @@
 | Pick this / Your pick | Choosing one option for yourself; tap your pick again to clear it. |
 | Who picked what | Everyone's pick for a set of options. |
 | Ungroup | Turns options back into ordinary stops, keeping picks. |
+| Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
+| N gifts · N got it | A list's size: every gift, and how many are already received. |
 | People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |
 | Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 | Trip link | A link to a trip anyone can open: the plan and ideas, never money or members-only details; they can ask to join. (Was "View link".) |
