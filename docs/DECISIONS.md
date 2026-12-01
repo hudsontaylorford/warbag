@@ -18,6 +18,7 @@ The same measured check Mosey had on 2026-11-28, on every Gyfte page the family 
 - **Same privacy as uploads:** audio stays on the phone; only the 55 numbers per spot are kept. Spots not yet saved as a round stay in that browser only (numbers, never audio) until saved or discarded.
 - Rounds and recordings made this way are labeled "iPhone mic, recorded here" and "Recorded here". The native Swift recorder (measurement mode) is still the step for real accuracy, but it's **on hold**: Hudson isn't building Swift now.
 - **Room Tuner pauses** after this (Hudson, same day). Next when it resumes: Hudson's iPhone Safari try of the browser recorder, then pick between the quick test and the native recorder.
+
 ## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
 
 Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
