@@ -23,7 +23,7 @@ import { applyImportDraft, createImportDraft, discardImportDraft } from "@/lib/g
 import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
 import { addKid, addKidParent, deleteKid, mergeKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
-import { connectName } from "@/lib/gyfte/connect";
+import { connectPending, type ConnectTarget } from "@/lib/gyfte/connect";
 import { moveList } from "@/lib/gyfte/move";
 import { addPlaceholderParent, claimPlaceholder, removePlaceholderParent } from "@/lib/gyfte/placeholders";
 
@@ -327,12 +327,23 @@ export async function declineJoinAction(_: FormState, form: FormData): Promise<F
   return runAction((actor) => declineJoinRequest(actor, text(form, "id")).then(() => "Declined"));
 }
 
-export async function connectNameAction(_: FormState, form: FormData): Promise<FormState> {
+/** Admins: connect a pending person (a parent without an account and/or name-only lists) in one step. */
+export async function connectPendingAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
     const name = text(form, "name");
-    const { lists } = await connectName(actor, text(form, "id"), name, text(form, "userId"));
-    return `Connected ${lists} ${lists === 1 ? "list" : "lists"} for ${name}.`;
-  });
+    const who = text(form, "who");
+    const target: ConnectTarget = who === "email"
+      ? { kind: "email", email: text(form, "email"), sendEmail: form.get("sendEmail") === "on" }
+      : who.startsWith("kid:")
+        ? { kind: "kid", kidId: who.slice(4) }
+        : { kind: "user", userId: who.replace(/^user:/, "") };
+    const r = await connectPending(actor, text(form, "id"), name, target);
+    const parts = [
+      r.kids > 0 ? `parent of ${r.kids} ${r.kids === 1 ? "kid" : "kids"}` : "",
+      r.lists > 0 ? `${r.lists} ${r.lists === 1 ? "list" : "lists"}` : "",
+    ].filter(Boolean);
+    return `Connected ${name} to ${r.who}${parts.length ? ` (${parts.join(", ")})` : ""}.${target.kind === "email" && !target.sendEmail ? " Nothing was emailed." : ""}`;
+  }, "Only admins in this family can connect people.");
 }
 
 export async function moveListAction(_: FormState, form: FormData): Promise<FormState> {

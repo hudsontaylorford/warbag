@@ -16,8 +16,8 @@ import { StartMyList } from "./StartMyList";
 import { GyfteNav } from "../../GyfteNav";
 import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
-import { nameOnlyLists } from "@/lib/gyfte/connect";
-import { ConnectNames } from "./ConnectNames";
+import { pendingPeople } from "@/lib/gyfte/connect";
+import { PendingPeople } from "./PendingPeople";
 import { Placeholders } from "./Placeholders";
 import { claimablePlaceholders } from "@/lib/gyfte/placeholders";
 import { ViewAsBanner, ViewAsPicker } from "./ViewAs";
@@ -53,7 +53,8 @@ export default async function GroupPage({
   const adminKids = actor.isAdmin && !previewName && !page.isSample ? await familyKidsForAdmin(actor, page.id) : null;
   const kids = previewName ? [] : (adminKids?.kids ?? (await myKids(viewer)));
   const requests = actor.isAdmin && !previewName && !page.isSample ? await joinRequests(actor, page.id) : [];
-  const nameOnly = actor.isAdmin && !previewName && !page.isSample ? await nameOnlyLists(actor, page.id) : [];
+  // Admins: everyone who hasn't joined, one row per name. Others: parents of kids they can connect.
+  const pending = actor.isAdmin && !previewName && !page.isSample ? await pendingPeople(actor, page.id) : [];
   const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
   const members = page.christmas.filter((r) => r.userId).map((r) => ({ id: r.userId!, name: r.name }));
 
@@ -95,6 +96,11 @@ export default async function GroupPage({
         <StartMyList groupId={page.id} year={page.year} />
       ) : r.kidId && r.canStart && !previewName && thisYearIsCurrent ? (
         <StartKidList groupId={page.id} kidIds={[r.kidId]} year={page.year} />
+      ) : r.placeholder && r.latest ? (
+        <Link href={`/gyfte/${r.latest.id}${keep({})}`} className="min-h-11 shrink-0 content-center text-sm text-accent underline-offset-4 hover:underline">
+          <span className="text-soft">No account yet · </span>
+          {r.latest.year} list ›
+        </Link>
       ) : r.placeholder ? (
         <span className="text-sm text-soft">No account yet</span>
       ) : r.latest ? (
@@ -172,8 +178,11 @@ export default async function GroupPage({
             </summary>
             <div className="mt-4 flex flex-col gap-8">
         {actor.isAdmin && !page.isSample && <JoinRequests requests={requests} />}
-        {actor.isAdmin && !page.isSample && <ConnectNames groupId={page.id} names={nameOnly} members={members} />}
-        <Placeholders placeholders={placeholders} members={members} />
+        {actor.isAdmin && !page.isSample ? (
+          <PendingPeople groupId={page.id} people={pending} members={members} kids={(adminKids?.kids ?? []).map((k) => ({ id: k.id, name: k.name }))} />
+        ) : (
+          <Placeholders placeholders={placeholders} members={members} />
+        )}
         {(thisYearIsCurrent || adminKids) && (
           <YourKids
             groupId={page.id}

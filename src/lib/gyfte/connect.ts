@@ -1,7 +1,11 @@
 import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
-import { AccessDenied, audit, requireAdmin, type Actor } from "../access";
+import { AccessDenied, addToGroup, audit, requireAdmin, type Actor } from "../access";
+import type { PoolClient } from "pg";
+import { invitePerson, normalizeEmail } from "../people";
+import { claimPlaceholderIn } from "./placeholders";
+import { kidsOfFamily } from "./kids";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,49 +46,214 @@ export async function nameOnlyLists(actor: Actor, groupId: string): Promise<Name
 /**
  * Connects every name-only list for `name` in this group to a member: they
  * become its owner and the person it's for, as if the import had matched
- * them. Claims stay, and are hidden from them like on any list of theirs.
- * Refuses when they already have a list for the same occasion and date,
- * rather than leave two lists for one Christmas.
+ * them. The same as connecting the pending person to a member (a parent
+ * without an account of that name is connected too). Refused on clashes.
  */
 export async function connectName(actor: Actor, groupId: string, name: string, userId: string): Promise<{ lists: number }> {
+  const { lists } = await connectPending(actor, groupId, name, { kind: "user", userId });
+  return { lists };
+}
+
+// ------------------------------------------------------------ pending people
+
+/**
+ * Someone in a family who hasn't joined yet, as one entry per name: a parent
+ * without an account (with their kids) and/or lists filed under just their
+ * name. "Allison" the parent of Eleanor and Genevieve and "Allison" whose
+ * 2025 list came from the import are the same pending person.
+ */
+export type PendingPerson = { name: string; placeholderId: string | null; kids: string[]; lists: number; years: string[] };
+
+export async function pendingPeople(actor: Actor, groupId: string): Promise<PendingPerson[]> {
+  await groupForAdmin(actor, groupId);
+  const byName = new Map<string, PendingPerson>();
+  const ph = await pool.query<{ id: string; name: string; kids: string[] }>(
+    `select p.id, p.name, coalesce(array_agg(k.name order by lower(k.name)) filter (where k.id is not null), '{}') as kids
+     from gyfte_placeholder_parents p
+     left join gyfte_kid_placeholder_parents kp on kp.placeholder_id = p.id
+     left join gyfte_kids k on k.id = kp.kid_id
+     where p.group_id = $1 group by p.id`,
+    [groupId],
+  );
+  for (const p of ph.rows) byName.set(p.name.toLowerCase(), { name: p.name, placeholderId: p.id, kids: p.kids, lists: 0, years: [] });
+  for (const n of await nameOnlyLists(actor, groupId)) {
+    const key = n.name.toLowerCase();
+    const found = byName.get(key);
+    if (found) byName.set(key, { ...found, lists: n.lists, years: n.years });
+    else byName.set(key, { name: n.name, placeholderId: null, kids: [], lists: n.lists, years: n.years });
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Who a pending person turns out to be. */
+export type ConnectTarget =
+  | { kind: "user"; userId: string }
+  | { kind: "email"; email: string; sendEmail: boolean }
+  | { kind: "kid"; kidId: string };
+
+type Db = Pick<PoolClient, "query">;
+
+/** The lists filed under just this name in the family (locked, inside a transaction). */
+async function listsUnder(db: Db, groupId: string, name: string, lock = false) {
+  const { rows } = await db.query<{ id: string }>(
+    `select l.id from gyfte_lists l where l.group_id = $1 and lower(l.recipient_name) = lower($2) and ${NAME_ONLY}${lock ? " for update" : ""}`,
+    [groupId, name],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** "Avery already has a list for 2025. …" when the person already has a list for one of the same occasions and days. */
+async function clashMessage(client: Db, userId: string, listIds: string[]): Promise<string | null> {
+  const year = await clashYear(client, userId, listIds);
+  if (!year) return null;
+  const u = await client.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
+  return `${u.rows[0]?.name || u.rows[0]?.email || "They"} already has a list for ${year}. Move or delete one of the two first.`;
+}
+
+/** The first year the person already has a list for one of the same occasions and days, if any. */
+async function clashYear(client: Db, userId: string, listIds: string[]): Promise<string | null> {
+  if (listIds.length === 0) return null;
+  const { rows } = await client.query<{ d: string }>(
+    `select to_char(occasion_date, 'YYYY') as d from gyfte_lists
+     where recipient_user_id = $1 and (occasion, occasion_date) in (select occasion, occasion_date from gyfte_lists where id = any($2::uuid[]))
+     order by 1 limit 1`,
+    [userId, listIds],
+  );
+  return rows[0]?.d ?? null;
+}
+
+/**
+ * Admins: connects a pending person in one step, before or after they join.
+ *   user   someone already in the family
+ *   email  anyone: their account is made if needed (nothing is emailed
+ *          unless asked) and they're added to the family
+ *   kid    a kid in the family (only for a name with lists and no kids of its own)
+ * Everything under the name moves together, in one transaction: as a person
+ * they become the parent of the placeholder's kids and their lists become
+ * theirs; as a kid, the lists become the kid's. Claims stay. Refused, with
+ * nothing changed, if the person or kid already has a list for the same
+ * occasion and day. Never deletes lists or gifts.
+ */
+export async function connectPending(
+  actor: Actor,
+  groupId: string,
+  name: string,
+  target: ConnectTarget,
+): Promise<{ who: string; kids: number; lists: number; invited: boolean }> {
   const group = await groupForAdmin(actor, groupId);
   const clean = name.trim();
-  if (!clean) throw new InputError("Pick a name to connect.");
-  const member = await pool.query<{ name: string; email: string }>(
-    `select u.name, u.email from group_members m join "user" u on u.id = m.user_id where m.group_id = $1 and m.user_id = $2`,
-    [group.access_group_id, userId],
+  if (!clean) throw new InputError("Pick someone to connect.");
+  const ph = await pool.query<{ id: string; name: string }>(
+    "select id, name from gyfte_placeholder_parents where group_id = $1 and lower(name) = lower($2)",
+    [groupId, clean],
   );
-  if (!member.rows[0]) throw new InputError("Pick someone in this group.");
+  const placeholder = ph.rows[0] ?? null;
+  const listIds = await listsUnder(pool, groupId, clean);
+  if (!placeholder && listIds.length === 0) throw new InputError(`There's nothing under ${clean} anymore.`);
+
+  if (target.kind === "kid") return connectToKid(actor, group, clean, placeholder, target.kidId);
+
+  // Who they are: someone in the family, or anyone by email (made and added if needed).
+  let userId: string;
+  let invited = false;
+  if (target.kind === "user") {
+    userId = target.userId;
+    const inGroup = await pool.query(
+      `select 1 from group_members m join "user" u on u.id = m.user_id where m.group_id = $1 and m.user_id = $2 and not coalesce(u."isGuest", false)`,
+      [group.access_group_id, userId],
+    );
+    if (!inGroup.rowCount) throw new InputError("Pick someone in this family, or enter their email.");
+  } else {
+    const email = normalizeEmail(target.email);
+    const existing = await pool.query<{ id: string; isGuest: boolean | null }>(`select id, "isGuest" from "user" where email = $1`, [email]);
+    if (existing.rows[0]?.isGuest) throw new InputError("That email belongs to a trip guest. Use another email.");
+    // Check for clashes before making or adding anyone.
+    if (existing.rows[0]) {
+      const clash = await clashMessage(pool, existing.rows[0].id, listIds);
+      if (clash) throw new InputError(clash);
+    }
+    const made = await invitePerson(actor, { email, name: clean, sendEmail: target.sendEmail });
+    userId = made.id;
+    invited = made.created || target.sendEmail;
+    await addToGroup(actor, group.access_group_id, userId);
+  }
 
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const { rows: lists } = await client.query<{ id: string; occasion: string; d: string }>(
-      `select l.id, l.occasion, to_char(l.occasion_date, 'YYYY-MM-DD') as d from gyfte_lists l
-       where l.group_id = $1 and lower(l.recipient_name) = lower($2) and ${NAME_ONLY}
-       for update`,
-      [groupId, clean],
-    );
-    if (lists.length === 0) throw new InputError("There are no lists under that name anymore.");
-
-    const clash = await client.query<{ d: string }>(
-      `select to_char(occasion_date, 'YYYY') as d from gyfte_lists
-       where recipient_user_id = $1 and (occasion, occasion_date) in (select occasion, occasion_date from gyfte_lists where id = any($2::uuid[]))
-       limit 1`,
-      [userId, lists.map((l) => l.id)],
-    );
-    if (clash.rows[0]) {
-      const who = member.rows[0].name || member.rows[0].email;
-      throw new InputError(`${who} already has a list for ${clash.rows[0].d}. Delete or move gifts from one of them first.`);
+    const lists = await listsUnder(client, groupId, clean, true);
+    const clash = await clashMessage(client, userId, lists);
+    if (clash) throw new InputError(clash);
+    const kids = placeholder ? await claimPlaceholderIn(client, actor, placeholder.id, userId) : 0;
+    if (lists.length) {
+      await client.query(`update gyfte_lists set owner_id = $2, recipient_user_id = $2, updated_at = now() where id = any($1::uuid[])`, [
+        lists,
+        userId,
+      ]);
+      // They own them now: no separate grant needed.
+      await client.query("delete from item_grants where app = 'gyfte' and item_type = 'list' and user_id = $2 and item_id = any($1::text[])", [
+        lists,
+        userId,
+      ]);
     }
-
-    await client.query(
-      `update gyfte_lists set owner_id = $2, recipient_user_id = $2, updated_at = now() where id = any($1::uuid[])`,
-      [lists.map((l) => l.id), userId],
-    );
-    await audit(client, actor.id, "gyfte.lists.connect", `gyfte/group/${groupId}`, { userId, lists: lists.length });
+    await audit(client, actor.id, "gyfte.pending.connect", `gyfte/group/${groupId}`, {
+      name: clean,
+      userId,
+      kids,
+      lists: lists.length,
+      byEmail: target.kind === "email",
+    });
     await client.query("commit");
-    return { lists: lists.length };
+    const who = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
+    return { who: who.rows[0]?.name || who.rows[0]?.email || clean, kids, lists: lists.length, invited };
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** A name's lists become a kid's (Lennox's lists, filed under just his name, move to Lennox). */
+async function connectToKid(
+  actor: Actor,
+  group: { id: string; access_group_id: string },
+  name: string,
+  placeholder: { id: string; name: string } | null,
+  kidId: string,
+) {
+  if (placeholder) throw new InputError(`${placeholder.name} is a parent of kids here, so connect them to a person, not a kid.`);
+  if (!UUID.test(kidId) || !(await kidsOfFamily(group.id)).some((k) => k.id === kidId)) throw new InputError("Pick a kid in this family.");
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const lists = await listsUnder(client, group.id, name, true);
+    if (lists.length === 0) throw new InputError(`There are no lists under ${name} anymore.`);
+    const clash = await client.query<{ d: string }>(
+      `select to_char(a.occasion_date, 'YYYY') as d from gyfte_lists a
+       where (select array_agg(kid_id) from gyfte_list_kids where list_id = a.id) = array[$1::uuid]
+         and (a.occasion, a.occasion_date) in (select occasion, occasion_date from gyfte_lists where id = any($2::uuid[]))
+       order by 1 limit 1`,
+      [kidId, lists],
+    );
+    const kid = await client.query<{ name: string }>("select name from gyfte_kids where id = $1", [kidId]);
+    if (clash.rows[0]) throw new InputError(`${kid.rows[0].name} already has a list for ${clash.rows[0].d}. Move or delete one of the two first.`);
+    for (const listId of lists) {
+      await client.query("insert into gyfte_list_kids (list_id, kid_id) values ($1, $2) on conflict do nothing", [listId, kidId]);
+      await client.query("update gyfte_lists set recipient_name = $2, updated_at = now() where id = $1", [listId, kid.rows[0].name]);
+    }
+    // The kid's parents with an account can edit them, as with any kid's list; the owner (the admin) stays.
+    await client.query(
+      `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
+       select 'gyfte', 'list', l.id::text, p.user_id, 'manage', $3
+       from gyfte_lists l join gyfte_kid_parents p on p.kid_id = $2
+       where l.id = any($1::uuid[]) and l.owner_id <> p.user_id
+       on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
+      [lists, kidId, actor.id],
+    );
+    await audit(client, actor.id, "gyfte.pending.connect", `gyfte/group/${group.id}`, { name, kidId, lists: lists.length });
+    await client.query("commit");
+    return { who: kid.rows[0].name, kids: 0, lists: lists.length, invited: false };
   } catch (err) {
     await client.query("rollback");
     throw err;
