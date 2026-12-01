@@ -57,7 +57,7 @@ export type Note = NoteFields & {
   remindedAt: string | null;
 };
 
-const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
+export const isColour = (v: unknown): v is Colour => typeof v === "string" && (COLOURS as readonly string[]).includes(v);
 const isImportance = (v: unknown): v is Importance => typeof v === "string" && (IMPORTANCE as readonly string[]).includes(v);
 
 /** A time the database can hold, as ISO, or null. Throws on nonsense. */
@@ -183,4 +183,17 @@ export function toggleMark(text: string, start: number, end: number, mark: "**" 
 export function daysLeft(trashedAt: string, now = Date.now()): number {
   const ms = Date.parse(trashedAt) + TRASH_DAYS * 86_400_000 - now;
   return Math.min(TRASH_DAYS, Math.max(1, Math.ceil(ms / 86_400_000)));
+}
+
+/**
+ * Snooze choices for a due reminder, in this browser's time zone: an hour
+ * from now (to the minute) and 9 AM tomorrow.
+ */
+export function snoozeTimes(now: Date): { hour: string; tomorrow: string } {
+  const hour = new Date(now.getTime() + 60 * 60_000);
+  hour.setSeconds(0, 0);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  return { hour: hour.toISOString(), tomorrow: tomorrow.toISOString() };
 }

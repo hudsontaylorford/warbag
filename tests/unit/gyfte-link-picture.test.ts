@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createServer } from "node:http";
-import { findLinkPicture, isPrivateAddress, pictureInHtml, publicUrl } from "@/lib/gyfte/link-picture";
+import { fetchPicture, findLinkPicture, isPrivateAddress, pictureInHtml, pictureType, publicUrl } from "@/lib/gyfte/link-picture";
 
 describe("link pictures", () => {
   it("knows private and loopback addresses", () => {
@@ -35,6 +35,33 @@ describe("link pictures", () => {
     const port = (server.address() as { port: number }).port;
     expect(await findLinkPicture(`http://127.0.0.1:${port}/`)).toBeNull();
     expect(await findLinkPicture(`http://localhost/`)).toBeNull();
+    expect(hits).toBe(0);
+    server.close();
+  });
+
+  it("knows a picture by its bytes, and refuses SVG, pages and anything else", () => {
+    expect(pictureType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(pictureType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe("image/png");
+    expect(pictureType(Buffer.from("GIF89a..."))).toBe("image/gif");
+    expect(pictureType(Buffer.from("RIFF\0\0\0\0WEBPVP8 "))).toBe("image/webp");
+    expect(pictureType(Buffer.from("\0\0\0\x1cftypavif"))).toBe("image/avif");
+    expect(pictureType(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`))).toBeNull();
+    expect(pictureType(Buffer.from("<!doctype html><title>x</title>"))).toBeNull();
+    expect(pictureType(Buffer.alloc(0))).toBeNull();
+  });
+
+  it("refuses to fetch pictures on the server's own network", async () => {
+    let hits = 0;
+    const server = createServer((_, res) => {
+      hits += 1;
+      res.setHeader("content-type", "image/png");
+      res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    expect(await fetchPicture(`http://127.0.0.1:${port}/a.png`)).toBeNull();
+    expect(await fetchPicture(`http://localhost/a.png`)).toBeNull();
+    expect(await fetchPicture(`file:///etc/passwd`)).toBeNull();
     expect(hits).toBe(0);
     server.close();
   });

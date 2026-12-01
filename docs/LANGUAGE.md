@@ -28,6 +28,7 @@
 | Manage | A closed section for organizer tools (groups, import, kids, family link). |
 | Change parents or delete | Under Your kids: add or remove a kid's parent, or delete a kid with no lists. |
 | Parent without an account | A parent named before they join; the kid shows under them ("No account yet") until they're connected to a real account. |
+| Add a kid | Makes you the kid's parent. Non-admins see "You'll be this kid's parent. Not your kid? Ask an admin to add them." Admins can instead name a parent without an account. |
 | Move to someone else | On a list, admins only: give the list (gifts, claims, date) to another person, kid or name. |
 | I'll get this / You're getting this / Claimed by … | The claim button, your own claim (with Undo), and someone else's claim. Never shown to the person the list is for. |
 | Got it | A gift the person received; on a list they sit in the "Got it" tray. |
@@ -87,6 +88,7 @@
 | Note | One sticky note. |
 | Label | Important, Urgent or Later (or None). "By label" groups notes by it; it never changes your order. |
 | Reminder | A time on a note. **Email me** sends one email then; **Only show it on the note** just turns the note red. "Due" once the time has passed. |
+| In an hour / Tomorrow at 9 AM | Snooze choices on a due note: a new reminder time, in your own time zone. **No reminder** clears it. |
 | Trash | Where a note goes when you move it there. Kept 30 days; Restore puts it back on top. **Empty trash** deletes everything in it for good. |
 | Import from Stickies | Adds notes from the old Stickies app's notes.json or trash.json, as new notes. |
 

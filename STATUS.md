@@ -1,20 +1,26 @@
 # Status
 
-**2026-11-30 (evening, ET).** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24); the checks before it are Hudson's and none were confirmed done as of Nov 30. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 94).
+**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24). On Dec 1 Hudson picked Ask to join, and Instinct confirmed the trip tidy-up and the sender name on live; the rest of the checks are Hudson's. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson. Everything below is live at https://warbag.rodeo (last change: PR 99).
 
 - **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md. **Starting a new chat:** CLAUDE.md, "Starting a new chat".
 - **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
 
-## Mosey trial: Hudson's checks (open as of Nov 30)
+## Mosey trial: checks before it (updated Dec 1)
 
-1. **Christmas trip tidy-up:** Money → People and households: tick **Kid** for the three kids and check their households (one name may be Lenox or Lennox); link your own account to your name. On the Plan, fill in **Staying** for the nights you move (More for this day → Add area, tag or staying).
-2. **People cleanup** (WRB-20261127-01): Gyfte → Family → Sample family → **Delete sample family**; then rename the 2-person "Ford Family" to "Ford Family (old)", check nothing uses it (the trip's Who's on the trip, Gyfte families, list sharing), and delete it. Keep or remove "Instinct test (newcomer)": your call (suggested: keep until after the trial).
-3. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
-4. **Check the sender name:** sign out and in; the code email should come from **Hudson** (`warbag@chirk.fyi`).
-5. **Pick how family join:** Ask to join (you tap Add; they sign in with an email code; verified by Instinct) or **Join and edit, no sign-in** (Manage → Trip link; not yet tried by a person). Then an Instinct real-phone run of that path and your own **iPhone walkthrough in Safari** (automated tests emulate an iPhone in Chromium).
-6. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
+Done:
+- **Christmas trip tidy-up** (Instinct, read-only on live, Dec 1): Eleanor, Genevieve and Lennox are ticked Kid in the right households, spelled Lennox; Hudson's account is linked to his name. Not re-checked: Staying on the nights the family moves.
+- **Sender name** (Instinct, Dec 1): the sign-in code email arrives from "Hudson" (`warbag@chirk.fyi`).
+- **Join method** (Hudson, Dec 1): **Ask to join** for the trial. Family open the trip link, tap Join this trip, and Hudson taps Add. It's the only path a tester has verified (Instinct's rerun, Nov 23). "Join and edit, no sign-in" stays off on the trip.
+- **Old 2-person "Ford Family" looks unused** (Instinct, Dec 1): the trip's people, Gyfte lists and sharing all point to the 13-person group. Instinct can't see groups it isn't in, so the delete confirm is the final check.
 
-Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 94 by a person (each passed lint, types, build and automated tests before merging).
+Left (Hudson):
+1. **Delete the Gyfte sample family** (Gyfte → Family → Sample family → Delete sample family) and **the old "Ford Family"** (rename it "Ford Family (old)" first, read the delete confirm, then delete).
+2. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
+3. **Keep or remove "Instinct test (newcomer)"** (suggested: keep until after the trial).
+4. **iPhone walkthrough in Safari** of Ask to join: open the trip link signed out, Join this trip, Add it as the owner, then sign in as that person (automated tests only emulate an iPhone in Chromium).
+5. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
+
+Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 99 by a person (each passed lint, types, build and automated tests before merging).
 
 ## Mosey (trip planner)
 
@@ -84,13 +90,16 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### Live
 - **Native app at /jot** (PR 76, 2026-11-25): the old Stickies, renamed. Notes with colours and labels (Important, Urgent, Later), your own order or By label, a 30-day Trash, Import from Stickies. For Hudson and anyone he ticks it for under People → Apps; notes are private to their owner.
-- **Reminders by email** from a GitHub Actions schedule every 5 minutes (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). Texting kept for later.
+- **Reminders by email** from a GitHub Actions schedule (`CRON_SECRET` in Vercel and GitHub; first good run 2026-11-25, PR 78). It asks for every 5 minutes but GitHub runs it every 5 to 9 hours, so emails can be hours late (Hudson, 2026-12-01: fine for now).
+- **Snooze** (2026-12-01): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder; the email links there.
+- **Texting** on hold until it's built once for all of Hudson's projects (2026-12-01).
+- **The card** (2026-12-01, first step toward the old Stickies board): label tabs on the top edge, × to move to the Trash, colour dots on each card, a red corner when due; one column on a phone, 3 on desktop.
 
 ### Left (Hudson)
 1. **Try it on your phone in Safari**, including a reminder a few minutes ahead (Hudson, 2026-11-25: later). There are no old Stickies notes to import.
 
 ### Next (needs Hudson's go)
-- Its own roadmap is in docs/JOT.md; first up is texting reminders.
+- Its own roadmap is in docs/JOT.md; next on the board is edit in place, then sizes and fonts, then drag to reorder (Hudson, 2026-12-01).
 
 ## Gyfte
 
@@ -100,9 +109,9 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 - **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), copy to this year (owner or a co-parent).
 - **Gyfte, family:** family groups (year › people › lists, kids nested under parents, joint kids' lists); names open their list, or their latest earlier one; rows show every gift and how many are received ("15 gifts · 11 got it", PR 96); a joint "(together)" row stays when only an earlier joint list exists. Claims are never shown to the person a list is for. Organizer tools are under Manage on each page.
-- **Kids' parents** (PRs 92, 93; PR 96 waiting for review): **Change parents** removes a parent, yourself included, as long as one parent of either kind stays; lists they started move to the next parent with an account, or, if none has one, an admin keeps them until a parent without an account joins and is connected. **Admins** see every kid in the family (Manage → Kids) and can also add a kid under a parent without an account (without becoming their parent), merge a kid entered twice, and delete a kid with their lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); once they join, an admin or the kid's parent connects them under "Parents without an account" and they become a real parent. Placeholders manage nothing.
+- **Kids' parents** (PRs 92, 93, 96): **Change parents** removes a parent, yourself included, as long as one parent of either kind stays; lists they started move to the next parent with an account, or, if none has one, an admin keeps them until a parent without an account joins and is connected. **Admins** see every kid in the family (Manage → Kids) and can also add a kid under a parent without an account (without becoming their parent), merge a kid entered twice, and delete a kid with their lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); once they join, an admin or the kid's parent connects them under "Parents without an account" and they become a real parent. Placeholders manage nothing.
 - **Move to someone else** (PR 93, admins only, Hudson's call): on a list, move it to a member, a kid, kids together or a name. Gifts, claims and date stay; edit rights follow the new person; a second list for the same day is refused.
-- **"Quiet shop" look** (PR 94, Hudson picked option A): a berry Gyfte colour for gift actions only; "I'll get this" filled, "You're getting this" outlined with Undo, "Claimed by …" dashed; price chips; store as "Target ↗"; received gifts in a "Got it" tray. **Show pictures from links** on Account, off by default: a small picture from the shop's page beside each linked gift. **Untested against real shops** (some, Amazon especially, may block it; then no picture shows).
+- **"Quiet shop" look** (PR 94, Hudson picked option A): a berry Gyfte colour for gift actions only; "I'll get this" filled, "You're getting this" outlined with Undo, "Claimed by …" dashed; price chips; store as "Target ↗"; received gifts in a "Got it" tray. **Show pictures from links** on Account, off by default: a small picture from the shop's page beside each linked gift, served from warbag's own address (PR 99; before that shops refused it and nothing showed). **Not yet seen working with a real shop**; a shop that blocks servers shows no picture.
 - **Getting people in:** a family link for the group chat (all years, names and wanted gifts, never claims). "This is me" emails that person a one-tap sign-in link back to the list they had open. "Ask to join" takes a name and email; Hudson taps Add or Decline under Manage (a count shows beside Manage).
 - **Import:** upload the gift sheet (.xlsx), review per tab (me, someone in the group, a kid, kids together with split rows, just a name, skip), pick the group, import. The review checks existing lists for whoever each tab is mapped to, and (PR 96) skips any gift already in the family for the same people that year whatever the mapping, reusing kids already there by name; rows with no year heading start unticked; the importer keeps "Can edit" on kids' lists it makes for another parent (PR 92). Afterwards, Manage › "Lists under just a name" connects name-only lists to a person, every year at once.
 - **Sample family** with View as, for trying things without real data.
@@ -110,7 +119,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ### Left to do before the family uses it (Hudson)
 
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
-2. **Review and merge PR 96** (Claude was asked not to merge it), then **fix the kids imported under you:** for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account".
+2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account".
 3. **Check it on your phone in Safari.** The readability and tap-size check done for Mosey hasn't been run on Gyfte yet.
 4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then use Connect for any name-only lists that belong to someone with an account.
 5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.
@@ -120,7 +129,9 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 1. **No email to Hudson for join requests:** only the count beside Manage on the family page.
 2. **Admin group page** lists everyone on warbag with a checkbox; needs search once the family is all in.
 3. The Connect button has no browser test (its rules are covered by database tests).
-4. Link pictures depend on each shop's page; none have been fetched from a real shop yet.
+4. Link pictures depend on each shop's page; none confirmed from a real shop yet (PR 99 should fix "no pictures at all").
+5. Non-admins who add a kid always become that kid's parent; only admins see "Under a parent without an account". Hudson chose to keep it (2026-12-01, option A); Add a kid now says so and points to an admin (PR 104).
+6. Preview deployments can't send sign-in codes and sit behind Vercel's own login, so a preview can't be tested signed in. Hudson to decide (2026-12-01).
 
 ### Later (parked)
 
@@ -130,5 +141,5 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## Waiting on
 
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
-- **Songwriting:** Hudson's idea to start it is deferred until after the Mosey trial (2026-11-30).
-- **Reviews by a person:** PRs 66 to 94 haven't been read by hand.
+- **Twang (songwriting):** named 2026-12-01; a first version is proposed but not approved or built, and waits until after the Mosey trial (2026-11-30). Voice memos are in it (up to 4 MB each).
+- **Reviews by a person:** PRs 66 to 99 haven't been read by hand.

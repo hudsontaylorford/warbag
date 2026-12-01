@@ -8,6 +8,40 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 - **Browser version first:** "Record on this phone" in step 2 records each spot on the setup's own page, so Phone B skips Voice Memos and the upload. It asks the browser to turn off echo cancellation, noise suppression and auto gain, and says plainly if the browser didn't. It is a convenience, not an accuracy upgrade: a web page can't pick iOS's measurement mode, so the mic's bass filter still applies and these rounds get the same bass caution as Voice Memos.
 - **Same privacy as uploads:** audio stays on the phone; only the 55 numbers per spot are kept. Spots not yet saved as a round stay in that browser only (numbers, never audio) until saved or discarded.
 - Rounds and recordings made this way are labeled "iPhone mic, recorded here" and "Recorded here". The native Swift recorder (measurement mode) is still the next step for real accuracy and needs its own go.
+## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
+
+Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
+
+- **Non-admins who add a kid become that kid's parent.** The form says "You'll be this kid's parent. Not your kid? Ask an admin to add them."
+
+## 2026-12-01 · Twang: the songwriting app's name and first rules (Hudson)
+
+From the songwriting chat, reviewing the old Song Writer app (`song_writer.zip`) against a proposed first version. Nothing is built yet; building still waits for Hudson's go after the Mosey trial.
+
+- **Name: Twang** (letter T), from western slang like Mosey and Gyfte. Replaces "Songwriting" / "Song Writer" as the app's name.
+- **Just Hudson at first.** Songs are private to their owner; sharing and collaborators come later.
+- **Songs are kept until you delete them for good.** Trash never empties itself (unlike Jot's 30 days); a guarded **Delete forever** in the Trash removes a song permanently.
+- **Import from Master Writer**, Hudson's current songwriting app, from its export zip (lyrics as RTF per song, voice memos as MP3). The old Song Writer's library isn't available, so there's no import from it.
+- **Voice memos are in the first version.** Each song has Recordings (play, add, rename, delete for good), kept in the private Blob store and served only after an owner check, like Mosey receipts. MP3, M4A and WAV, checked by their bytes, up to 4 MB each (Hudson: "4mb is fine"). The Master Writer import brings them in with their songs. Recording in the browser is later.
+
+## 2026-12-01 · Mosey: Ask to join for the family trial; save by email after it (Hudson)
+
+- **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
+- **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
+
+## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
+
+Hudson tried PR 96 live: no pictures showed at all, even J.Crew, though the picture route worked when opened directly. Shops refuse pictures shown on someone else's page.
+
+- **warbag fetches the picture and serves it** from `/gyfte/picture/<gift>` (supersedes "the browser loads the picture from the shop", 2026-12-01), after the same list access check. Public addresses only, up to 3 MB, and only if the bytes are a JPEG, PNG, GIF, WebP or AVIF (never SVG). Each person's browser keeps it for a day; nothing is stored on our side but the picture's address.
+
+## 2026-12-01 · Jot: snooze, slow reminders are fine for now, texting on hold, board direction (Hudson)
+
+- **Snooze** (Jot roadmap #2, "sure"): a due note's page offers In an hour, Tomorrow at 9 AM or No reminder, and the reminder email links there. No one-tap links in the email: mail scanners open links, so they could snooze on their own.
+- **The GitHub schedule stays** for now even though it runs every 5 to 9 hours, not every 5 minutes. An outside scheduler is the fix if reminders need to be on time.
+- **Texting is on hold** ("we need to adapt texting for other projects"): built once for warbag and Hudson's other projects first, then Jot uses it. Supersedes "texting kept for later" (2026-11-25) as the next step.
+- **Board direction:** Hudson shared a screenshot of the old Stickies board as "the UX we need to start working towards" (labels as tabs on the note, editing and controls on the card, colour dots, larger and wider notes, a choice of font). This reopens "No tape, tilt, shadows or handwriting fonts" and "a note opens on its own page" (2026-11-25, DESIGN.md); the exact steps are agreed with Hudson before anything changes.
+- **Steps agreed** (Hudson, same day): **old layout, calm look**: label tabs on the top edge, × and colour dots on each card, a soft shadow, a red corner when due; flat paper, no tilt or tape texture. **Edit on the card, everywhere** (a phone board goes to one column so cards are wide enough to type in). **First step: the card**, then edit in place, then sizes and fonts, then drag to reorder; each its own PR, each reviewed before the next. Supersedes "No tape, tilt, shadows" and the phone's 2-column board (2026-11-25).
 
 ## 2026-12-01 · Gyfte: kids whose parents haven't joined, admin kid tools, import skips by gift, counts that add up (Hudson)
 

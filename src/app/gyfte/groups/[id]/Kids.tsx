@@ -110,7 +110,14 @@ export function YourKids({
       {adding ? (
         <form action={formAction} className="flex flex-col gap-3">
           <input type="hidden" name="groupId" value={groupId} />
-          <Field label="Kid's name" name="name" required maxLength={80} autoComplete="off" />
+          <Field
+            label="Kid's name"
+            name="name"
+            required
+            maxLength={80}
+            autoComplete="off"
+            hint={admin ? undefined : "You'll be this kid's parent. Not your kid? Ask an admin to add them."}
+          />
           {admin && (
             <>
               <Field

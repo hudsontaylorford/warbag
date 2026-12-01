@@ -32,9 +32,11 @@ One row per note in `jot_notes`: text (up to 20,000 characters), colour (yellow,
 ## Reminders
 
 - A note's reminder has a time (in the viewer's own time zone) and a **How**: **Email me** (to the account's email) or **Only show it on the note**. A due note turns red on the board either way.
-- Sent once: a GitHub Actions schedule calls `/api/jot/reminders` every 5 minutes (GitHub often runs it a few minutes late, so an email can arrive up to about 20 minutes after the time); each due reminder is claimed, then emailed. A failed email is tried again on the next run. Changing the time means a new reminder; editing the text doesn't resend.
+- Sent once: a GitHub Actions schedule calls `/api/jot/reminders`; each due reminder is claimed, then emailed. A failed email is tried again on the next run. Changing the time means a new reminder; editing the text doesn't resend.
+- **How late:** the schedule asks for every 5 minutes, but GitHub throttles scheduled jobs on small repos. From Nov 26 to Nov 30 it ran 15 times, 5 to 9 hours apart, so an email can arrive hours after its time. Hudson (2026-12-01) is fine with that for now; an outside scheduler (e.g. cron-job.org calling the same endpoint) is the fix when it matters.
+- **Snooze** (2026-12-01): once a reminder is due, the note's page opens with a red box: **In an hour**, **Tomorrow at 9 AM** (in the viewer's time zone) or **No reminder**. The email links to that page. A snooze is a new time, so it emails again then. No one-tap snooze in the email itself: email scanners open links, so a link that changes something could fire on its own.
 - Not sent: notes in the Trash, show-only reminders, reminders already past when set, imported or restored, and anything more than a day late (so a scheduler outage never brings a flood).
-- **Texting (kept for later, Hudson 2026-11-25):** the old app texted the phone through lovewillwin's texting service, which warbag doesn't have. `remind_by` already allows `text`, so adding it later is a new sender and a choice in How, not a change to notes. Needs: a texting provider (e.g. Twilio), a verified phone number per person, and Hudson's go.
+- **Texting (on hold, Hudson 2026-12-01):** waits until texting is built once for warbag and his other projects, then Jot uses it. The old app texted through lovewillwin's texting service, which warbag doesn't have. `remind_by` already allows `text`, so adding it later is a new sender and a choice in How, not a change to notes.
 
 ## Importing from Stickies
 
@@ -42,15 +44,15 @@ Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `d
 
 ## What changed from Stickies, and why
 
-- **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape, tilt or handwriting fonts. Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
+- **Warbag's look** instead of the corkboard: pale colour tints on paper, ink text, no tape texture, tilt or handwriting fonts. Since 2026-12-01 the board moves back toward the old layout in that calm look: label tabs on the top edge, × and colour dots on each card, a red corner when due (docs/DESIGN.md). Colours are tokens in `globals.css` (`--color-jot-*`), each passing AA with ink, soft and the link blue.
 - **Editing on its own page** (tap a note) instead of in place on the board: one big text box on a phone, and the colour, label and reminder below it. Board cards stay readable.
 - **Left out on purpose:** four fonts, three sizes / the 2x2 grid with free cells, Tidy up, kanban drag and editable column names. "By label" covers the kanban view. Any can come back if missed.
 - **Buddy adding notes by text** isn't part of warbag. An assistant could add notes later through its own account (CLAUDE.md, assistant access) if Hudson wants it.
 
 ## Roadmap (each needs Hudson's go)
 
-1. **Texting reminders** (see Reminders).
-2. Snooze from the email (e.g. "in an hour", "tomorrow morning").
+1. **The board, toward the old Stickies feel** (Hudson 2026-12-01, old layout in a calm look; docs/DECISIONS.md). Steps, each its own PR: ~~the card~~ (done 2026-12-01), **edit in place** on the card everywhere (reminder, label on the card too), **sizes and fonts** (fixed wide or tall sizes, not free resizing; sans, typewriter, handwriting), **drag to reorder** by the tab, plus Tidy up.
+2. **Texting reminders:** on hold until shared texting exists (see Reminders).
 3. Share a note or a set of notes with a person or group (warbag's grants: view, contribute).
 4. Search across notes.
 5. Wide notes (a card across two columns) and drag to reorder on desktop.
