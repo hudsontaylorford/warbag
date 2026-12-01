@@ -129,7 +129,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 2. **Admin group page** lists everyone on warbag with a checkbox; needs search once the family is all in.
 3. The Connect button has no browser test (its rules are covered by database tests).
 4. Link pictures depend on each shop's page; none confirmed from a real shop yet (PR 99 should fix "no pictures at all").
-5. Non-admins who add a kid always become that kid's parent; only admins see "Under a parent without an account". This is how the original mix-up happened. Hudson to decide (2026-12-01).
+5. Non-admins who add a kid always become that kid's parent; only admins see "Under a parent without an account". Hudson chose to keep it (2026-12-01, option A); Add a kid now says so and points to an admin (PR 104).
 6. Preview deployments can't send sign-in codes and sit behind Vercel's own login, so a preview can't be tested signed in. Hudson to decide (2026-12-01).
 
 ### Later (parked)
