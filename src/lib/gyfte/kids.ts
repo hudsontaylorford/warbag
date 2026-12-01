@@ -144,36 +144,48 @@ export async function startKidList(actor: Actor, groupId: string, kidIds: string
   return listId;
 }
 
-export type Kid = { id: string; name: string; parentIds: string[] };
+export type Kid = { id: string; name: string; parentIds: string[]; placeholders: { id: string; name: string }[] };
 
 /**
- * Kids with at least one parent in the given warbag group: your kids show
- * in every group you're in. A sample group shows only its made-up kids, so
- * real kids never appear among sample people.
+ * Kids with at least one parent in the given warbag group, or a placeholder
+ * parent in the Gyfte group: your kids show in every group you're in. A
+ * sample group shows only its made-up kids, so real kids never appear among
+ * sample people. `placeholders` are the kid's placeholder parents in this
+ * Gyfte group, oldest first.
  */
-export async function kidsOfMembers(accessGroupId: string, sampleOnly = false): Promise<Kid[]> {
+export async function kidsOfMembers(accessGroupId: string, sampleOnly = false, gyfteGroupId: string | null = null): Promise<Kid[]> {
   const { rows } = await pool.query<Kid>(
-    `select k.id, k.name, array_agg(p.user_id order by p.added_at) as "parentIds"
-     from gyfte_kids k join gyfte_kid_parents p on p.kid_id = k.id
+    `select k.id, k.name,
+       coalesce((select array_agg(p.user_id order by p.added_at) from gyfte_kid_parents p where p.kid_id = k.id), '{}') as "parentIds",
+       coalesce((select json_agg(json_build_object('id', ph.id, 'name', ph.name) order by kp.added_at)
+                 from gyfte_kid_placeholder_parents kp join gyfte_placeholder_parents ph on ph.id = kp.placeholder_id
+                 where kp.kid_id = k.id and ph.group_id = $3 and not $2), '[]') as placeholders
+     from gyfte_kids k
      where k.id in (select kp.kid_id from gyfte_kid_parents kp
                     join group_members m on m.user_id = kp.user_id and m.group_id = $1
                     where not $2 or kp.user_id in (select user_id from sample_people))
-     group by k.id order by lower(k.name)`,
-    [accessGroupId, sampleOnly],
+        or (not $2 and k.id in (select kp.kid_id from gyfte_kid_placeholder_parents kp
+                                join gyfte_placeholder_parents ph on ph.id = kp.placeholder_id where ph.group_id = $3))
+     order by lower(k.name)`,
+    [accessGroupId, sampleOnly, gyfteGroupId],
   );
   return rows;
 }
 
-/** Kids you're a parent of. */
-export async function myKids(actor: Actor): Promise<{ id: string; name: string; parents: { id: string; name: string }[] }[]> {
+/** Kids you're a parent of, with their parents (placeholders, who have no account yet, last). */
+export async function myKids(
+  actor: Actor,
+): Promise<{ id: string; name: string; parents: { id: string; name: string }[]; placeholders: { id: string; name: string }[] }[]> {
   const { rows } = await pool.query(
     `select k.id, k.name,
-       json_agg(json_build_object('id', u.id, 'name', coalesce(nullif(u.name, ''), split_part(u.email, '@', 1))) order by p.added_at) as parents
+       (select json_agg(json_build_object('id', u.id, 'name', coalesce(nullif(u.name, ''), split_part(u.email, '@', 1))) order by p.added_at)
+        from gyfte_kid_parents p join "user" u on u.id = p.user_id where p.kid_id = k.id) as parents,
+       coalesce((select json_agg(json_build_object('id', ph.id, 'name', ph.name) order by kp.added_at)
+                 from gyfte_kid_placeholder_parents kp join gyfte_placeholder_parents ph on ph.id = kp.placeholder_id
+                 where kp.kid_id = k.id), '[]') as placeholders
      from gyfte_kids k
-     join gyfte_kid_parents p on p.kid_id = k.id
-     join "user" u on u.id = p.user_id
      where k.id in (select kid_id from gyfte_kid_parents where user_id = $1)
-     group by k.id order by lower(k.name)`,
+     order by lower(k.name)`,
     [actor.id],
   );
   return rows;

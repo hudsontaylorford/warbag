@@ -55,3 +55,41 @@ test("delete a kid added by mistake, from Change parents or delete", async ({ pa
   await yours.getByRole("button", { name: `Yes, delete Typo ${tag}` }).click();
   await expect(page.getByRole("listitem").filter({ hasText: `Typo ${tag}` })).toHaveCount(0);
 });
+
+test("name a parent without an account; the kid shows under them, and an admin can move the kid's list", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await signIn(page, OWNER);
+  await page.goto("/gyfte");
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "New group" }).click();
+  await page.getByLabel("Group name").fill(`Cousins ${tag}`);
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("heading", { name: `Cousins ${tag}` })).toBeVisible();
+
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "Add a kid" }).click();
+  await page.getByLabel("Kid's name").fill(`Niece ${tag}`);
+  await page.getByRole("button", { name: "Add kid" }).click();
+  const kid = page
+    .locator("section", { has: page.getByRole("heading", { name: "Your kids" }) })
+    .getByRole("listitem")
+    .filter({ hasText: `Niece ${tag}` });
+  await kid.locator("summary", { hasText: "Change parents or delete" }).click();
+  await kid.getByLabel("Parent without an account").fill(`Brother ${tag}`);
+  await kid.getByRole("button", { name: "Add parent" }).click();
+  await expect(kid).toContainText(`Brother ${tag} (no account yet)`);
+  await expect(page.getByRole("heading", { name: "Parents without an account" })).toBeVisible();
+
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "Christmas" }) }).getByRole("listitem");
+  await expect(rows.filter({ hasText: `Brother ${tag}` })).toContainText("No account yet");
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/placeholder-family-phone.png`, fullPage: true });
+
+  await rows.filter({ hasText: `Niece ${tag}` }).getByRole("button", { name: "Start list" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`^Niece ${tag} · Christmas`) })).toBeVisible();
+  await page.locator("summary", { hasText: "Move to someone else" }).click();
+  await page.getByLabel("Who this list is for").selectOption("name:");
+  await page.getByLabel("Name", { exact: true }).fill(`Nephew ${tag}`);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/move-list-phone.png`, fullPage: true });
+  await page.getByRole("button", { name: "Move list" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`^Nephew ${tag} · Christmas`) })).toBeVisible();
+});

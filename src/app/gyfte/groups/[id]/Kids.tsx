@@ -1,7 +1,15 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addKidAction, addKidParentAction, deleteKidAction, removeKidParentAction, startKidListAction } from "../../actions";
+import {
+  addKidAction,
+  addKidParentAction,
+  addPlaceholderParentAction,
+  deleteKidAction,
+  removeKidParentAction,
+  removePlaceholderParentAction,
+  startKidListAction,
+} from "../../actions";
 import { ConfirmForm } from "@/components/ui/forms";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -28,7 +36,7 @@ export function StartKidList({ groupId, kidIds, year, label = "Start list" }: { 
   );
 }
 
-type MyKid = { id: string; name: string; parents: { id: string; name: string }[] };
+type MyKid = { id: string; name: string; parents: { id: string; name: string }[]; placeholders: { id: string; name: string }[] };
 
 /** Your kids in this group: add a kid, add another parent, start a joint list. */
 export function YourKids({
@@ -62,7 +70,9 @@ export function YourKids({
           {kids.map((k) => (
             <li key={k.id} className="flex flex-col gap-2 py-3">
               <span className="font-semibold">{k.name}</span>
-              <span className="text-sm text-soft">Parents: {k.parents.map((p) => p.name).join(", ")}</span>
+              <span className="text-sm text-soft">
+                Parents: {[...k.parents.map((p) => p.name), ...k.placeholders.map((p) => `${p.name} (no account yet)`)].join(", ")}
+              </span>
               <AddParent kidId={k.id} options={members.filter((m) => !k.parents.some((p) => p.id === m.id))} />
               <details>
                 <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Change parents or delete</summary>
@@ -83,8 +93,23 @@ export function YourKids({
                       );
                     })
                   ) : (
-                    <p className="text-sm text-soft">To change {k.name}&apos;s parent, add the right parent first, then remove {k.parents[0]?.name}.</p>
+                    <p className="text-sm text-soft">
+                      {k.name} keeps at least one parent with an account, who manages their lists. To change that, add the
+                      right parent first, then remove {k.parents[0]?.name}.
+                    </p>
                   )}
+                  {k.placeholders.map((p) => (
+                    <ConfirmForm
+                      key={p.id}
+                      action={removePlaceholderParentAction}
+                      id={k.id}
+                      hidden={{ placeholderId: p.id }}
+                      label={`Remove ${p.name}`}
+                      confirm={`Yes, remove ${p.name}`}
+                      consequence={`${k.name} will no longer show under ${p.name}. Their lists don't change.`}
+                    />
+                  ))}
+                  <AddPlaceholder groupId={groupId} kidId={k.id} kidName={k.name} />
                   <ConfirmForm
                     action={deleteKidAction}
                     id={k.id}
@@ -151,6 +176,29 @@ function AddParent({ kidId, options }: { kidId: string; options: { id: string; n
       </button>
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && !pending && <span className="text-sm text-soft">Added ✓</span>}
+    </form>
+  );
+}
+
+/** A parent without an account yet: the kid shows under them here until they join. */
+function AddPlaceholder({ groupId, kidId, kidName }: { groupId: string; kidId: string; kidName: string }) {
+  const [state, formAction, pending] = useActionState(addPlaceholderParentAction, {});
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="groupId" value={groupId} />
+      <input type="hidden" name="kidId" value={kidId} />
+      <Field
+        label="Parent without an account"
+        hint={`${kidName} shows under them in this group. When they join, connect them under Parents without an account.`}
+        name="name"
+        required
+        maxLength={80}
+        autoComplete="off"
+      />
+      <button type="submit" disabled={pending} className={`${small} self-start`}>
+        {pending ? "Adding…" : "Add parent"}
+      </button>
+      {state.error && <Alert>{state.error}</Alert>}
     </form>
   );
 }

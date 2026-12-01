@@ -17,6 +17,8 @@ import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
 import { nameOnlyLists } from "@/lib/gyfte/connect";
 import { ConnectNames } from "./ConnectNames";
+import { Placeholders } from "./Placeholders";
+import { claimablePlaceholders } from "@/lib/gyfte/placeholders";
 import { ViewAsBanner, ViewAsPicker } from "./ViewAs";
 
 export const metadata: Metadata = { title: "Group · Gyfte" };
@@ -49,6 +51,7 @@ export default async function GroupPage({
   const kids = previewName ? [] : await myKids(viewer);
   const requests = actor.isAdmin && !previewName && !page.isSample ? await joinRequests(actor, page.id) : [];
   const nameOnly = actor.isAdmin && !previewName && !page.isSample ? await nameOnlyLists(actor, page.id) : [];
+  const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
   const members = page.christmas.filter((r) => r.userId).map((r) => ({ id: r.userId!, name: r.name }));
 
   const Row = ({ r }: { r: GroupRowView }) =>
@@ -89,6 +92,8 @@ export default async function GroupPage({
         <StartMyList groupId={page.id} year={page.year} />
       ) : r.kidId && r.canStart && !previewName && thisYearIsCurrent ? (
         <StartKidList groupId={page.id} kidIds={[r.kidId]} year={page.year} />
+      ) : r.placeholder ? (
+        <span className="text-sm text-soft">No account yet</span>
       ) : r.latest ? (
         <Link href={`/gyfte/${r.latest.id}${keep({})}`} className="min-h-11 shrink-0 content-center text-sm text-accent underline-offset-4 hover:underline">
           {r.latest.year} list ›
@@ -165,6 +170,7 @@ export default async function GroupPage({
             <div className="mt-4 flex flex-col gap-8">
         {actor.isAdmin && !page.isSample && <JoinRequests requests={requests} />}
         {actor.isAdmin && !page.isSample && <ConnectNames groupId={page.id} names={nameOnly} members={members} />}
+        <Placeholders placeholders={placeholders} members={members} />
         {thisYearIsCurrent && (
           <YourKids
             groupId={page.id}

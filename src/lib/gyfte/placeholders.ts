@@ -1,0 +1,162 @@
+import "server-only";
+import { pool } from "../db";
+import { InputError } from "../errors";
+import { AccessDenied, audit, type Actor } from "../access";
+
+/**
+ * Placeholder parents: a kid's parent who has no account yet, named in one
+ * group (say, "Elliot"). The kid shows under them on that group's Family
+ * page. They manage nothing; the kid's real parents do. When the person
+ * gets an account and is in the group, an admin or one of the kid's
+ * parents connects the placeholder to them: they become a parent of every
+ * kid the placeholder had (first in line, so the kids show under them),
+ * with edit rights on the kids' lists, and the placeholder goes away.
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function cleanName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) throw new InputError("Add the parent's name.");
+  if (name.length > 80) throw new InputError("Names are at most 80 characters.");
+  return name;
+}
+
+async function isParent(userId: string, kidId: string): Promise<boolean> {
+  if (!UUID.test(kidId)) return false;
+  const { rowCount } = await pool.query("select 1 from gyfte_kid_parents where kid_id = $1 and user_id = $2", [kidId, userId]);
+  return (rowCount ?? 0) > 0;
+}
+
+/** A real (not sample) group the person is in. */
+async function memberGroup(actor: Actor, groupId: string): Promise<{ id: string; access_group_id: string }> {
+  if (!UUID.test(groupId)) throw new AccessDenied();
+  const { rows } = await pool.query<{ id: string; access_group_id: string }>(
+    `select g.id, g.access_group_id from gyfte_groups g
+     join group_members m on m.group_id = g.access_group_id and m.user_id = $2
+     where g.id = $1 and not g.is_sample`,
+    [groupId, actor.id],
+  );
+  if (!rows[0]) throw new AccessDenied();
+  return rows[0];
+}
+
+/** Names a parent without an account for your kid, in this group. Reuses the name if it's already there. */
+export async function addPlaceholderParent(actor: Actor, groupId: string, kidId: string, name: string): Promise<string> {
+  if (!(await isParent(actor.id, kidId))) throw new AccessDenied();
+  const group = await memberGroup(actor, groupId);
+  const clean = cleanName(name);
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into gyfte_placeholder_parents (group_id, name, created_by) values ($1, $2, $3)
+     on conflict (group_id, lower(name)) do update set name = gyfte_placeholder_parents.name
+     returning id`,
+    [group.id, clean, actor.id],
+  );
+  await pool.query(
+    "insert into gyfte_kid_placeholder_parents (kid_id, placeholder_id) values ($1, $2) on conflict do nothing",
+    [kidId, rows[0].id],
+  );
+  await audit(pool, actor.id, "gyfte.kid.placeholder.add", `gyfte-kid/${kidId}`, { placeholderId: rows[0].id, groupId: group.id });
+  return rows[0].id;
+}
+
+/** Takes a placeholder parent off your kid. A placeholder with no kids left goes away. */
+export async function removePlaceholderParent(actor: Actor, kidId: string, placeholderId: string): Promise<void> {
+  if (!(await isParent(actor.id, kidId)) || !UUID.test(placeholderId)) throw new AccessDenied();
+  const { rowCount } = await pool.query("delete from gyfte_kid_placeholder_parents where kid_id = $1 and placeholder_id = $2", [
+    kidId,
+    placeholderId,
+  ]);
+  if (!rowCount) throw new InputError("They aren't this kid's parent.");
+  await pool.query(
+    `delete from gyfte_placeholder_parents p where p.id = $1
+     and not exists (select 1 from gyfte_kid_placeholder_parents k where k.placeholder_id = p.id)`,
+    [placeholderId],
+  );
+  await audit(pool, actor.id, "gyfte.kid.placeholder.remove", `gyfte-kid/${kidId}`, { placeholderId });
+}
+
+export type Placeholder = { id: string; name: string; kids: string[] };
+
+/** Placeholders in a group that this person may connect: all of them for an admin, else those of their kids. */
+export async function claimablePlaceholders(actor: Actor, groupId: string): Promise<Placeholder[]> {
+  const group = await memberGroup(actor, groupId).catch(() => null);
+  if (!group) return [];
+  const { rows } = await pool.query<Placeholder>(
+    `select p.id, p.name, array_agg(k.name order by lower(k.name)) as kids
+     from gyfte_placeholder_parents p
+     join gyfte_kid_placeholder_parents kp on kp.placeholder_id = p.id
+     join gyfte_kids k on k.id = kp.kid_id
+     where p.group_id = $1
+       and ($3 or exists (select 1 from gyfte_kid_placeholder_parents x join gyfte_kid_parents r on r.kid_id = x.kid_id
+                          where x.placeholder_id = p.id and r.user_id = $2))
+     group by p.id order by lower(p.name)`,
+    [group.id, actor.id, actor.isAdmin],
+  );
+  return rows;
+}
+
+/**
+ * The person has an account now: connects the placeholder to them. Needs an
+ * admin, or a parent of one of its kids, in the placeholder's group; the
+ * person must be in the group too.
+ */
+export async function claimPlaceholder(actor: Actor, placeholderId: string, userId: string): Promise<{ name: string; kids: number }> {
+  if (!UUID.test(placeholderId)) throw new AccessDenied();
+  const ph = await pool.query<{ group_id: string; name: string }>(
+    "select group_id, name from gyfte_placeholder_parents where id = $1",
+    [placeholderId],
+  );
+  if (!ph.rows[0]) throw new InputError("That parent was already connected or removed.");
+  const group = await memberGroup(actor, ph.rows[0].group_id);
+  if (!actor.isAdmin) {
+    const { rowCount } = await pool.query(
+      `select 1 from gyfte_kid_placeholder_parents x join gyfte_kid_parents r on r.kid_id = x.kid_id
+       where x.placeholder_id = $1 and r.user_id = $2`,
+      [placeholderId, actor.id],
+    );
+    if (!rowCount) throw new AccessDenied();
+  }
+  const member = await pool.query("select 1 from group_members where group_id = $1 and user_id = $2", [group.access_group_id, userId]);
+  if (!member.rowCount) throw new InputError("Pick someone in this group.");
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const kids = await client.query<{ kid_id: string }>(
+      "select kid_id from gyfte_kid_placeholder_parents where placeholder_id = $1 for update",
+      [placeholderId],
+    );
+    for (const { kid_id } of kids.rows) {
+      // First in line, so the kid shows under them, as under the placeholder.
+      await client.query(
+        `insert into gyfte_kid_parents (kid_id, user_id, added_at)
+         values ($1, $2, coalesce((select min(added_at) from gyfte_kid_parents where kid_id = $1), now()) - interval '1 millisecond')
+         on conflict (kid_id, user_id) do update set added_at = excluded.added_at`,
+        [kid_id, userId],
+      );
+      await client.query(
+        `insert into item_grants (app, item_type, item_id, user_id, role, created_by)
+         select 'gyfte', 'list', lk.list_id, $2, 'manage', $3
+         from gyfte_list_kids lk join gyfte_lists l on l.id = lk.list_id
+         where lk.kid_id = $1 and l.owner_id <> $2
+         on conflict (app, item_type, item_id, user_id) where user_id is not null do update set role = 'manage'`,
+        [kid_id, userId, actor.id],
+      );
+    }
+    await client.query("delete from gyfte_placeholder_parents where id = $1", [placeholderId]);
+    await audit(client, actor.id, "gyfte.kid.placeholder.claim", `gyfte/group/${group.id}`, {
+      placeholderId,
+      name: ph.rows[0].name,
+      userId,
+      kids: kids.rowCount,
+    });
+    await client.query("commit");
+    return { name: ph.rows[0].name, kids: kids.rowCount ?? 0 };
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
