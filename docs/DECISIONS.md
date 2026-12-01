@@ -10,6 +10,14 @@ The same measured check Mosey had on 2026-11-28, on every Gyfte page the family 
 - **Tap targets under 44px, now fixed:** gift names that open the shop (24px tall); on I'm getting, the gift and the list line under it (24px and 17px); on the family link, a person's name and their "2025 list ›" were two 20px links to the same place, now one link for both lines; year links and the other-years arrows (39 to 43px wide); short names like "Sam" on the family page and "Add" beside a kid's parents (34 to 35px wide). Padding is offset by margin where it can be, so pages look the same, except I'm getting rows, which are a little taller.
 - The check was a one-off script, not part of the test suite.
 
+
+## 2026-12-01 · Room Tuner: the recorder comes first, starting in the browser (Hudson)
+
+- **Order:** the unprocessed iPhone recorder moves ahead of the quick test in Room Tuner's roadmap (docs/ROOMTUNE.md). This lifts "the unprocessed iPhone recorder stays out of scope" (2026-11-23).
+- **Browser version first:** "Record on this phone" in step 2 records each spot on the setup's own page, so Phone B skips Voice Memos and the upload. It asks the browser to turn off echo cancellation, noise suppression and auto gain, and says plainly if the browser didn't. It is a convenience, not an accuracy upgrade: a web page can't pick iOS's measurement mode, so the mic's bass filter still applies and these rounds get the same bass caution as Voice Memos.
+- **Same privacy as uploads:** audio stays on the phone; only the 55 numbers per spot are kept. Spots not yet saved as a round stay in that browser only (numbers, never audio) until saved or discarded.
+- Rounds and recordings made this way are labeled "iPhone mic, recorded here" and "Recorded here". The native Swift recorder (measurement mode) is still the step for real accuracy, but it's **on hold**: Hudson isn't building Swift now.
+- **Room Tuner pauses** after this (Hudson, same day). Next when it resumes: Hudson's iPhone Safari try of the browser recorder, then pick between the quick test and the native recorder.
 ## 2026-12-01 · Gyfte: adding someone else's kid stays with admins (Hudson)
 
 Hudson asked why non-admins don't get "Under a parent without an account" on Add a kid; anyone else who adds a kid becomes their parent, which is how the girls ended up under him. Options: A, keep it and say so on the form; B, let anyone add a kid for a parent who hasn't joined and keep their lists meanwhile (a new permission). Hudson picked A for now.
@@ -232,7 +240,7 @@ Hudson resumed Room Tuner after Mosey's build work (Mosey's remaining steps are 
 - **Saving:** the page saves the whole setup a moment after each change, one save at a time, and says "Saved to your account" only after the server confirms. A failed save keeps the change on the page with Try again.
 - **Import:** Room Tuner's export file adds its setups as new ones (copies, never overwrites), all or nothing.
 - **Reading an EQ screenshot** uses the Anthropic key Mosey's receipts already use; the image isn't kept, 20 reads per person per hour. Without the key the button is hidden.
-- Room Tuner's measurement notes and its own roadmap live in `docs/ROOMTUNE.md`. The unprocessed iPhone recorder stays out of scope.
+- Room Tuner's measurement notes and its own roadmap live in `docs/ROOMTUNE.md`. The unprocessed iPhone recorder stays out of scope (superseded 2026-12-01: the recorder comes first).
 
 ## 2026-11-23 · Mosey cleanup
 
