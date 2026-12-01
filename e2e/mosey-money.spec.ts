@@ -62,7 +62,8 @@ test("Mosey money: people and a couple, expenses, a prepaid share, settle up, fr
 
   // Settle: the Ann + Ben household owes Cal $40 (two shares, minus Ann's $40).
   await page.getByRole("link", { name: "Settle up ›" }).click();
-  await expect(page.getByRole("heading", { name: "One payment settles it" })).toBeVisible();
+  // Settle up can take a while the first time on CI (the dev server compiles it on first visit).
+  await expect(page.getByRole("heading", { name: "One payment settles it" })).toBeVisible({ timeout: 30_000 });
   const line = page.getByRole("listitem").filter({ hasText: "sends" });
   await expect(line).toContainText("Ann + Ben sends Cal");
   await expect(line).toContainText("$40.00");
