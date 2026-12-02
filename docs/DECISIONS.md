@@ -10,6 +10,14 @@ From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 6). Replaces "A new l
 - **On a past list: "Add to 2026"**, the same words from the other end (was "Copy to 2026"). Its rules are unchanged: owner or co-parent, the list is made if needed, claims aren't copied.
 - Added gifts go above what's there. Claims and Got it are never copied. **Edit history** is unchanged: it fixes the record, it isn't reuse.
 
+## 2026-12-02 · Gyfte: claims work one way on every list (Hudson)
+
+From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 3). Supersedes "Claims are a per-list setting: Off, Named or Anonymous" (2026-11-21).
+
+- **Every list is Anonymous:** others see that a gift is claimed, not by whom; the person the list is for never sees claims. The per-list Claims choice is gone from List settings, and the server no longer accepts a change.
+- **Why:** a member shouldn't tune a privacy model per list. Giftster and Elfster have no such setting.
+- The `claims_mode` column stays, so nothing is lost. Lists already saved as Named or Off keep working that way until they're moved to Anonymous, which Hudson decides after a read-only count on production.
+
 ## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson)
 
 Asked from the Mosey chat. Built in a PR to hold until after the trial; Hudson merged it the same day. The trial uses Ask to join, so its guests have accounts and never see this.

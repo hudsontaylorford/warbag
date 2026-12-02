@@ -17,7 +17,6 @@ import { cleanLink, nameFromLink, parseLink } from "./links";
 import { parseBulk } from "./bulk";
 import { linkListToKids } from "./kids";
 import {
-  isClaimMode,
   isOccasion,
   isoDay,
   isPast,
@@ -344,7 +343,7 @@ export async function getList(actor: Actor, listId: string): Promise<ListDetail>
 export async function updateList(
   actor: Actor,
   listId: string,
-  input: { recipientName?: string; date?: string; claimsMode?: string },
+  input: { recipientName?: string; date?: string },
   opts: EditOpts = {},
 ): Promise<void> {
   const { list } = await listWithRole(actor, listId, "manage");
@@ -353,12 +352,12 @@ export async function updateList(
   if (!name) throw new InputError("Add who the list is for.");
   const date = input.date === undefined ? list.occasion_date : parseDay(input.date);
   if (!date) throw new InputError("Pick a valid date.");
-  const mode = input.claimsMode === undefined ? list.claims_mode : input.claimsMode;
-  if (!isClaimMode(mode)) throw new InputError("Pick how claims work.");
-  await pool.query(
-    `update gyfte_lists set recipient_name = $2, occasion_date = $3, claims_mode = $4, updated_at = now() where id = $1`,
-    [list.id, name, date, mode],
-  );
+  // Claims work one way on every list (Hudson, 2026-12-02): nobody changes them per list.
+  await pool.query(`update gyfte_lists set recipient_name = $2, occasion_date = $3, updated_at = now() where id = $1`, [
+    list.id,
+    name,
+    date,
+  ]);
 }
 
 export async function deleteList(actor: Actor, listId: string, opts: EditOpts = {}): Promise<void> {
@@ -541,9 +540,10 @@ export async function copyForward(
     const owner = key ? actor : { id: from.owner_id, isAdmin: false };
     listId = (
       await pool.query<{ id: string }>(
-        `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date, claims_mode, group_id)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [owner.id, from.recipient_user_id, from.recipient_name, from.occasion, date, from.claims_mode, from.group_id],
+        // A new list is Anonymous like every new list, whatever the old one was saved as.
+        `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date, group_id)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [owner.id, from.recipient_user_id, from.recipient_name, from.occasion, date, from.group_id],
       )
     ).rows[0].id;
     // Same group as before, and for kids, the same parents.

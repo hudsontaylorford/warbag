@@ -93,7 +93,6 @@ export async function updateListAction(_: FormState, form: FormData): Promise<Fo
     updateList(actor, text(form, "id"), {
       recipientName: text(form, "recipientName"),
       date: text(form, "date"),
-      claimsMode: text(form, "claimsMode") || undefined,
     }, hist(form)),
   );
 }

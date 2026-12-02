@@ -74,20 +74,25 @@ describeDb("gyfte claims and sharing", () => {
 
   // ---------------------------------------------------------------- shoppers
 
-  it("shows others the claim as anonymous by default, and named when set", async () => {
+  it("shows others the claim as anonymous, and nobody can change that per list", async () => {
     const { id, item } = await mollysList();
     await claimItem(dad, item);
     expect((await getList(aunt, id)).items[0].claim).toEqual({ mine: false, by: null });
     expect((await getList(dad, id)).items[0].claim).toEqual({ mine: true, by: null });
 
-    await updateList(molly, id, { claimsMode: "named" });
+    // The settings form can't change claims any more, even if a mode is sent.
+    await updateList(molly, id, { claimsMode: "named" } as never);
+    expect((await admin.query("select claims_mode from gyfte_lists where id = $1", [id])).rows[0].claims_mode).toBe("anonymous");
+
+    // A list saved as Named before the rule changed still shows names until it's moved.
+    await admin.query("update gyfte_lists set claims_mode = 'named' where id = $1", [id]);
     await admin.query(`update "user" set name = 'Dad' where id = $1`, [dad.id]);
     expect((await getList(aunt, id)).items[0].claim).toEqual({ mine: false, by: "Dad" });
   });
 
-  it("hides and blocks claims when the list has claims off", async () => {
+  it("hides and blocks claims on a list saved with claims off", async () => {
     const { id, item } = await mollysList();
-    await updateList(molly, id, { claimsMode: "off" });
+    await admin.query("update gyfte_lists set claims_mode = 'off' where id = $1", [id]);
     const seen = await getList(aunt, id);
     expect(seen.claims.visible).toBe(false);
     expect(hasClaimInfo(seen.items[0])).toBe(false);

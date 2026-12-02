@@ -85,8 +85,11 @@ describeDb("history is read-only, copy to this year", () => {
       `insert into gyfte_claims (item_id, list_id, claimer_id, item_name, list_title) values ($1, $2, $3, 'Wool scarf', 'x')`,
       [keep, id, hudson.id],
     );
+    // Even from a list saved as Named before claims became one rule, the new list is Anonymous.
+    await admin.query("update gyfte_lists set claims_mode = 'named' where id = $1", [id]);
     const r = await copyForward(molly, id, [keep]);
     expect(r.copied).toBe(1);
+    expect((await admin.query("select claims_mode from gyfte_lists where id = $1", [r.listId])).rows[0].claims_mode).toBe("anonymous");
     const target = await getList(molly, r.listId);
     expect(target.past).toBe(false);
     expect(target.title).toMatch(/^Molly · Christmas \d{4}$/);
