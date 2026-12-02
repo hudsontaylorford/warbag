@@ -86,7 +86,7 @@ test("name a parent without an account; the kid shows under them, and an admin c
 
   await rows.filter({ hasText: `Niece ${tag}` }).getByRole("button", { name: "Start list" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^Niece ${tag} · Christmas`) })).toBeVisible();
-  await page.locator("summary", { hasText: "Move to someone else" }).click();
+  await page.locator("summary", { hasText: "Manage list" }).click();
   await page.getByLabel("Who this list is for").selectOption("name:");
   await page.getByLabel("Name", { exact: true }).fill(`Nephew ${tag}`);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/move-list-phone.png`, fullPage: true });
@@ -123,6 +123,7 @@ test("an admin adds a kid under a parent without an account, then deletes the ki
 
   // Delete the kid and the list, after a confirm that says so.
   await page.goBack();
+  await expect(page.getByRole("heading", { name: `Kin ${tag}` })).toBeVisible();
   await page.locator("summary", { hasText: "Manage" }).click();
   await kid.locator("summary", { hasText: "Change parents" }).click();
   await kid.getByRole("button", { name: `Delete Lennox ${tag}` }).click();
