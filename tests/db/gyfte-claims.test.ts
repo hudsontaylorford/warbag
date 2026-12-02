@@ -4,7 +4,7 @@ import { addToGroup, createGroup, grantApp, grantItem, type Actor } from "@/lib/
 import {
   AccessDenied,
   addItem,
-  bringForward,
+  addFromEarlier,
   createList,
   deleteItem,
   getList,
@@ -224,7 +224,7 @@ describeDb("gyfte claims and sharing", () => {
     );
     const next = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2026-12-25" });
     await setSharing(molly, next, { groupIds: [family], userIds: [], editorIds: [] });
-    await bringForward(molly, next, [gift]);
+    expect(await addFromEarlier(molly, next, old, [gift])).toBe(1);
     expect((await getList(aunt, next)).items[0].claim).toBeNull();
   });
 });

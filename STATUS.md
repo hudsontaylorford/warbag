@@ -114,7 +114,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### What's live
 
-- **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), copy to this year (owner or a co-parent).
+- **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), reuse gifts across years: "Add gifts from 2025" on a current list, "Add to 2026" on a past one (owner or a co-parent; 2026-12-02).
 - **Gyfte, family:** family groups (year › people › lists, kids nested under parents, joint kids' lists); names open their list, or their latest earlier one; rows show every gift and how many are received ("15 gifts · 11 got it", PR 96); a joint "(together)" row stays when only an earlier joint list exists. Claims are never shown to the person a list is for. Organizer tools are under Manage on each page.
 - **Kids' parents** (PRs 92, 93, 96): **Change parents** removes a parent, yourself included, as long as one parent of either kind stays; lists they started move to the next parent with an account, or, if none has one, an admin keeps them until a parent without an account joins and is connected. **Admins** see every kid in the family (Manage → Kids) and can also add a kid under a parent without an account (without becoming their parent), merge a kid entered twice, and delete a kid with their lists. **Parent without an account:** name a parent who hasn't joined, and the kid shows under them ("No account yet"); an admin connects them, before or after they join, under **People who haven't joined** (PR 110 waiting for review: one Connect per person, by family member, by email, or for a kid's name-only lists, by kid); a kid's parent who isn't an admin can connect them once they've joined. Placeholders manage nothing.
 - **Move to someone else** (PR 93, admins only, Hudson's call): on a list, move it to a member, a kid, kids together or a name. Gifts, claims and date stay; edit rights follow the new person; a second list for the same day is refused.
@@ -124,6 +124,8 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 - **Sample family** with View as, for trying things without real data.
 
 ### Left to do before the family uses it (Hudson)
+
+Member-experience plan (proposed 2026-12-02, needs Hudson's go per step): `docs/GYFTE-UX-PLAN.md`.
 
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
 2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account". Then, once PR 110 is merged, under **People who haven't joined**: connect Allison and Elliot to the accounts they already have from Mosey (in the picker under "Has an account, not in this family yet"; nothing is emailed), and connect the name-only "Lennox" row to the kid Lennox.
