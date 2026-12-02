@@ -668,10 +668,34 @@ export async function sendThisIsMe(
     throw new InputError("A sign-in link was just sent. Check your email, or try again in 15 minutes.");
   }
 
-  await pool.query("insert into sign_in_link_sends (user_id, group_id) values ($1, $2)", [userId, group.id]);
-  await auth.api.signInMagicLink({
-    body: { email: person.email, callbackURL: await returnPath(group.id, fromListId), metadata: { group: group.name } },
-    headers,
-  });
+  await emailSignInLink(group, userId, person.email, headers, fromListId);
   return { name: displayName(person.name, person.email) };
 }
+
+/** Sends a family's one-tap sign-in link and records it (it counts toward This is me's limits). */
+async function emailSignInLink(group: { id: string; name: string }, userId: string, email: string, headers: Headers, fromListId?: string) {
+  await pool.query("insert into sign_in_link_sends (user_id, group_id) values ($1, $2)", [userId, group.id]);
+  await auth.api.signInMagicLink({
+    body: { email, callbackURL: await returnPath(group.id, fromListId), metadata: { group: group.name } },
+    headers,
+  });
+}
+
+/**
+ * After an admin approves "Ask to join": the same sign-in email as This is
+ * me, so they don't have to come back and find their name. Approving always
+ * emails (as Mosey's does), so it isn't held back by This is me's limits.
+ */
+export async function emailApprovedSignIn(groupId: string, userId: string, headers: Headers): Promise<void> {
+  const { rows } = await pool.query<{ id: string; name: string; email: string }>(
+    `select g.id, g.name, u.email from gyfte_groups g
+     join group_members m on m.group_id = g.access_group_id and m.user_id = $2
+     join "user" u on u.id = m.user_id
+     where g.id = $1 and not g.is_sample`,
+    [groupId, userId],
+  );
+  const row = rows[0];
+  if (!row || row.email.endsWith(`@${SAMPLE_EMAIL_DOMAIN}`)) return;
+  await emailSignInLink({ id: row.id, name: row.name }, userId, row.email, headers);
+}
+

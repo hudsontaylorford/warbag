@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAction } from "@/lib/run-action";
 import { InputError } from "@/lib/errors";
@@ -318,8 +319,11 @@ export async function startKidListAction(_: FormState, form: FormData): Promise<
 
 export async function approveJoinAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    const { name } = await approveJoinRequest(actor, text(form, "id"));
-    return `${name} is in. They can tap This is me on the family link to sign in.`;
+    const { name, connected, emailFailed } = await approveJoinRequest(actor, text(form, "id"), await headers());
+    const as = connected && connected.toLowerCase() !== name.toLowerCase() ? ` as ${connected}` : "";
+    return emailFailed
+      ? `${name} is in${as}, but the sign-in email didn't go out. They can tap This is me on the family link.`
+      : `${name} is in${as}. We emailed them a sign-in link.`;
   });
 }
 
