@@ -1,6 +1,6 @@
 # Gyfte member experience: plan
 
-Proposed 2026-12-02, **not approved**. Each step needs Hudson's go before it's built. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
+Proposed 2026-12-02. Each step needs Hudson's go before it's built. **Done:** PR 3 claims (warbag PR 121) and PR 6 reuse (warbag PR 122), both live 2026-12-02. **Building:** PR 1 in the Gyfte chat. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
 
 Goal: before the family is invited, a member's Gyfte is as plain as Mosey: open the link, get in, see lists, add gifts, claim gifts. The organizer tools are still there, folded under **Manage**.
 
@@ -52,11 +52,11 @@ Size S. Do it before inviting the family.
 
 Size S/M. Do it before inviting the family.
 
-### PR 3 · Claims mode: one rule, no per-list setting (P0-2) · **Decision**
+### PR 3 · Claims mode: one rule, no per-list setting (P0-2) · **Done** (PR 121)
 
 Recommendation: every list is **Anonymous** (claimed, not by whom). Remove the per-list control. Keep the `claims_mode` column, so nothing is lost and undoing this is easy.
 
-- Before building: a read-only count of lists in production whose mode isn't `anonymous`. If any exist, tell Hudson which lists (not whose gifts) and ask whether to keep their mode or move them to Anonymous.
+- Still to do: a read-only count of lists in production whose mode isn't `anonymous` (Hudson merged without it; nothing was changed in the data). If any exist, tell Hudson which lists (not whose gifts) and ask whether to keep their mode or move them to Anonymous.
 - Named and Off stay in the database but have no button. If they come back, they belong to the family (admin, under Manage), not to each list.
 - The person a list is for still never sees claims (`claimsVisibleTo`). That doesn't change.
 
@@ -83,7 +83,7 @@ Size S. Do it before inviting the family.
 
 Size M. Same release as PRs 1 to 4 if there's time; otherwise right after.
 
-### PR 6 · Reuse last year: one flow (P1-4) · **Decision**
+### PR 6 · Reuse last year: one flow (P1-4) · **Done** (PR 122; past lists kept their own "Add to 2026" form rather than a link, so no empty list is made by tapping)
 
 1. On a current list: **Add gifts from {year}** (the most recent earlier year, with a picker if there are several), using the existing checkbox form with unreceived gifts ticked. This replaces Bring forward, which today appears only on an empty list.
 2. On a past list, Copy to {year} becomes a link, "Add these to {year}'s list ›", that opens the same picker on the current list, and makes that list first if needed (today's rule).
