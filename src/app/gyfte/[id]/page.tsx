@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireGyfte } from "@/lib/gyfte/page";
-import { AccessDenied, copyTargetYear, getList, previousItems, yearsOf } from "@/lib/gyfte/data";
+import { AccessDenied, copyTargetYear, getList, reuseSources, yearsOf } from "@/lib/gyfte/data";
 import { occasionLabel } from "@/lib/gyfte/occasions";
 import { storeName } from "@/lib/gyfte/links";
 import { atLeast } from "@/lib/access/roles";
@@ -20,7 +20,8 @@ import { siteUrl } from "@/lib/site";
 import { moveTargets } from "@/lib/gyfte/move";
 import { showsLinkPictures } from "@/lib/gyfte/pictures";
 import { MoveList } from "./MoveList";
-import { bringForwardAction, copyForwardAction, deleteListAction } from "../actions";
+import { copyForwardAction, deleteListAction } from "../actions";
+import { ReuseGifts } from "./ReuseGifts";
 
 export const metadata: Metadata = { title: "List · Gyfte" };
 
@@ -62,7 +63,8 @@ export default async function ListPage({
   const pictures = !previewName && (await showsLinkPictures(me));
   const wanted = list.items.filter((i) => !i.receivedAt);
   const received = list.items.filter((i) => i.receivedAt);
-  const previous = canEdit && !list.past && list.items.length === 0 ? await previousItems(actor, list.id) : null;
+  // "Add gifts from 2025": earlier lists with gifts not on this one. Open by itself on an empty list.
+  const sources = canEdit && !list.past ? await reuseSources(actor, list.id) : [];
   // Sharing doesn't change the record, so it stays available on past lists.
   const sharing = canManage ? await sharingFor(actor, list.id) : null;
   const years = await yearsOf(actor, list.id);
@@ -118,17 +120,13 @@ export default async function ListPage({
 
         {canEdit && <AddBox listId={list.id} history={editHistory} />}
 
-        {previous && (
-          <Section title={`Bring gifts forward from ${previous.title}?`} hint="Untick anything you don't want anymore.">
-            <CheckboxListForm
-              action={bringForwardAction}
-              id={list.id}
-              legend="Gifts to bring forward"
-              options={previous.items.map((i) => ({ value: i.id, label: i.name }))}
-              selected={previous.items.map((i) => i.id)}
-              submitLabel="Bring forward"
-            />
-          </Section>
+        {sources.length > 0 && (
+          <details open={list.items.length === 0} className="rounded-[var(--radius-control)] border border-line px-4">
+            <summary className="min-h-12 cursor-pointer content-center font-semibold">{sources.length === 1 ? `Add gifts from ${sources[0].label}` : "Add gifts from earlier years"}</summary>
+            <div className="pb-4">
+              <ReuseGifts listId={list.id} sources={sources} />
+            </div>
+          </details>
         )}
 
         {wanted.length > 0 ? (
@@ -140,7 +138,7 @@ export default async function ListPage({
             ))}
           </ul>
         ) : (
-          !previous && <p className="text-soft">No gifts on this list yet.</p>
+          <p className="text-soft">No gifts on this list yet.</p>
         )}
 
         {received.length > 0 && (
@@ -158,16 +156,16 @@ export default async function ListPage({
 
         {copyYear && !editHistory && list.items.length > 0 && (
           <Section
-            title={`Copy to ${copyYear}`}
-            hint={`Copies the gifts you pick to ${list.recipientName}'s ${occasionLabel(list.occasion, `${copyYear}-01-01`)} list (made if needed${list.groupName ? `, in ${list.groupName}` : ""}). Claims aren't copied, gifts already there are skipped, and this list stays as it is.`}
+            title={`Add to ${copyYear}`}
+            hint={`Adds the gifts you pick to ${list.recipientName}'s ${occasionLabel(list.occasion, `${copyYear}-01-01`)} list (made if needed${list.groupName ? `, in ${list.groupName}` : ""}). Claims aren't copied, gifts already there are skipped, and this list stays as it is.`}
           >
             <CheckboxListForm
               action={copyForwardAction}
               id={list.id}
-              legend="Gifts to copy"
+              legend="Gifts to add"
               options={list.items.map((i) => ({ value: i.id, label: i.receivedAt ? `${i.name} (got it)` : i.name }))}
               selected={list.items.filter((i) => !i.receivedAt).map((i) => i.id)}
-              submitLabel={`Copy to ${copyYear}`}
+              submitLabel={`Add to ${copyYear}`}
             />
           </Section>
         )}

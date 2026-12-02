@@ -5,14 +5,14 @@ import {
   AccessDenied,
   addItem,
   addItems,
-  bringForward,
+  addFromEarlier,
   createList,
   deleteItem,
   deleteList,
   getList,
   InputError,
   listsFor,
-  previousItems,
+  reuseSources,
   setReceived,
   setStarred,
   suggestedDate,
@@ -112,7 +112,9 @@ describeDb("gyfte lists and items", () => {
     expect((await listsFor(molly)).current[0].itemCount).toBe(2);
   });
 
-  it("brings forward unreceived gifts from the same person's last list only", async () => {
+  it("adds gifts from the same person's earlier lists only, got-it ones included but not ticked, never twice", async () => {
+    const older = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2024-12-25" });
+    const scarf = await addItem(molly, older, "Scarf", { history: true });
     const old = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2025-12-25" });
     const keep = await addItem(molly, old, "Candle set", { history: true });
     const got = await addItem(molly, old, "Earrings", { history: true });
@@ -121,15 +123,25 @@ describeDb("gyfte lists and items", () => {
     await addItem(molly, kid, "Jersey", { history: true });
 
     const next = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2026-12-25" });
-    const prev = await previousItems(molly, next);
-    expect(prev?.items.map((i) => i.id)).toEqual([keep]);
+    const sources = await reuseSources(molly, next);
+    // Newest first; Lennox's list isn't Molly's.
+    expect(sources.map((s) => s.label)).toEqual(["Christmas 2025", "Christmas 2024"]);
+    expect(sources[0].items).toEqual([
+      { id: keep, name: "Candle set", received: false },
+      { id: got, name: "Earrings", received: true },
+    ]);
 
-    // Ids from someone else's list are ignored.
+    // Ids from someone else's list, or from another year than the one picked, are ignored.
     const strangers = await christmas(hudson, "Hudson");
     const theirs = await addItem(hudson, strangers, "Not yours");
-    expect(await bringForward(molly, next, [keep, theirs])).toBe(1);
+    expect(await addFromEarlier(molly, next, old, [keep, theirs, scarf])).toBe(1);
     expect((await getList(molly, next)).items.map((i) => i.name)).toEqual(["Candle set"]);
-    expect(await previousItems(molly, next)).not.toBeNull();
+    expect(await addFromEarlier(molly, next, older, [scarf])).toBe(1);
+    // Already here: not offered again, and not added twice.
+    expect((await reuseSources(molly, next))[0].items.map((i) => i.name)).toEqual(["Earrings"]);
+    expect(await addFromEarlier(molly, next, old, [keep])).toBe(0);
+    // Not for someone who can't edit the list.
+    await expect(reuseSources(hudson, next)).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it("separates current lists from history", async () => {
