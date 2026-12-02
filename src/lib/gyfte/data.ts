@@ -24,6 +24,7 @@ import {
   listTitle,
   nextBirthday,
   nextChristmas,
+  occasionLabel,
   parseDay,
   type ClaimMode,
   type Occasion,
@@ -419,54 +420,76 @@ export async function yearsOf(actor: Actor, listId: string): Promise<YearLink[]>
   return rows.map((r) => ({ id: r.id, year: r.d.slice(0, 4), current: r.id === list.id }));
 }
 
-// ---------------------------------------------------------------- bring forward
+// ---------------------------------------------------------------- reuse last year
+
+/** An earlier list for the same person, and the gifts on it that aren't on this list yet. */
+export type ReuseSource = {
+  id: string;
+  /** "Christmas 2025". */
+  label: string;
+  items: { id: string; name: string; received: boolean }[];
+};
 
 /**
- * The last earlier list for the same person, owned by the same owner, and
- * its items that weren't received. Offered when a new list is empty.
+ * "Add gifts from 2025": the same person's earlier lists (any occasion,
+ * newest first) that this manager may reuse, owned by the same owner (for a
+ * kid, any of the kid's lists), with the gifts not already here by name.
+ * Lists with nothing left to add are left out.
  */
-export async function previousItems(
-  actor: Actor,
-  listId: string,
-): Promise<{ title: string; items: { id: string; name: string }[] } | null> {
+export async function reuseSources(actor: Actor, listId: string): Promise<ReuseSource[]> {
   const { list } = await listWithRole(actor, listId, "manage");
   const key = await kidKeyOf(list.id);
-  const { rows } = await pool.query(
-    `select l.id, l.recipient_name, l.occasion, to_char(l.occasion_date, 'YYYY-MM-DD') as occasion_date
+  const { rows } = await pool.query<{ id: string; occasion: Occasion; occasion_date: string }>(
+    `select l.id, l.occasion, to_char(l.occasion_date, 'YYYY-MM-DD') as occasion_date
      from gyfte_lists l
      where l.id <> $2 and l.occasion_date < $3
        and ${sameRecipientSql(6, 4, 1, 5)}
        and ($6::text is not null or l.owner_id = $1)
-     order by l.occasion_date desc limit 1`,
+     order by l.occasion_date desc limit 12`,
     [list.owner_id, list.id, list.occasion_date, list.recipient_user_id, list.recipient_name, key],
   );
-  const prev = rows[0];
-  if (!prev) return null;
-  const items = await pool.query<{ id: string; name: string }>(
-    `select id, name from gyfte_items where list_id = $1 and received_at is null
-     order by starred desc, position asc`,
-    [prev.id],
+  if (rows.length === 0) return [];
+  const items = await pool.query<{ id: string; list_id: string; name: string; received: boolean }>(
+    `select i.id, i.list_id, i.name, i.received_at is not null as received from gyfte_items i
+     where i.list_id = any($1::uuid[])
+       and not exists (select 1 from gyfte_items t where t.list_id = $2 and lower(t.name) = lower(i.name))
+     order by i.received_at is not null, i.starred desc, i.position asc`,
+    [rows.map((r) => r.id), list.id],
   );
-  if (items.rows.length === 0) return null;
-  return { title: listTitle(prev.recipient_name, prev.occasion, prev.occasion_date), items: items.rows };
+  return rows
+    .map((r) => ({
+      id: r.id,
+      label: occasionLabel(r.occasion, r.occasion_date),
+      items: items.rows.filter((i) => i.list_id === r.id).map(({ id, name, received }) => ({ id, name, received })),
+    }))
+    .filter((r) => r.items.length > 0);
 }
 
-/** Copies the chosen items from the previous list. Never copies claims. */
-export async function bringForward(actor: Actor, listId: string, itemIds: string[]): Promise<number> {
+/**
+ * Adds the chosen gifts from an earlier list (one of reuseSources) to this
+ * one, above what's there. Never copies claims or Got it; skips gifts
+ * already here by name. Not into a past list.
+ */
+export async function addFromEarlier(actor: Actor, listId: string, fromListId: string, itemIds: string[]): Promise<number> {
   const { list: target } = await listWithRole(actor, listId, "manage");
   assertEditable(target, {});
-  const prev = await previousItems(actor, listId);
-  if (!prev) return 0;
-  const allowed = new Set(prev.items.map((i) => i.id));
+  const source = (await reuseSources(actor, listId)).find((s) => s.id === fromListId);
+  if (!source) return 0;
+  const allowed = new Set(source.items.map((i) => i.id));
   const ids = itemIds.filter((id) => allowed.has(id));
   if (ids.length === 0) return 0;
   const { rowCount } = await pool.query(
     `insert into gyfte_items (list_id, name, notes, size, color, price, links, starred, position, created_by)
-     select $1, name, notes, size, color, price, links, starred, position, $3
-     from gyfte_items where id = any($2::uuid[])`,
+     select $1, i.name, i.notes, i.size, i.color, i.price, i.links, i.starred,
+            coalesce((select min(position) from gyfte_items where list_id = $1), 0) - 1000 + i.position, $3
+     from gyfte_items i
+     where i.id = any($2::uuid[])
+       and not exists (select 1 from gyfte_items t where t.list_id = $1 and lower(t.name) = lower(i.name))`,
     [listId, ids, actor.id],
   );
-  return rowCount ?? 0;
+  const added = rowCount ?? 0;
+  if (added > 0) await touch(listId);
+  return added;
 }
 
 // ---------------------------------------------------------------- copy forward
@@ -485,7 +508,8 @@ async function mayCopyForward(actor: Actor, list: Pick<ListRow, "id" | "owner_id
 }
 
 /**
- * "Copy to this year": copies chosen gifts from a past (or any earlier) list
+ * "Add to 2026" on a past list (the other end of "Add gifts from 2025"):
+ * copies chosen gifts from a past (or any earlier) list
  * to the same person's current list for that occasion, creating it if
  * there isn't one. Never copies claims; skips gifts already on the target
  * by name; leaves the source unchanged. Owner only, since a new list may be
