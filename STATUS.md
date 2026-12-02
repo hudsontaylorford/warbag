@@ -125,6 +125,8 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### Left to do before the family uses it (Hudson)
 
+Member-experience plan (proposed 2026-12-02, needs Hudson's go per step): `docs/GYFTE-UX-PLAN.md`.
+
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
 2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account". Then, once PR 110 is merged, under **People who haven't joined**: connect Allison and Elliot to the accounts they already have from Mosey (in the picker under "Has an account, not in this family yet"; nothing is emailed), and connect the name-only "Lennox" row to the kid Lennox.
 3. **Check it on your phone in Safari.** The readability and tap-size check ran on 2026-12-01 (22 pages at iPhone size in Chromium, made-up data): all text passes; five kinds of tap target were under 44px and are fixed in PR 109.
