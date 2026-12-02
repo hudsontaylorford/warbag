@@ -2,6 +2,14 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-02 · Gyfte: Manage list (Hudson, plan PR 2)
+
+From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 2). A list showed up to four separate sections under the gifts (Sharing, Add to {year}, List settings, Move to someone else).
+
+- **One closed "Manage list"** under the gifts, the word Family and Mosey already use for organizer tools. Inside, in order: Sharing (change who can see it, the view-only link), Who it's for and date, Add to {year} (past lists), Move to someone else (admins), Delete list.
+- **The "Shared with …" line stays visible** above it, so nobody has to open anything to see who can see the list. Nothing about sharing itself changes.
+- **On your own list a member sees:** Add (with Add several at once), the gifts, Got it, the sharing line and Manage list. Someone else's list looks the same as before; for an admin, Move is inside Manage list.
+
 ## 2026-12-02 · Gyfte: Ask to join emails on approval, and from a name's row (Hudson, plan PR 1)
 
 From the Gyfte member-experience plan (docs/GYFTE-UX-PLAN.md, PR 1). Before this, adding someone who asked sent nothing, so they had to come back to the family link and find their name; and a name with no account had no button at all while the page said to tap one.

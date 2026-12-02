@@ -34,10 +34,10 @@ test("share a list with a group; a shopper claims; the recipient never sees it",
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Leather tote")).toBeVisible();
   await expect(page.getByText("Only you can see this list")).toBeVisible();
-  await page.locator("summary", { hasText: "Sharing" }).click();
+  await page.locator("summary", { hasText: "Manage list" }).click();
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("checkbox", { name: `Fam ${tag}` }).check();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.locator("section", { has: page.getByRole("heading", { name: "Sharing" }) }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Shared with Fam ${tag}`)).toBeVisible();
   await page.getByRole("button", { name: "Make a link" }).click();
   const link = await page.getByLabel("Share link").inputValue();

@@ -16,23 +16,14 @@ function Saved({ ok, pending, message }: { ok?: boolean; pending: boolean; messa
   );
 }
 
-/** Who can see this list, the one-tap suggestion, and the share link. */
+/** Inside Manage list: changing who can see this list, the one-tap suggestion, and the share link. The "Shared with" line sits above Manage list. */
 export function ShareSection({ listId, sharing, siteUrl }: { listId: string; sharing: Sharing; siteUrl: string }) {
   const [editing, setEditing] = useState(false);
   const [suggestState, suggestAction, suggesting] = useActionState(shareLikeLastAction, {});
-  const summary = sharing.shared.map((s) => (s.canEdit ? `${s.name} (can edit)` : s.name)).join(", ");
-
-  const linkCount = sharing.links.length;
   return (
-    <details className="group border-t border-line pt-4">
-      <summary className="flex min-h-11 cursor-pointer flex-col justify-center">
-        <span className="font-semibold">Sharing</span>
-        <span className="text-sm text-soft">
-          {sharing.shared.length > 0 ? `Shared with ${summary}` : "Only you can see this list"}
-          {linkCount > 0 ? " · plus a view-only link" : ""}
-        </span>
-      </summary>
-      <div className="mt-4 flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
+      <h2 className="heading">Sharing</h2>
+      <div className="flex flex-col gap-4">
       {sharing.shared.length > 0 && (
         <p className="text-sm">They can see this list and claim gifts.</p>
       )}
@@ -70,7 +61,7 @@ export function ShareSection({ listId, sharing, siteUrl }: { listId: string; sha
 
       <LinkPart listId={listId} links={sharing.links} siteUrl={siteUrl} />
       </div>
-    </details>
+    </section>
   );
 }
 

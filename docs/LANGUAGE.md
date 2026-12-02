@@ -26,6 +26,7 @@
 | Family | Your group's people and their lists. |
 | I'm getting | Gifts you said you'd get (your claims). |
 | Manage | A closed section for organizer tools (groups, import, kids, family link). |
+| Manage list | The same on a list: sharing, who it's for and date, Add to {year} (past lists), Move to someone else (admins) and Delete, in one closed section. The "Shared with …" line stays above it. |
 | Change parents or delete | Under Your kids: add or remove a kid's parent, or delete a kid with no lists. |
 | Parent without an account | A parent named before they join; the kid shows under them ("No account yet") until they're connected to a real account. |
 | Add a kid | Makes you the kid's parent. Non-admins see "You'll be this kid's parent. Not your kid? Ask an admin to add them." Admins can instead name a parent without an account. |

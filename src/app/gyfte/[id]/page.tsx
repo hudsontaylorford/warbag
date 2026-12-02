@@ -16,6 +16,7 @@ import { ItemRow } from "./ItemRow";
 import { ListSettings } from "./ListSettings";
 import { ShareSection } from "./ShareSection";
 import { sharingFor } from "@/lib/gyfte/sharing";
+import { sharingSummary } from "@/lib/gyfte/sharing-summary";
 import { siteUrl } from "@/lib/site";
 import { moveTargets } from "@/lib/gyfte/move";
 import { showsLinkPictures } from "@/lib/gyfte/pictures";
@@ -67,6 +68,7 @@ export default async function ListPage({
   const sources = canEdit && !list.past ? await reuseSources(actor, list.id) : [];
   // Sharing doesn't change the record, so it stays available on past lists.
   const sharing = canManage ? await sharingFor(actor, list.id) : null;
+  const showCopy = Boolean(copyYear) && !editHistory && list.items.length > 0;
   const years = await yearsOf(actor, list.id);
   const at = years.findIndex((y) => y.current);
   const prev = at > 0 ? years[at - 1] : null;
@@ -154,54 +156,58 @@ export default async function ListPage({
           </details>
         )}
 
-        {copyYear && !editHistory && list.items.length > 0 && (
-          <Section
-            title={`Add to ${copyYear}`}
-            hint={`Adds the gifts you pick to ${list.recipientName}'s ${occasionLabel(list.occasion, `${copyYear}-01-01`)} list (made if needed${list.groupName ? `, in ${list.groupName}` : ""}). Claims aren't copied, gifts already there are skipped, and this list stays as it is.`}
-          >
-            <CheckboxListForm
-              action={copyForwardAction}
-              id={list.id}
-              legend="Gifts to add"
-              options={list.items.map((i) => ({ value: i.id, label: i.receivedAt ? `${i.name} (got it)` : i.name }))}
-              selected={list.items.filter((i) => !i.receivedAt).map((i) => i.id)}
-              submitLabel={`Add to ${copyYear}`}
-            />
-          </Section>
-        )}
+        {sharing && <p className="text-sm text-soft">{sharingSummary(sharing)}</p>}
 
-        {sharing && <ShareSection listId={list.id} sharing={sharing} siteUrl={siteUrl()} />}
-
-        {canEdit && (
-          <details>
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">List settings</summary>
+        {(sharing || canEdit || move || showCopy) && (
+          // One closed section for changing the list, like Manage on Family and in Mosey.
+          <details className="border-t border-line pt-2">
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">Manage list</summary>
             <div className="mt-4 flex flex-col gap-8">
-              <ListSettings
-                listId={list.id}
-                recipientName={list.recipientName}
-                date={list.occasionDate}
-                history={editHistory}
-              />
-              <Section title="Delete list">
-                <ConfirmForm
-                  action={deleteListAction}
-                  id={list.id}
-                  label="Delete"
-                  consequence={`${list.title} and all its gifts will be deleted for everyone. This can't be undone.`}
-                  hidden={hidden}
-                />
-              </Section>
-            </div>
-          </details>
-        )}
-        {move && (
-          <details>
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">Move to someone else</summary>
-            <div className="mt-4 flex flex-col gap-2">
-              <p className="text-sm text-soft">
-                For a list filed under the wrong person. Its gifts, claims and date stay; who can edit it follows the new person.
-              </p>
-              <MoveList listId={list.id} current={move.current} targets={move.targets} />
+              {sharing && <ShareSection listId={list.id} sharing={sharing} siteUrl={siteUrl()} />}
+              {canEdit && (
+                <Section title="Who it's for and date">
+                  <ListSettings
+                    listId={list.id}
+                    recipientName={list.recipientName}
+                    date={list.occasionDate}
+                    history={editHistory}
+                  />
+                </Section>
+              )}
+              {showCopy && (
+                <Section
+                  title={`Add to ${copyYear}`}
+                  hint={`Adds the gifts you pick to ${list.recipientName}'s ${occasionLabel(list.occasion, `${copyYear}-01-01`)} list (made if needed${list.groupName ? `, in ${list.groupName}` : ""}). Claims aren't copied, gifts already there are skipped, and this list stays as it is.`}
+                >
+                  <CheckboxListForm
+                    action={copyForwardAction}
+                    id={list.id}
+                    legend="Gifts to add"
+                    options={list.items.map((i) => ({ value: i.id, label: i.receivedAt ? `${i.name} (got it)` : i.name }))}
+                    selected={list.items.filter((i) => !i.receivedAt).map((i) => i.id)}
+                    submitLabel={`Add to ${copyYear}`}
+                  />
+                </Section>
+              )}
+              {move && (
+                <Section
+                  title="Move to someone else"
+                  hint="For a list filed under the wrong person. Its gifts, claims and date stay; who can edit it follows the new person."
+                >
+                  <MoveList listId={list.id} current={move.current} targets={move.targets} />
+                </Section>
+              )}
+              {canEdit && (
+                <Section title="Delete list">
+                  <ConfirmForm
+                    action={deleteListAction}
+                    id={list.id}
+                    label="Delete"
+                    consequence={`${list.title} and all its gifts will be deleted for everyone. This can't be undone.`}
+                    hidden={hidden}
+                  />
+                </Section>
+              )}
             </div>
           </details>
         )}

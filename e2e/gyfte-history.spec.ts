@@ -25,6 +25,7 @@ test("a past list is read-only, Edit history allows changes, Add to this year ca
   await page.getByRole("link", { name: "Done" }).click();
   await expect(page.getByLabel("Add a gift")).toHaveCount(0);
 
+  await page.locator("summary", { hasText: "Manage list" }).click();
   await page.getByRole("button", { name: /^Add to \d{4}$/ }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^${kid} · Birthday \\d{4}$`) })).not.toHaveText(`${kid} · Birthday 2024`);
   await expect(page.getByText("Wooden blocks")).toBeVisible();
