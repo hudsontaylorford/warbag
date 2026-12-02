@@ -25,7 +25,7 @@ export function NewListForm({ myName, myBirthday }: { myName: string; myBirthday
         ]}
       />
       <Field
-        key={forWhom}
+        key={`name-${forWhom}`}
         label={forWhom === "me" ? "Your name" : "Their name"}
         name="recipientName"
         defaultValue={forWhom === "me" ? myName : ""}
@@ -46,7 +46,7 @@ export function NewListForm({ myName, myBirthday }: { myName: string; myBirthday
       />
       {occasion === "birthday" && (
         <Field
-          key={forWhom}
+          key={`date-${forWhom}`}
           label="Birthday"
           name="date"
           type="date"
