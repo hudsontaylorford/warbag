@@ -516,9 +516,10 @@ export async function copyForward(
     const owner = key ? actor : { id: from.owner_id, isAdmin: false };
     listId = (
       await pool.query<{ id: string }>(
-        `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date, claims_mode, group_id)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [owner.id, from.recipient_user_id, from.recipient_name, from.occasion, date, from.claims_mode, from.group_id],
+        // A new list is Anonymous like every new list, whatever the old one was saved as.
+        `insert into gyfte_lists (owner_id, recipient_user_id, recipient_name, occasion, occasion_date, group_id)
+         values ($1, $2, $3, $4, $5, $6) returning id`,
+        [owner.id, from.recipient_user_id, from.recipient_name, from.occasion, date, from.group_id],
       )
     ).rows[0].id;
     // Same group as before, and for kids, the same parents.
