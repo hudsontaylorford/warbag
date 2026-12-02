@@ -11,6 +11,14 @@ From the Gyfte member-experience plan (docs/GYFTE-UX-PLAN.md, PR 1). Before this
 - **Adding such a request connects them** to everything under that name (Connect, 2026-12-01: kids as their parent, the name's lists become theirs), in one step. The admin sees "Asked as Allison. Add connects them to Eleanor and Genevieve (as their parent) and Allison's list from 2025." before tapping Add. Never a second account: if someone of that name has an account under another email, Add is refused with that email shown and the request stays.
 - **Wording:** the family link says "Find your name. Tap This is me and we'll email you a sign-in link. Not there yet? Ask to join." After asking: "Request sent. We'll email you when you're in."
 
+## 2026-12-02 · Gyfte: one way to reuse last year's gifts (Hudson)
+
+From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 6). Replaces "A new list can bring forward the last list's unreceived items" (2026-11-21) and renames "Copy to this year" (Gyfte history).
+
+- **On a current list: "Add gifts from 2025"**, any time, not only on an empty list. Pick the year when there are several (newest first; the same person's earlier lists, any occasion, the same owner, or for a kid any of the kid's lists). Gifts not got yet are ticked, ones they got are offered unticked, and gifts already on the list by name aren't offered or added twice. It's folded, and open by itself on an empty list.
+- **On a past list: "Add to 2026"**, the same words from the other end (was "Copy to 2026"). Its rules are unchanged: owner or co-parent, the list is made if needed, claims aren't copied.
+- Added gifts go above what's there. Claims and Got it are never copied. **Edit history** is unchanged: it fixes the record, it isn't reuse.
+
 ## 2026-12-01 · Accounts: a trip guest can save their place with an email (Hudson)
 
 Asked from the Mosey chat. Built in a PR to hold until after the trial; Hudson merged it the same day. The trial uses Ask to join, so its guests have accounts and never see this.

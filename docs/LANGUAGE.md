@@ -32,6 +32,7 @@
 | Move to someone else | On a list, admins only: give the list (gifts, claims, date) to another person, kid or name. |
 | I'll get this / You're getting this / Claimed by … | The claim button, your own claim (with Undo), and someone else's claim. Never shown to the person the list is for. |
 | Got it | A gift the person received; on a list they sit in the "Got it" tray. |
+| Add gifts from 2025 / Add to 2026 | Reusing gifts across years, from either end: on a current list, pick gifts from an earlier one; on a past list, add its gifts to this year's. (Replaces "Bring forward" and "Copy to".) |
 | Show pictures from links | An Account setting, off by default: a small picture from each gift's shop page. |
 
 ## Mosey plan words

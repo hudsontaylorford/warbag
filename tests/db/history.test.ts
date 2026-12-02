@@ -5,7 +5,7 @@ import {
   AccessDenied,
   addItem,
   addItems,
-  bringForward,
+  addFromEarlier,
   copyForward,
   createList,
   deleteItem,
@@ -73,10 +73,10 @@ describeDb("history is read-only, copy to this year", () => {
     expect((await getList(molly, id)).items).toEqual([]);
   });
 
-  it("won't bring gifts forward into a past list", async () => {
-    await pastList();
+  it("won't add earlier gifts into a past list", async () => {
+    const { id } = await pastList();
     const older = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2025-12-25" });
-    await expect(bringForward(molly, older, [])).rejects.toBeInstanceOf(InputError);
+    await expect(addFromEarlier(molly, older, id, [])).rejects.toBeInstanceOf(InputError);
   });
 
   it("copies chosen gifts to this year's list, creating it, without claims, leaving the old list alone", async () => {

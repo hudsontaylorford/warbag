@@ -9,7 +9,7 @@ import {
   addItem,
   addItems,
   copyForward,
-  bringForward,
+  addFromEarlier,
   createList,
   deleteItem,
   deleteList,
@@ -81,10 +81,11 @@ export async function deleteItemAction(_: FormState, form: FormData): Promise<Fo
   });
 }
 
-export async function bringForwardAction(_: FormState, form: FormData): Promise<FormState> {
+/** "Add gifts from 2025" on a current list. */
+export async function addFromEarlierAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    const n = await bringForward(actor, text(form, "id"), form.getAll("value").map(String));
-    return n === 1 ? "Brought 1 gift forward" : `Brought ${n} gifts forward`;
+    const n = await addFromEarlier(actor, text(form, "id"), text(form, "from"), form.getAll("value").map(String));
+    return n === 0 ? "Nothing added: those are already here" : n === 1 ? "Added 1 gift" : `Added ${n} gifts`;
   });
 }
 
