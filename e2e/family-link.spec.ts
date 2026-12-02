@@ -64,8 +64,8 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
 
 test("family link: Ask to join from a name that hasn't joined; approving connects and emails them", async ({ page, browser }) => {
   const tag = randomUUID().slice(0, 6);
-  const avery = `avery-${tag}@example.test`;
-  const name = `Avery ${tag}`;
+  const robin = `robin-${tag}@example.test`;
+  const name = `Robin ${tag}`; // not a name the import test's sheet uses
 
   await signIn(page, OWNER);
   await page.goto("/gyfte");
@@ -76,7 +76,7 @@ test("family link: Ask to join from a name that hasn't joined; approving connect
   await expect(page.getByRole("heading", { name: `Fam ${tag}` })).toBeVisible();
   const groupUrl = page.url();
 
-  // A list from the import, under just a name (Avery hasn't joined).
+  // A list from the import, under just a name (Robin hasn't joined).
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
   await db.query(
@@ -91,14 +91,14 @@ test("family link: Ask to join from a name that hasn't joined; approving connect
   await page.getByRole("button", { name: "Make a family link" }).click();
   const link = await page.getByLabel("Family link").inputValue();
 
-  // Signed out: Avery's row offers Ask to join, which opens the form with the name filled in.
+  // Signed out: Robin's row offers Ask to join, which opens the form with the name filled in.
   const phone = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await phone.goto(link);
   await expect(phone.getByText("Not there yet?")).toBeVisible();
   const row = phone.getByRole("listitem").filter({ hasText: name });
   await row.getByRole("link", { name: "Ask to join" }).click();
   await expect(phone.getByLabel("Your name")).toHaveValue(name);
-  await phone.getByLabel("Your email").fill(avery);
+  await phone.getByLabel("Your email").fill(robin);
   await phone.getByRole("button", { name: "Send request" }).click();
   await expect(phone.getByText("We'll email you when you're in.")).toBeVisible();
 
@@ -108,10 +108,10 @@ test("family link: Ask to join from a name that hasn't joined; approving connect
   await expect(page.getByText(new RegExp(`Asked as ${name}\\. Add connects them to ${name}'s list from \\d{4}\\.`))).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`${name} is in. We emailed them a sign-in link.`)).toBeVisible();
-  await expect.poll(() => sentTo(avery).length).toBe(1);
+  await expect.poll(() => sentTo(robin).length).toBe(1);
 
-  // Tapping it signs them in to the family, with Avery's list now theirs.
-  const url = sentTo(avery)[0].text.match(/https?:\/\/\S+/)![0];
+  // Tapping it signs them in to the family, with Robin's list now theirs.
+  const url = sentTo(robin)[0].text.match(/https?:\/\/\S+/)![0];
   await phone.goto(url);
   await expect(phone).toHaveURL(/\/gyfte\/groups\//);
   await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText(name);
