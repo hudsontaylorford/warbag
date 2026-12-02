@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-02 · Gyfte: Ask to join emails on approval, and from a name's row (Hudson, plan PR 1)
+
+From the Gyfte member-experience plan (docs/GYFTE-UX-PLAN.md, PR 1). Before this, adding someone who asked sent nothing, so they had to come back to the family link and find their name; and a name with no account had no button at all while the page said to tap one.
+
+- **Adding a request emails them** the This-is-me sign-in link (same email, same one-hour link), as Mosey's approval already does. The request is taken off the queue first, so a double tap or two admins at once sends one email; the second gets "That request was already answered." If adding fails, the request goes back and nothing changes. The email isn't held back by This is me's limits but counts toward them.
+- **"Ask to join" beside every name that hasn't joined** on the family link (a parent without an account, or lists under just a name; never kids or joint lists). It opens the form with the name filled in. The request remembers the row only if that name is still someone who hasn't joined.
+- **Adding such a request connects them** to everything under that name (Connect, 2026-12-01: kids as their parent, the name's lists become theirs), in one step. The admin sees "Asked as Allison. Add connects them to Eleanor and Genevieve (as their parent) and Allison's list from 2025." before tapping Add. Never a second account: if someone of that name has an account under another email, Add is refused with that email shown and the request stays.
+- **Wording:** the family link says "Find your name. Tap This is me and we'll email you a sign-in link. Not there yet? Ask to join." After asking: "Request sent. We'll email you when you're in."
+
 ## 2026-12-02 · Gyfte: one way to reuse last year's gifts (Hudson)
 
 From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 6). Replaces "A new list can bring forward the last list's unreceived items" (2026-11-21) and renames "Copy to this year" (Gyfte history).

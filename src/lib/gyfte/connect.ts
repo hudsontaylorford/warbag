@@ -46,6 +46,41 @@ export async function nameOnlyLists(actor: Actor, groupId: string): Promise<Name
 }
 
 /**
+ * The name as the family has it, if someone under it hasn't joined yet (a
+ * parent without an account, or lists under just that name), else null. For
+ * "Ask to join" on a family link row; the link already shows these names.
+ */
+export async function pendingNameIn(groupId: string, name: string): Promise<string | null> {
+  const clean = name.trim();
+  if (!clean || !UUID.test(groupId)) return null;
+  const { rows } = await pool.query<{ name: string }>(
+    `select name from gyfte_placeholder_parents where group_id = $1 and lower(name) = lower($2)
+     union all
+     select l.recipient_name from gyfte_lists l where l.group_id = $1 and lower(l.recipient_name) = lower($2) and ${NAME_ONLY}
+     limit 1`,
+    [groupId, clean],
+  );
+  return rows[0]?.name ?? null;
+}
+
+/** What a pending person has, for showing an admin what approving would connect. */
+export async function pendingSummary(groupId: string, name: string): Promise<{ kids: string[]; years: string[] }> {
+  const kids = await pool.query<{ name: string }>(
+    `select k.name from gyfte_placeholder_parents p
+     join gyfte_kid_placeholder_parents kp on kp.placeholder_id = p.id
+     join gyfte_kids k on k.id = kp.kid_id
+     where p.group_id = $1 and lower(p.name) = lower($2) order by lower(k.name)`,
+    [groupId, name],
+  );
+  const years = await pool.query<{ year: string }>(
+    `select distinct to_char(l.occasion_date, 'YYYY') as year from gyfte_lists l
+     where l.group_id = $1 and lower(l.recipient_name) = lower($2) and ${NAME_ONLY} order by 1`,
+    [groupId, name],
+  );
+  return { kids: kids.rows.map((r) => r.name), years: years.rows.map((r) => r.year) };
+}
+
+/**
  * Connects every name-only list for `name` in this group to a member: they
  * become its owner and the person it's for, as if the import had matched
  * them. The same as connecting the pending person to a member (a parent

@@ -26,12 +26,14 @@ export default async function FamilyLinkPage({
 }: {
   params: Promise<{ token: string }>;
   /** from: the list they opened before coming back here, so sign-in can return to it. */
-  searchParams: Promise<{ year?: string; from?: string }>;
+  /** ask: "Ask to join" from a row, with that name filled in. */
+  searchParams: Promise<{ year?: string; from?: string; ask?: string }>;
 }) {
   const { token } = await params;
   const sp = await searchParams;
   const wantYear = sp.year;
   const from = typeof sp.from === "string" ? sp.from : undefined;
+  const ask = typeof sp.ask === "string" && sp.ask.trim() ? sp.ask.trim().slice(0, 80) : undefined;
   const actor = await currentActor();
   if (actor) {
     const groupId = await memberGroupIdForLink(actor, token);
@@ -41,7 +43,15 @@ export default async function FamilyLinkPage({
   if (!page) notFound();
   const thisYear = page.year === page.years[page.years.length - 1];
 
-  const Row = ({ r }: { r: GroupRowView }) => (
+  // Someone named on the family link who hasn't joined (a parent without an account, or lists under just a name).
+  const askHref = (name: string) => {
+    const q = new URLSearchParams();
+    if (wantYear) q.set("year", wantYear);
+    q.set("ask", name);
+    return `/j/${token}?${q.toString()}#ask`;
+  };
+
+  const Row = ({ r, canAsk = false }: { r: GroupRowView; canAsk?: boolean }) => (
     <li className={`flex min-h-14 items-center justify-between gap-4 py-2 ${r.nested ? "pl-6" : ""}`}>
       {r.list || r.latest ? (
         <Link
@@ -71,6 +81,14 @@ export default async function FamilyLinkPage({
         </div>
       )}
       {r.userId && thisYear && <ThisIsMe token={token} userId={r.userId} from={from} />}
+      {canAsk && thisYear && !r.userId && !r.kidId && !r.joint && (
+        <Link
+          href={askHref(r.name)}
+          className="min-h-11 shrink-0 content-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          Ask to join
+        </Link>
+      )}
     </li>
   );
 
@@ -83,7 +101,8 @@ export default async function FamilyLinkPage({
         </p>
         <h1 className="mt-1 title break-words">{page.name}</h1>
         <p className="mt-2 text-soft">
-          Find your name and tap <span className="font-semibold text-ink">This is me</span>. We&apos;ll email you a sign-in link.
+          Find your name. Tap <span className="font-semibold text-ink">This is me</span> and we&apos;ll email you a sign-in link. Not there
+          yet? <span className="font-semibold text-ink">Ask to join</span>.
         </p>
       </div>
 
@@ -105,7 +124,7 @@ export default async function FamilyLinkPage({
         <h2 className="heading">Christmas</h2>
         <ul className="divide-y divide-line border-y border-line">
           {page.christmas.map((r) => (
-            <Row key={`${r.userId ?? r.name}-${r.list?.id ?? "none"}`} r={r} />
+            <Row key={`${r.userId ?? r.name}-${r.list?.id ?? "none"}`} r={r} canAsk />
           ))}
         </ul>
       </section>
@@ -121,7 +140,7 @@ export default async function FamilyLinkPage({
         </section>
       )}
 
-      <AskToJoin token={token} />
+      <AskToJoin key={ask ?? ""} token={token} forName={ask} />
     </main>
   );
 }

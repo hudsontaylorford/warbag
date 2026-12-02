@@ -29,6 +29,7 @@ export async function askToJoinAction(_: FormState, form: FormData): Promise<For
     await requestToJoin(String(form.get("token") ?? ""), {
       name: String(form.get("name") ?? ""),
       email: String(form.get("email") ?? ""),
+      forName: String(form.get("forName") ?? "") || undefined,
     });
     return { ok: true };
   } catch (err) {
