@@ -182,7 +182,6 @@ export default async function ListPage({
                 listId={list.id}
                 recipientName={list.recipientName}
                 date={list.occasionDate}
-                claimsMode={list.claimsMode}
                 history={editHistory}
               />
               <Section title="Delete list">
