@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +8,9 @@ import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
 
 type Step = "email" | "code";
+
+/** Nothing to subscribe to: useSyncExternalStore just tells the page from the server render apart. */
+const noSubscribe = () => () => {};
 
 export function SignInForm({ next }: { next: string }) {
   const router = useRouter();
@@ -20,8 +23,7 @@ export function SignInForm({ next }: { next: string }) {
   // Until the page's scripts run, a tap on Send code would submit the form the
   // browser's way: the page reloads with the email in its address and no code
   // is sent. So Send code waits until the form can handle it.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const ready = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   // A dropped connection throws instead of returning an error: say so and let them try again.
   const OFFLINE = "Couldn't reach warbag. Check your connection and try again.";
