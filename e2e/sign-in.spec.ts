@@ -39,3 +39,25 @@ test("the owner signs in with a code, and signs out", async ({ page }) => {
   await page.goto("/home");
   await expect(page).toHaveURL(/\/sign-in/);
 });
+
+test("Send a new code: the newest code signs in; a dropped connection can be retried", async ({ page }) => {
+  await page.goto("/sign-in");
+  // The first try never reaches the server.
+  await page.route("**/api/auth/email-otp/send-verification-otp", (route) => route.abort(), { times: 1 });
+  await page.getByLabel("Email").fill(OWNER);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText("Couldn't reach warbag. Check your connection and try again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send code" })).toBeEnabled();
+
+  await requestCode(page, OWNER);
+  const first = await latestCode(OWNER);
+  const before = sentTo(OWNER).length;
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.getByText("New code sent. Use the newest email.")).toBeVisible();
+  await expect.poll(() => sentTo(OWNER).length).toBe(before + 1);
+  const second = await latestCode(OWNER);
+  expect(second).not.toBe(first);
+  await page.getByLabel("Code").fill(second);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/sign-in/);
+});

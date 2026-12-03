@@ -2,6 +2,14 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Getting in: "Check your email" and "Send a new code" (Hudson, from WRB-20261202-01)
+
+From ChatGPT's Gyfte audit, checked against main. Hudson picked: keep today's gift row (Quiet shop stays), a focused step after This is me, and rounds 1 to 5.
+
+- **After "This is me"** the family link becomes one step, "Check your email": we sent {name} a sign-in link, open it on this phone, it works once for an hour, check spam; **Send it again** (same limits as This is me) and "Not {name}? Back to the names". It never shows their email address, since anyone can tap any name. Before, a small line replaced the button inside the row.
+- **Sign-in code page:** **Send a new code** beside "Use a different email", so a new code is one tap. A dropped connection now says "Couldn't reach warbag. Check your connection and try again." instead of leaving the button on "Sending…".
+- **Not taken from the audit (for now):** a full-width claim button, unboxed price and plain "Claimed" (Hudson kept Quiet shop); editing in a sheet, bottom tabs, formatted emails and token changes are warbag-wide decisions, held until after the Mosey trial.
+
 ## 2026-12-03 · Gyfte: a gift's form is Name, Link, Notes (Hudson, plan PR 4)
 
 From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 4). Editing a gift (More) showed six fields before Notes: Name, Size, Color, Price, Link, Notes.
