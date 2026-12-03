@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Gyfte: one tap per person, Past years (Hudson, plan PR 5)
+
+From docs/GYFTE-UX-PLAN.md, PR 5, picked as round 2 of the audit work.
+
+- **Each row on the family page is one link and at most one button.** A row without a list this year links once (the name, with "2025 list ›" under it); before, the name and "2025 list ›" were two links to the same list. You and your kids get **Start my list** / **Start list** as the one button.
+- **Statuses are never inside a link.** "No account yet" sits as plain text (before: "No account yet · 2025 list ›" was one link).
+- **Someone else's empty list** reads "No gifts yet" and isn't a link. Your own, your kids' and joint lists still open at "0 gifts ›" so you can add to them; admins can open any.
+- **Years:** this year, plus one closed **Past years** with the rest, on the family page and the family link (one shared `Years`, rules in `yearsView`). A past year you're looking at shows beside this year. With two earlier years or fewer they just show as links, since folding one year only adds a tap.
+- "Start a joint list" and "Add a kid" were already together under Manage → Kids, so they didn't move. "No account yet" keeps its recorded wording (LANGUAGE) rather than the plan's "Not joined yet".
 ## 2026-12-03 · Getting in: "Check your email" and "Send a new code" (Hudson, from WRB-20261202-01)
 
 From ChatGPT's Gyfte audit, checked against main. Hudson picked: keep today's gift row (Quiet shop stays), a focused step after This is me, and rounds 1 to 5.

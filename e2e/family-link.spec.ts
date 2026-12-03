@@ -64,6 +64,14 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   await again.goto(url);
   await expect(again).not.toHaveURL(/\/gyfte\/groups\//);
 
+  // Molly starts her list. Empty, it isn't a link for anyone else: it says "No gifts yet".
+  await phone.getByRole("button", { name: "Start my list" }).click();
+  await expect(phone.getByLabel("Add a gift")).toBeVisible();
+  await again.goto(link);
+  const mollyRow = again.getByRole("listitem").filter({ hasText: "Molly" });
+  await expect(mollyRow).toContainText("No gifts yet");
+  await expect(mollyRow.getByRole("link")).toHaveCount(0);
+
   // Turned off, the family link stops working.
   await page.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByRole("button", { name: "Make a family link" })).toBeVisible();
