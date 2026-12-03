@@ -58,7 +58,7 @@ export default async function SharedListPage({ params }: { params: Promise<{ tok
           })}
         </ul>
       ) : (
-        <p className="text-soft">No gifts on this list yet.</p>
+        <p className="text-soft">No gifts yet.</p>
       )}
       <p className="text-sm text-soft">
         Family can{" "}

@@ -224,7 +224,7 @@ function EditItem({
 
           <input type="hidden" name="received" value={String(!received)} />
           <Button type="submit" variant="quiet" disabled={gotPending}>
-            {received ? "Move back to the list" : "Got it"}
+            {received ? "Undo Got it" : "Got it"}
           </Button>
         </form>
         {!confirmDelete ? (

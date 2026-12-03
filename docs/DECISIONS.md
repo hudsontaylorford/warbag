@@ -2,6 +2,12 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Gyfte: words (Hudson, plan PR 7)
+
+- **Undo Got it** replaces "Move back to the list" on a received gift. Not a bare "Undo": it sits beside Delete in the gift's More panel, where "Undo" alone doesn't say what it undoes.
+- **"No gifts yet."** for an empty list everywhere (list page, family link, view-only link), matching the family rows. Was "No gifts on this list yet."
+- The rest of PR 7 was already true: the tray reads "Got it (3)", statuses are outside links (PR 5), and Gyfte's buttons already use Add, Save, Undo and Delete with no other verbs for the same actions.
+
 ## 2026-12-03 · Getting in: "Check your email" and "Send a new code" (Hudson, from WRB-20261202-01)
 
 From ChatGPT's Gyfte audit, checked against main. Hudson picked: keep today's gift row (Quiet shop stays), a focused step after This is me, and rounds 1 to 5.

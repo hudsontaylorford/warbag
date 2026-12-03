@@ -45,7 +45,7 @@ export default async function FamilyLinkListPage({ params }: { params: Promise<{
           })}
         </ul>
       ) : (
-        <p className="text-soft">No gifts on this list yet.</p>
+        <p className="text-soft">No gifts yet.</p>
       )}
       <p className="text-sm text-soft">
         To claim a gift,{" "}

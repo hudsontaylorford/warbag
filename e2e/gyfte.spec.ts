@@ -57,6 +57,15 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await shaverRow.getByRole("button", { name: "More" }).click();
   await shaverRow.getByRole("button", { name: "Got it" }).click();
   await expect(page.getByText("Got it (1)")).toBeVisible();
+  // Undo Got it puts it back on the list.
+  await page.getByText("Got it (1)").click();
+  const got = page.getByRole("listitem").filter({ hasText: "Wool Throw Blanket" });
+  await got.getByRole("button", { name: "More" }).click();
+  await got.getByRole("button", { name: "Undo Got it" }).click();
+  await expect(page.getByText("Got it (1)")).toHaveCount(0);
+  await shaverRow.getByRole("button", { name: "More" }).click();
+  await shaverRow.getByRole("button", { name: "Got it" }).click();
+  await expect(page.getByText("Got it (1)")).toBeVisible();
 
   // Delete the socks in two taps.
   await socks.getByRole("button", { name: "More" }).click();
