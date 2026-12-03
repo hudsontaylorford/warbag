@@ -131,11 +131,18 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 ### Left to do before the family uses it (Hudson)
 
-Member-experience plan: `docs/GYFTE-UX-PLAN.md`. Done 2026-12-02: claims are Anonymous on every list, with no per-list choice (PR 121); "Add gifts from 2025" / "Add to 2026" (PR 122). Left: PR 1 (Gyfte chat), PRs 2, 4, 5, 7 (each needs Hudson's go), and the production count of lists saved as Named or Off.
+Member-experience plan: `docs/GYFTE-UX-PLAN.md`. All of it is live except L3 ("Send sign-in emails", at invite time): PR 1 (123), PR 2 (125), PR 3 (121), PR 4 (127), PR 5 (129), PR 6 (122), PR 7 (131). Also live 2026-12-03 from the audit (WRB-20261202-01): "Check your email" after This is me and "Send a new code" (PR 128), 48px claim states read out to screen readers (PR 130), and sign-in that waits for the page (PR 132). Still open: the production count of lists saved as Named or Off.
 
 1. **Look at the new gift rows on your phone** and try "Show pictures from links" on your own lists (Account). Mockups and screenshots, made-up data: project files `gyfte-review-fixes-2026-12-01/` (also sent with WRB-20261130-03).
 2. **Fix the kids imported under you** (PR 96 is live, merged 2026-12-01): for Eleanor and Genevieve, add Allison and Elliot as parents without an account, then "Remove yourself as parent" (you keep their lists until one of them joins). Add Lennox under Bethany with "Under a parent without an account". Then, once PR 110 is merged, under **People who haven't joined**: connect Allison and Elliot to the accounts they already have from Mosey (in the picker under "Has an account, not in this family yet"; nothing is emailed), and connect the name-only "Lennox" row to the kid Lennox.
-3. **Check it on your phone in Safari.** The readability and tap-size check ran on 2026-12-01 (22 pages at iPhone size in Chromium, made-up data): all text passes; five kinds of tap target were under 44px and are fixed in PR 109.
+3. **Check it on your phone in Safari** (Hudson, 2026-12-03: "the iPhone steps need to be done later"). Nothing from PRs 121 to 132 has been tried on a real iPhone; automated tests only emulate one in Chromium. Steps, each with a check:
+   1. **Sign in, slow and fast.** Signed out, open warbag.rodeo/sign-in, type your email straight away and tap Send code. You should land on the code step, and the address bar should never show your email. Tap **Send a new code**: "New code sent" shows and only the newest code works.
+   2. **This is me.** Signed out, open the family link, tap This is me on your own name. You should see **Check your email** (your address isn't shown). Open the email in Mail, tap the link, and you should land on the family page in Safari. Try it once from the Gmail app too: note whether the link opens in Gmail's own browser.
+   3. **Family page.** Each person is one tap; your row says Start my list if you have none; "No account yet" isn't a link; someone else's empty list reads "No gifts yet"; earlier years are under Past years (only once there are more than two).
+   4. **A gift.** On your list, More: Name, Link, Notes, with Size, color, price folded (open by itself when one is filled). Save keeps everything. Got it, then **Undo Got it**.
+   5. **Claim.** On someone else's list: I'll get this, then You're getting this with Undo; the row shouldn't jump.
+   6. **VoiceOver** (Settings, Accessibility, VoiceOver): claim a gift and add one; it should say "You're getting …" and "Gift added."
+   Earlier check (2026-12-01, 22 pages at iPhone size in Chromium, made-up data): all text passes; five kinds of tap target under 44px were fixed in PR 109.
 4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then connect any name-only lists under "People who haven't joined".
 5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.
 
