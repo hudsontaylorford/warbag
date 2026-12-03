@@ -14,6 +14,7 @@ import { ConfirmForm } from "@/components/ui/forms";
 import { deleteSampleAction } from "../../actions";
 import { StartMyList } from "./StartMyList";
 import { GyfteNav } from "../../GyfteNav";
+import { Years } from "../../Years";
 import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
 import { accountsOutside, pendingPeople } from "@/lib/gyfte/connect";
@@ -59,60 +60,78 @@ export default async function GroupPage({
   const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
   const members = page.christmas.filter((r) => r.userId).map((r) => ({ id: r.userId!, name: r.name }));
 
-  const Row = ({ r }: { r: GroupRowView }) =>
-    r.list ? (
-      <li>
-        <Link
-          href={`/gyfte/${r.list.id}${keep({})}`}
-          className={`${rowCls} ${r.nested ? "pl-6" : ""} hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
-        >
-          <span className={r.nested ? "" : "font-semibold"}>
-            {r.nested && <span aria-hidden className="text-soft">↳ </span>}
-            {r.name}
-            {r.isYou && <span className="font-normal text-soft"> (you)</span>}
-          </span>
-          <span className="shrink-0 text-accent">
-            {giftTotals(r.list.gifts, r.list.got).gifts}
-            {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
-          </span>
-        </Link>
-      </li>
-    ) : (
-    <li className={`${rowCls} ${r.nested ? "pl-6" : ""}`}>
-      <span className={r.nested ? "" : "font-semibold"}>
-        {r.nested && <span aria-hidden className="text-soft">↳ </span>}
-        {r.latest ? (
+  const nameCls = (r: GroupRowView) => (r.nested ? "" : "font-semibold");
+  const Name = ({ r }: { r: GroupRowView }) => (
+    <span className={`break-words ${nameCls(r)}`}>
+      {r.nested && <span aria-hidden className="text-soft">↳ </span>}
+      {r.name}
+      {r.isYou && <span className="font-normal text-soft"> (you)</span>}
+    </span>
+  );
+
+  /**
+   * One link per row (the name, with a quiet line under it) and at most one
+   * button, picked by the row's state. Statuses are never inside a link.
+   */
+  const Row = ({ r }: { r: GroupRowView }) => {
+    if (r.list) {
+      const total = r.list.gifts + r.list.got;
+      // Someone else's empty list: nothing to see there yet, so not a link.
+      const opens = total > 0 || r.isYou || r.canStart || r.joint || actor.isAdmin;
+      if (!opens) {
+        return (
+          <li className={`${rowCls} ${r.nested ? "pl-6" : ""}`}>
+            <Name r={r} />
+            <span className="shrink-0 text-sm text-soft">No gifts yet</span>
+          </li>
+        );
+      }
+      return (
+        <li>
           <Link
-            href={`/gyfte/${r.latest.id}${keep({})}`}
-            className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            href={`/gyfte/${r.list.id}${keep({})}`}
+            className={`${rowCls} ${r.nested ? "pl-6" : ""} hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
           >
-            {r.name}
+            <Name r={r} />
+            <span className="shrink-0 text-accent">
+              {giftTotals(r.list.gifts, r.list.got).gifts}
+              {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
+            </span>
           </Link>
-        ) : (
-          r.name
-        )}
-        {r.isYou && <span className="font-normal text-soft"> (you)</span>}
-      </span>
-      {r.isYou && !previewName && thisYearIsCurrent ? (
+        </li>
+      );
+    }
+
+    const action =
+      r.isYou && !previewName && thisYearIsCurrent ? (
         <StartMyList groupId={page.id} year={page.year} />
       ) : r.kidId && r.canStart && !previewName && thisYearIsCurrent ? (
         <StartKidList groupId={page.id} kidIds={[r.kidId]} year={page.year} />
-      ) : r.placeholder && r.latest ? (
-        <Link href={`/gyfte/${r.latest.id}${keep({})}`} className="min-h-11 shrink-0 content-center text-sm text-accent underline-offset-4 hover:underline">
-          <span className="text-soft">No account yet · </span>
-          {r.latest.year} list ›
-        </Link>
-      ) : r.placeholder ? (
-        <span className="text-sm text-soft">No account yet</span>
-      ) : r.latest ? (
-        <Link href={`/gyfte/${r.latest.id}${keep({})}`} className="min-h-11 shrink-0 content-center text-sm text-accent underline-offset-4 hover:underline">
-          {r.latest.year} list ›
-        </Link>
-      ) : (
-        <span className="text-sm text-soft">No list yet</span>
-      )}
-    </li>
-  );
+      ) : null;
+    const status = r.placeholder ? "No account yet" : "No list yet";
+
+    return (
+      <li className={`${rowCls} ${r.nested ? "pl-6" : ""}`}>
+        {r.latest ? (
+          <Link
+            href={`/gyfte/${r.latest.id}${keep({})}`}
+            className="group flex min-h-11 min-w-0 flex-col justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="underline-offset-4 group-hover:underline">
+              <Name r={r} />
+            </span>
+            <span className="text-sm text-accent">{r.latest.year} list ›</span>
+          </Link>
+        ) : (
+          <span className="flex min-w-0 flex-col">
+            <Name r={r} />
+            {!action && <span className="text-sm text-soft">{status}</span>}
+          </span>
+        )}
+        {action ?? (r.latest && r.placeholder ? <span className="shrink-0 text-sm text-soft">{status}</span> : null)}
+      </li>
+    );
+  };
 
   return (
     <>
@@ -131,21 +150,7 @@ export default async function GroupPage({
           </p>
         )}
 
-        {page.years.length > 1 && (
-        <nav aria-label="Years" className="flex flex-wrap gap-x-4 gap-y-1">
-          {page.years.map((y) =>
-            y === page.year ? (
-              <span key={y} aria-current="page" className="min-h-11 content-center font-semibold">
-                {y}
-              </span>
-            ) : (
-              <Link key={y} href={`/gyfte/groups/${page.id}${keep({ year: y })}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
-                {y}
-              </Link>
-            ),
-          )}
-        </nav>
-        )}
+        <Years years={page.years} year={page.year} href={(y) => `/gyfte/groups/${page.id}${keep({ year: y })}`} />
 
         <section className="flex flex-col gap-2">
           <h2 className="heading">Christmas</h2>

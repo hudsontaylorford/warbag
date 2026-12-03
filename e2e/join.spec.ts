@@ -42,6 +42,6 @@ test("ask to join from a family link; the admin adds them and they get a sign-in
   await phone.reload();
   const me = phone.getByRole("listitem").filter({ hasText: "Avery" });
   await me.getByRole("button", { name: "This is me" }).click();
-  await expect(phone.getByText("We emailed Avery a sign-in link.")).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(2);
 });

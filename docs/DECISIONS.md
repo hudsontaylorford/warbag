@@ -8,6 +8,22 @@ Round 3 of the audit work. Quiet shop's look is unchanged (Hudson kept today's r
 
 - **"I'll get this", "You're getting this" and "Claimed" are 48px tall** (were 44px), so the row keeps its height when the state changes. "New list" on My list is 48px too.
 - **Said once the server confirms, never before:** a screen reader hears "You're getting {gift}." after a claim, "Undone. {gift} is open again." after Undo, and "Gift added." after Add. Sighted people already see the change. No dialog, no confetti, no animation.
+## 2026-12-03 · Gyfte: one tap per person, Past years (Hudson, plan PR 5)
+
+From docs/GYFTE-UX-PLAN.md, PR 5, picked as round 2 of the audit work.
+
+- **Each row on the family page is one link and at most one button.** A row without a list this year links once (the name, with "2025 list ›" under it); before, the name and "2025 list ›" were two links to the same list. You and your kids get **Start my list** / **Start list** as the one button.
+- **Statuses are never inside a link.** "No account yet" sits as plain text (before: "No account yet · 2025 list ›" was one link).
+- **Someone else's empty list** reads "No gifts yet" and isn't a link. Your own, your kids' and joint lists still open at "0 gifts ›" so you can add to them; admins can open any.
+- **Years:** this year, plus one closed **Past years** with the rest, on the family page and the family link (one shared `Years`, rules in `yearsView`). A past year you're looking at shows beside this year. With two earlier years or fewer they just show as links, since folding one year only adds a tap.
+- "Start a joint list" and "Add a kid" were already together under Manage → Kids, so they didn't move. "No account yet" keeps its recorded wording (LANGUAGE) rather than the plan's "Not joined yet".
+## 2026-12-03 · Getting in: "Check your email" and "Send a new code" (Hudson, from WRB-20261202-01)
+
+From ChatGPT's Gyfte audit, checked against main. Hudson picked: keep today's gift row (Quiet shop stays), a focused step after This is me, and rounds 1 to 5.
+
+- **After "This is me"** the family link becomes one step, "Check your email": we sent {name} a sign-in link, open it on this phone, it works once for an hour, check spam; **Send it again** (same limits as This is me) and "Not {name}? Back to the names". It never shows their email address, since anyone can tap any name. Before, a small line replaced the button inside the row.
+- **Sign-in code page:** **Send a new code** beside "Use a different email", so a new code is one tap. A dropped connection now says "Couldn't reach warbag. Check your connection and try again." instead of leaving the button on "Sending…".
+- **Not taken from the audit (for now):** a full-width claim button, unboxed price and plain "Claimed" (Hudson kept Quiet shop); editing in a sheet, bottom tabs, formatted emails and token changes are warbag-wide decisions, held until after the Mosey trial.
 
 ## 2026-12-03 · Gyfte: a gift's form is Name, Link, Notes (Hudson, plan PR 4)
 

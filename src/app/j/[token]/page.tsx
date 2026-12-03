@@ -6,8 +6,9 @@ import { Monogram } from "@/components/ui/Monogram";
 import { notFound, redirect } from "next/navigation";
 import { currentActor } from "@/lib/session";
 import { memberGroupIdForLink, publicGroupPage, returnPath, type GroupRowView } from "@/lib/gyfte/groups";
-import { ThisIsMe } from "../ThisIsMe";
+import { SendAgain, ThisIsMe } from "../ThisIsMe";
 import { AskToJoin } from "../AskToJoin";
+import { Years } from "@/app/gyfte/Years";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const token = (await params).token;
@@ -27,7 +28,8 @@ export default async function FamilyLinkPage({
   params: Promise<{ token: string }>;
   /** from: the list they opened before coming back here, so sign-in can return to it. */
   /** ask: "Ask to join" from a row, with that name filled in. */
-  searchParams: Promise<{ year?: string; from?: string; ask?: string }>;
+  /** sent: This is me just emailed this person; show "Check your email". */
+  searchParams: Promise<{ year?: string; from?: string; ask?: string; sent?: string }>;
 }) {
   const { token } = await params;
   const sp = await searchParams;
@@ -43,6 +45,33 @@ export default async function FamilyLinkPage({
   if (!page) notFound();
   const thisYear = page.year === page.years[page.years.length - 1];
 
+  // Right after This is me: one focused step. Never shows their email address (anyone can tap any name).
+  const sentTo = typeof sp.sent === "string" ? page.christmas.find((r) => r.userId && r.userId === sp.sent) : undefined;
+  if (sentTo) {
+    const back = `/j/${token}${from ? `?from=${encodeURIComponent(from)}` : ""}`;
+    return (
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+        <p className="flex items-center gap-2 text-sm text-soft">
+          <Monogram letter="G" size="sm" tone="ember" />
+          Gyfte · {page.name}
+        </p>
+        <h1 className="title">Check your email</h1>
+        <p className="text-lg">
+          We sent {sentTo.name} a sign-in link. Open it <span className="font-semibold">on this phone</span> and you&apos;ll land on the
+          family&apos;s lists.
+        </p>
+        <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-wash p-4">
+          <p>The link works once, for the next hour.</p>
+          <p>Not there in a minute? Check spam.</p>
+        </div>
+        <SendAgain token={token} userId={sentTo.userId!} from={from} />
+        <Link href={back} className="min-h-11 self-start content-center text-accent underline-offset-4 hover:underline">
+          Not {sentTo.name}? Back to the names
+        </Link>
+      </main>
+    );
+  }
+
   // Someone named on the family link who hasn't joined (a parent without an account, or lists under just a name).
   const askHref = (name: string) => {
     const q = new URLSearchParams();
@@ -53,7 +82,7 @@ export default async function FamilyLinkPage({
 
   const Row = ({ r, canAsk = false }: { r: GroupRowView; canAsk?: boolean }) => (
     <li className={`flex min-h-14 items-center justify-between gap-4 py-2 ${r.nested ? "pl-6" : ""}`}>
-      {r.list || r.latest ? (
+      {(r.list && r.list.gifts + r.list.got > 0) || (!r.list && r.latest) ? (
         <Link
           href={`/j/${token}/l/${(r.list ?? r.latest)!.id}`}
           className="group flex min-h-11 min-w-0 flex-col justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -77,7 +106,7 @@ export default async function FamilyLinkPage({
             {r.nested && <span aria-hidden className="text-soft">↳ </span>}
             {r.name}
           </span>
-          <span className="text-sm text-soft">{r.placeholder ? "No account yet" : "No list yet"}</span>
+          <span className="text-sm text-soft">{r.placeholder ? "No account yet" : r.list ? "No gifts yet" : "No list yet"}</span>
         </div>
       )}
       {r.userId && thisYear && <ThisIsMe token={token} userId={r.userId} from={from} />}
@@ -106,19 +135,7 @@ export default async function FamilyLinkPage({
         </p>
       </div>
 
-      <nav aria-label="Years" className="flex flex-wrap gap-x-4 gap-y-1">
-        {page.years.map((y) =>
-          y === page.year ? (
-            <span key={y} aria-current="page" className="min-h-11 content-center font-semibold">
-              {y}
-            </span>
-          ) : (
-            <Link key={y} href={`/j/${token}?year=${y}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
-              {y}
-            </Link>
-          ),
-        )}
-      </nav>
+      <Years years={page.years} year={page.year} href={(y) => `/j/${token}?year=${y}`} />
 
       <section className="flex flex-col gap-2">
         <h2 className="heading">Christmas</h2>

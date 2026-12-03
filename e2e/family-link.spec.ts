@@ -40,7 +40,16 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   const row = phone.getByRole("listitem").filter({ hasText: "Molly" });
   await expect(row).toContainText("No list yet");
   await row.getByRole("button", { name: "This is me" }).click();
-  await expect(phone.getByText("We emailed Molly a sign-in link.")).toBeVisible();
+  // One focused step: check your email. It never shows her address.
+  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(phone.getByText("We sent Molly a sign-in link.")).toBeVisible();
+  await expect(phone.getByText(molly)).toHaveCount(0);
+  await expect.poll(() => sentTo(molly).length).toBe(1);
+  await phone.getByRole("button", { name: "Send it again" }).click();
+  await expect(phone.getByRole("status")).toHaveText("Sent again.");
+  await expect.poll(() => sentTo(molly).length).toBe(2);
+  await phone.getByRole("link", { name: "Not Molly? Back to the names" }).click();
+  await expect(phone.getByRole("button", { name: "This is me" }).first()).toBeVisible();
 
   // She taps the link in her email on the same phone.
   let url = "";
@@ -54,6 +63,14 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   const again = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await again.goto(url);
   await expect(again).not.toHaveURL(/\/gyfte\/groups\//);
+
+  // Molly starts her list. Empty, it isn't a link for anyone else: it says "No gifts yet".
+  await phone.getByRole("button", { name: "Start my list" }).click();
+  await expect(phone.getByLabel("Add a gift")).toBeVisible();
+  await again.goto(link);
+  const mollyRow = again.getByRole("listitem").filter({ hasText: "Molly" });
+  await expect(mollyRow).toContainText("No gifts yet");
+  await expect(mollyRow.getByRole("link")).toHaveCount(0);
 
   // Turned off, the family link stops working.
   await page.getByRole("button", { name: "Turn off" }).click();
