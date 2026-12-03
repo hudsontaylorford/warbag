@@ -92,7 +92,7 @@ Size M. Same release as PRs 1 to 4 if there's time; otherwise right after.
 
 Size M. After invitations is fine.
 
-### PR 7 · Words (P2-7)
+### PR 7 · Words (P2-7) · **Done** (2026-12-03; "Undo Got it" rather than a bare "Undo", which next to Delete didn't say what it undoes)
 
 One pass with LANGUAGE.md:
 

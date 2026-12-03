@@ -2,6 +2,12 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Gyfte: words (Hudson, plan PR 7)
+
+- **Undo Got it** replaces "Move back to the list" on a received gift. Not a bare "Undo": it sits beside Delete in the gift's More panel, where "Undo" alone doesn't say what it undoes.
+- **"No gifts yet."** for an empty list everywhere (list page, family link, view-only link), matching the family rows. Was "No gifts on this list yet."
+- The rest of PR 7 was already true: the tray reads "Got it (3)", statuses are outside links (PR 5), and Gyfte's buttons already use Add, Save, Undo and Delete with no other verbs for the same actions.
+
 ## 2026-12-03 · Gyfte: the claim moment (Hudson, from WRB-20261202-01)
 
 Round 3 of the audit work. Quiet shop's look is unchanged (Hudson kept today's row).

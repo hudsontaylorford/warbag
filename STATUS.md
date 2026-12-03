@@ -116,6 +116,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 
 - **Gyfte, everyday:** three tabs: My list (yours and your kids'), Family (opens your family group), I'm getting (your claims). Lists for Christmas and birthdays; one add box, bulk add, star, Got it, History (read-only after the date plus 14 days, "Edit history" to change), reuse gifts across years: "Add gifts from 2025" on a current list, "Add to 2026" on a past one (owner or a co-parent; 2026-12-02).
 - **Manage list** (PR 125, waiting for review): on your own list, everything for changing it (sharing, who it's for and date, Add to {year}, Move to someone else, Delete) is in one closed **Manage list**; the "Shared with …" line stays visible above it. Viewing someone else's list is unchanged (admins find Move inside Manage list).
+- **Words** (PR 7 of the plan): "Undo Got it" on a received gift; an empty list reads "No gifts yet." everywhere.
 - **The claim moment** (audit round 3): claim buttons are 48px, and a screen reader hears the claim, Undo and "Gift added" once the server confirms.
 - **Family page rows** (PR 5 of the plan): one link and at most one button per person, statuses outside links, other people's empty lists read "No gifts yet", earlier years under one "Past years" (also on the family link).
 - **A gift's form** (PR 4 of the plan): More on a gift shows Name, Link and Notes; size, color and price are under one "Size, color, price" that opens by itself when one has a value.

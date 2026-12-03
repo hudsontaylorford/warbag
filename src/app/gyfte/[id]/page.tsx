@@ -140,7 +140,7 @@ export default async function ListPage({
             ))}
           </ul>
         ) : (
-          <p className="text-soft">No gifts on this list yet.</p>
+          <p className="text-soft">No gifts yet.</p>
         )}
 
         {received.length > 0 && (
