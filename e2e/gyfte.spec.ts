@@ -23,13 +23,29 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
 
   // Edit the socks under More.
   const socks = page.getByRole("listitem").filter({ hasText: "Wool socks" });
+  // Name, Link and Notes first; size, color and price are one tap away.
   await socks.getByRole("button", { name: "More" }).click();
+  await expect(socks.getByLabel("Link")).toBeVisible();
+  await expect(socks.getByLabel("Size")).toBeHidden();
+  await socks.getByText("Size, color, price").click();
   await socks.getByLabel("Size").fill("L");
   await socks.getByLabel("Color").fill("Navy");
   await socks.getByRole("button", { name: "Save" }).click();
   await expect(socks.getByText("Saved ✓")).toBeVisible();
   await expect(socks.getByText("L · Navy")).toBeVisible();
   await socks.getByRole("button", { name: "Close" }).last().click();
+
+  // A gift with a size opens with them showing; folded away, Save still keeps them.
+  await socks.getByRole("button", { name: "More" }).click();
+  await expect(socks.getByLabel("Size")).toHaveValue("L");
+  await socks.getByText("Size, color, price").click();
+  await expect(socks.getByLabel("Size")).toBeHidden();
+  await socks.getByLabel("Notes").fill("Not scratchy");
+  await socks.getByRole("button", { name: "Save" }).click();
+  await expect(socks.getByText("Saved ✓")).toBeVisible();
+  await expect(socks.getByText("L · Navy")).toBeVisible();
+  await socks.getByRole("button", { name: "Close" }).last().click();
+  await expect(socks.getByText("Not scratchy")).toBeVisible();
 
   // Star moves it to the top.
   await socks.getByRole("button", { name: "Most wanted" }).click();

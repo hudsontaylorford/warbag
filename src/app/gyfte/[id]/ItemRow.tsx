@@ -166,11 +166,6 @@ function EditItem({
             {history && <input type="hidden" name="history" value="1" />}
 
         <Field label="Name" name="name" defaultValue={item.name} required maxLength={200} />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Size" name="size" defaultValue={item.size} maxLength={80} />
-          <Field label="Color" name="color" defaultValue={item.color} maxLength={80} />
-        </div>
-        <Field label="Price" name="price" defaultValue={item.price} maxLength={40} placeholder="$40, under $30…" />
         {links.map((link, i) => (
           <Field
             key={i}
@@ -194,6 +189,18 @@ function EditItem({
             className="rounded-[var(--radius-control)] border border-line bg-field px-4 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
           />
         </div>
+        {/* Closed unless one of them has a value, so a filled field is never hidden. Fields in a closed
+            details still submit, so Save keeps them either way. */}
+        <details open={Boolean(item.size || item.color || item.price)}>
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Size, color, price</summary>
+          <div className="flex flex-col gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Size" name="size" defaultValue={item.size} maxLength={80} />
+              <Field label="Color" name="color" defaultValue={item.color} maxLength={80} />
+            </div>
+            <Field label="Price" name="price" defaultValue={item.price} maxLength={40} placeholder="$40, under $30…" />
+          </div>
+        </details>
         {saveState.error && <Alert>{saveState.error}</Alert>}
         {saveState.ok && !saving && (
           <p role="status" className="text-sm text-soft">

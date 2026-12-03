@@ -2,6 +2,14 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Gyfte: a gift's form is Name, Link, Notes (Hudson, plan PR 4)
+
+From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 4). Editing a gift (More) showed six fields before Notes: Name, Size, Color, Price, Link, Notes.
+
+- **Name, Link, Notes** show first. Extra links still appear one at a time.
+- **Size, color, price** sit behind one closed "Size, color, price" under Notes. It opens by itself when any of the three has a value, so a filled field is never hidden. Folded or not, Save keeps all three.
+- Size is one tap away, which keeps kids' clothes easy. Not opened by default on kids' lists: no data yet says most kids' gifts have sizes.
+
 ## 2026-12-02 · Gyfte: Manage list (Hudson, plan PR 2)
 
 From the member-experience plan (docs/GYFTE-UX-PLAN.md, PR 2). A list showed up to four separate sections under the gifts (Sharing, Add to {year}, List settings, Move to someone else).

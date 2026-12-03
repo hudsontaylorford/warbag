@@ -1,6 +1,6 @@
 # Gyfte member experience: plan
 
-Proposed 2026-12-02. Each step needs Hudson's go before it's built. **Done:** PR 3 claims (warbag PR 121) and PR 6 reuse (warbag PR 122), both live 2026-12-02. **Building:** PR 1 in the Gyfte chat. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
+Proposed 2026-12-02. Each step needs Hudson's go before it's built. **Done:** PR 3 claims (warbag PR 121) and PR 6 reuse (warbag PR 122), both live 2026-12-02. PR 1 (warbag PR 123) and PR 2 (PR 125) built in the Gyfte chat; PR 4 built 2026-12-03. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
 
 Goal: before the family is invited, a member's Gyfte is as plain as Mosey: open the link, get in, see lists, add gifts, claim gifts. The organizer tools are still there, folded under **Manage**.
 
@@ -62,7 +62,7 @@ Recommendation: every list is **Anonymous** (claimed, not by whom). Remove the p
 
 Size S. Do it before inviting the family if Hudson agrees.
 
-### PR 4 · Adding and editing a gift: three fields (P0-3)
+### PR 4 · Adding and editing a gift: three fields (P0-3) · **Done**
 
 1. The edit form shows **Name, Link, Notes**. **Size, color, price** sits behind one disclosure that opens by itself when any of the three has a value. Extra links appear one at a time, as today.
 2. Kids' clothes need sizes, so size is never more than one tap away. If import data shows sizes on most kids' gifts, open the disclosure by default on kids' lists.
