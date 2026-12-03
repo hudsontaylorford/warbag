@@ -135,7 +135,7 @@ export function ItemRow({
         </div>
       </div>
       {starState.error && <Alert>{starState.error}</Alert>}
-      {item.claim !== undefined && !received && <ClaimButton itemId={item.id} claim={item.claim} canClaim={canClaim} readOnly={readOnly} />}
+      {item.claim !== undefined && !received && <ClaimButton itemId={item.id} itemName={item.name} claim={item.claim} canClaim={canClaim} readOnly={readOnly} />}
 
       {canEdit && open && <EditItem item={item} received={received} history={history} onDone={() => setOpen(false)} />}
     </div>

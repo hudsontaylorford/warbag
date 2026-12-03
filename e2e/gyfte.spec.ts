@@ -15,6 +15,7 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await add.press("Enter");
   await expect(page.getByText("Wool socks")).toBeVisible();
   await expect(add).toHaveValue("");
+  await expect(page.getByRole("status").filter({ hasText: "Gift added." })).toHaveCount(1);
   await add.fill("https://www.amazon.com/Wool-Throw-Blanket/dp/B0ABCDEF12/ref=x?tag=y&th=1");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const shaver = page.getByRole("link", { name: /Wool Throw Blanket/ });

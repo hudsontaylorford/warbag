@@ -2,6 +2,12 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-03 · Gyfte: the claim moment (Hudson, from WRB-20261202-01)
+
+Round 3 of the audit work. Quiet shop's look is unchanged (Hudson kept today's row).
+
+- **"I'll get this", "You're getting this" and "Claimed" are 48px tall** (were 44px), so the row keeps its height when the state changes. "New list" on My list is 48px too.
+- **Said once the server confirms, never before:** a screen reader hears "You're getting {gift}." after a claim, "Undone. {gift} is open again." after Undo, and "Gift added." after Add. Sighted people already see the change. No dialog, no confetti, no animation.
 ## 2026-12-03 · Gyfte: one tap per person, Past years (Hudson, plan PR 5)
 
 From docs/GYFTE-UX-PLAN.md, PR 5, picked as round 2 of the audit work.
