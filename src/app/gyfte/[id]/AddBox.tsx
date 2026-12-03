@@ -11,9 +11,13 @@ export function AddBox({ listId, history = false }: { listId: string; history?: 
   const [bulk, setBulk] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // "Gift added" is said once the server confirms (the box empties for the next one).
+  const [said, setSaid] = useState("");
   const [state, formAction, pending] = useActionState(async (prev: FormState, form: FormData) => {
+    setSaid("");
     const next = await addItemAction(prev, form);
     if (next.ok) {
+      setSaid("Gift added.");
       formRef.current?.reset();
       inputRef.current?.focus();
     }
@@ -48,6 +52,9 @@ export function AddBox({ listId, history = false }: { listId: string; history?: 
           {pending ? "Adding…" : "Add"}
         </button>
       </div>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       {state.error && <Alert>{state.error}</Alert>}
       <button
         type="button"
