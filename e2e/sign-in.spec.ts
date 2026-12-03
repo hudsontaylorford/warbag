@@ -61,3 +61,18 @@ test("Send a new code: the newest code signs in; a dropped connection can be ret
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 });
+
+test("Send code waits for the page: an early tap never reloads with the email in the address", async ({ page }) => {
+  // Hold the page's scripts back, like a slow phone or a busy test runner.
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.goto("/sign-in", { waitUntil: "commit" });
+  await page.getByLabel("Email").fill(OWNER);
+  await expect(page.getByRole("button", { name: "Send code" })).toBeDisabled();
+  // Playwright waits for the button to be enabled, then taps.
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText(`If ${OWNER} has access`)).toBeVisible();
+  expect(page.url()).not.toContain("email=");
+});

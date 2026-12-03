@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/Button";
@@ -17,16 +17,21 @@ export function SignInForm({ next }: { next: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  // Until the page's scripts run, a tap on Send code would submit the form the
+  // browser's way: the page reloads with the email in its address and no code
+  // is sent. So Send code waits until the form can handle it.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   // A dropped connection throws instead of returning an error: say so and let them try again.
   const OFFLINE = "Couldn't reach warbag. Check your connection and try again.";
   const TOO_MANY = "Too many tries. Wait a minute, then send a new code.";
 
-  async function requestCode(): Promise<boolean> {
+  async function requestCode(address: string): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
-      const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
+      const { error } = await authClient.emailOtp.sendVerificationOtp({ email: address, type: "sign-in" });
       if (error) {
         setError(error.status === 429 ? TOO_MANY : "Couldn't send a code. Check the email address and try again.");
         return false;
@@ -40,15 +45,18 @@ export function SignInForm({ next }: { next: string }) {
     }
   }
 
-  async function sendCode(e: React.FormEvent) {
+  async function sendCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (await requestCode()) setStep("code");
+    // Read the box itself, not a copy: what someone typed before the page's scripts ran is only there.
+    const address = String(new FormData(e.currentTarget).get("email") ?? "").trim();
+    setEmail(address);
+    if (await requestCode(address)) setStep("code");
   }
 
   async function sendNewCode() {
     setResent(false);
     setCode("");
-    if (await requestCode()) setResent(true);
+    if (await requestCode(email)) setResent(true);
   }
 
   async function signIn(e: React.FormEvent) {
@@ -83,11 +91,10 @@ export function SignInForm({ next }: { next: string }) {
           autoComplete="email"
           inputMode="email"
           required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          defaultValue={email}
         />
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || !ready}>
           {busy ? "Sending…" : "Send code"}
         </Button>
       </form>
