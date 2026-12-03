@@ -59,6 +59,8 @@
 | Ask to join / Asking to join | Leaving a name and email on a trip link, or (signed in) asking from a trip's own page; the owner adds or declines. On a Gyfte family link, also beside a name that hasn't joined. Adding emails them a sign-in link. |
 | Past years | The closed list of earlier years on a family page or family link; this year shows on its own. |
 | No gifts yet | Someone else's list with nothing on it (not a link). Your own empty list still reads "0 gifts ›". |
+| Check your email | The step after This is me on a family link. Never shows the address. |
+| Send a new code / Send it again | Asking for another sign-in code (sign-in page) or link (Check your email). |
 | Request sent | What someone sees after Ask to join: "We'll email you when you're in." |
 | Share link / Copy link | Sending the trip link: Share opens the phone's share sheet; Copy puts it on the clipboard. |
 | Join / Joined by link | Joining a trip from its trip link by picking your name, without an account (when the owner allows it). |

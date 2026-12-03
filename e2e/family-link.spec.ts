@@ -40,7 +40,16 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   const row = phone.getByRole("listitem").filter({ hasText: "Molly" });
   await expect(row).toContainText("No list yet");
   await row.getByRole("button", { name: "This is me" }).click();
-  await expect(phone.getByText("We emailed Molly a sign-in link.")).toBeVisible();
+  // One focused step: check your email. It never shows her address.
+  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(phone.getByText("We sent Molly a sign-in link.")).toBeVisible();
+  await expect(phone.getByText(molly)).toHaveCount(0);
+  await expect.poll(() => sentTo(molly).length).toBe(1);
+  await phone.getByRole("button", { name: "Send it again" }).click();
+  await expect(phone.getByRole("status")).toHaveText("Sent again.");
+  await expect.poll(() => sentTo(molly).length).toBe(2);
+  await phone.getByRole("link", { name: "Not Molly? Back to the names" }).click();
+  await expect(phone.getByRole("button", { name: "This is me" }).first()).toBeVisible();
 
   // She taps the link in her email on the same phone.
   let url = "";
