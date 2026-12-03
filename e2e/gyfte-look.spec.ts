@@ -51,8 +51,17 @@ test("a shopper sees claim states as buttons, prices as chips, and received gift
   const theirs = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await signIn(theirs, shopper);
   await theirs.goto(`/gyfte/${listId}`);
-  await theirs.getByRole("button", { name: "I'll get this" }).first().click();
-  await expect(theirs.getByText("✓ You're getting this")).toBeVisible();
+  const open = theirs.getByRole("listitem").filter({ has: theirs.getByRole("button", { name: "I'll get this" }) }).first();
+  const firstName = (await open.locator(".font-semibold").first().innerText()).replace(/\s*\(opens.*$/, "").trim();
+  const first = theirs.getByRole("listitem").filter({ hasText: firstName });
+  // 48px, said to screen readers once the server confirms, and the row keeps its place.
+  const button = first.getByRole("button", { name: "I'll get this" });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  const top = (await first.boundingBox())!.y;
+  await button.click();
+  await expect(first.getByText("✓ You're getting this")).toBeVisible();
+  await expect(first.getByRole("status")).toHaveText(`You're getting ${firstName}.`);
+  expect((await first.boundingBox())!.y).toBe(top);
   await expect(theirs.getByText(/^Claimed/)).toBeVisible();
   await expect(theirs.getByText("$45", { exact: true })).toBeVisible();
   await theirs.locator("summary", { hasText: "Got it (2)" }).click();

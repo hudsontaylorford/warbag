@@ -70,7 +70,7 @@ Size S. Do it before inviting the family if Hudson agrees.
 
 Size S. Do it before inviting the family.
 
-### PR 5 · Family page: one tap per person (P1-5, P1-6)
+### PR 5 · Family page: one tap per person (P1-5, P1-6) · **Done** (2026-12-03)
 
 1. Each row is one link (the name, plus a quiet line under it) and at most one action button, chosen by the row's state:
    - You, no list this year: **Start my list**.

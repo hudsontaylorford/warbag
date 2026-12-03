@@ -57,6 +57,8 @@
 | Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 | Trip link | A link to a trip anyone can open: the plan and ideas, never money or members-only details; they can ask to join. (Was "View link".) |
 | Ask to join / Asking to join | Leaving a name and email on a trip link, or (signed in) asking from a trip's own page; the owner adds or declines. On a Gyfte family link, also beside a name that hasn't joined. Adding emails them a sign-in link. |
+| Past years | The closed list of earlier years on a family page or family link; this year shows on its own. |
+| No gifts yet | Someone else's list with nothing on it (not a link). Your own empty list still reads "0 gifts ›". |
 | Check your email | The step after This is me on a family link. Never shows the address. |
 | Send a new code / Send it again | Asking for another sign-in code (sign-in page) or link (Check your email). |
 | Request sent | What someone sees after Ask to join: "We'll email you when you're in." |

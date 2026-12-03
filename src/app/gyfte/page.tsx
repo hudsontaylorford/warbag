@@ -63,7 +63,7 @@ export default async function GyftePage({ searchParams }: { searchParams: Promis
           {canCreate && (
             <Link
               href="/gyfte/new"
-              className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] bg-ink px-4 font-semibold text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-12 shrink-0 items-center rounded-[var(--radius-control)] bg-ink px-5 font-semibold text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               New list
             </Link>

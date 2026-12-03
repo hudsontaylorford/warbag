@@ -118,6 +118,7 @@ test("an admin adds a kid under a parent without an account, then deletes the ki
   // On Family, under Bethany; the admin can start the list.
   const rows = page.locator("section", { has: page.getByRole("heading", { name: "Christmas" }) }).getByRole("listitem");
   await expect(rows.filter({ hasText: `Bethany ${tag}` })).toContainText("No account yet");
+  await expect(rows.filter({ hasText: `Bethany ${tag}` }).getByRole("link", { name: /No account yet/ })).toHaveCount(0);
   await rows.filter({ hasText: `Lennox ${tag}` }).getByRole("button", { name: "Start list" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^Lennox ${tag} · Christmas`) })).toBeVisible();
 

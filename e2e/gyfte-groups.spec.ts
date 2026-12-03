@@ -16,6 +16,9 @@ test("sample family: browse years, view as made-up people, then delete it", asyn
   await expect(rows.filter({ hasText: "(you)" })).toContainText("Start my list");
 
   // Last year.
+  // Earlier years fold under "Past years" once there are more than two.
+  const pastYears = page.getByRole("navigation", { name: "Years" }).getByText("Past years");
+  if (await pastYears.count()) await pastYears.click();
   const years = page.getByRole("navigation", { name: "Years" }).getByRole("link");
   const lastYear = (await years.first().textContent())!;
   await years.first().click();
@@ -26,7 +29,7 @@ test("sample family: browse years, view as made-up people, then delete it", asyn
   await page.locator("summary", { hasText: "Manage" }).click();
   await page.getByLabel("View as").selectOption({ label: "Sample Aunt" });
   await expect(page.getByText("Viewing as Sample Aunt. Read-only.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Years" }).getByRole("link").last().click().catch(() => {});
+  await page.getByRole("navigation", { name: "Years" }).getByRole("link").first().click({ timeout: 2000 }).catch(() => {}); // back to this year, if a past year is still open
   await page.getByRole("listitem").filter({ hasText: "Sample Aunt" }).getByRole("link").click();
   await expect(page.getByText("Viewing as Sample Aunt. Read-only.")).toBeVisible();
   await expect(page.getByText(/Claimed|getting this|Not claimed/)).toHaveCount(0);

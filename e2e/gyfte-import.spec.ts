@@ -49,6 +49,9 @@ test("import a spreadsheet into a group, splitting a kids' tab", async ({ page }
   await page.getByRole("button", { name: /^Import \d+ gifts$/ }).click();
   await expect(page.getByRole("heading", { name: `Import ${tag}` })).toBeVisible();
 
+  // Earlier years fold under "Past years" once there are more than two.
+  const pastYears = page.getByRole("navigation", { name: "Years" }).getByText("Past years");
+  if (await pastYears.count()) await pastYears.click();
   await page.getByRole("navigation", { name: "Years" }).getByRole("link", { name: "2025" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: /^↳ Kit/ }).first()).toContainText("1 gift ›");
   await expect(page.getByRole("listitem").filter({ hasText: "(together)" })).toContainText("2 gifts ›");
