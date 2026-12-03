@@ -16,42 +16,56 @@ export function SignInForm({ next }: { next: string }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+
+  // A dropped connection throws instead of returning an error: say so and let them try again.
+  const OFFLINE = "Couldn't reach warbag. Check your connection and try again.";
+  const TOO_MANY = "Too many tries. Wait a minute, then send a new code.";
+
+  async function requestCode(): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
+      if (error) {
+        setError(error.status === 429 ? TOO_MANY : "Couldn't send a code. Check the email address and try again.");
+        return false;
+      }
+      return true;
+    } catch {
+      setError(OFFLINE);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error } = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
-      type: "sign-in",
-    });
-    setBusy(false);
-    if (error) {
-      setError(
-        error.status === 429
-          ? "Too many tries. Wait a minute, then send a new code."
-          : "Couldn't send a code. Check the email address and try again.",
-      );
-      return;
-    }
-    setStep("code");
+    if (await requestCode()) setStep("code");
+  }
+
+  async function sendNewCode() {
+    setResent(false);
+    setCode("");
+    if (await requestCode()) setResent(true);
   }
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await authClient.signIn.emailOtp({
-      email: email.trim(),
-      otp: code.trim(),
-    });
-    if (error) {
+    setResent(false);
+    try {
+      const { error } = await authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() });
+      if (error) {
+        setBusy(false);
+        setError(error.status === 429 ? TOO_MANY : "That code didn't work. Check it, or send a new one.");
+        return;
+      }
+    } catch {
       setBusy(false);
-      setError(
-        error.status === 429
-          ? "Too many tries. Wait a minute, then send a new code."
-          : "That code didn't work. Check it, or send a new one.",
-      );
+      setError(OFFLINE);
       return;
     }
     // Refresh so server components render with the new session.
@@ -101,20 +115,31 @@ export function SignInForm({ next }: { next: string }) {
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
       />
       {error && <Alert>{error}</Alert>}
+      {resent && !error && (
+        <p role="status" className="text-sm text-soft">
+          New code sent. Use the newest email.
+        </p>
+      )}
       <Button type="submit" disabled={busy || code.length !== 6}>
         {busy ? "Signing in…" : "Sign in"}
       </Button>
-      <button
-        type="button"
-        className="min-h-11 text-button"
-        onClick={() => {
-          setStep("email");
-          setCode("");
-          setError(null);
-        }}
-      >
-        Use a different email
-      </button>
+      <div className="flex flex-wrap justify-center gap-x-6">
+        <button type="button" className="min-h-11 text-button disabled:opacity-50" disabled={busy} onClick={sendNewCode}>
+          Send a new code
+        </button>
+        <button
+          type="button"
+          className="min-h-11 text-button"
+          onClick={() => {
+            setStep("email");
+            setCode("");
+            setError(null);
+            setResent(false);
+          }}
+        >
+          Use a different email
+        </button>
+      </div>
     </form>
   );
 }
