@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Emails: no token addresses, no "sign-in link" wording (Hudson)
+
+From Hudson's report: "Your sign-in link for Ford Family" went to spam in his work Gmail while the invite reached the inbox (same sender and layout). Built in PR 148.
+
+- **Emails never carry /api/auth token addresses or the words "sign-in link".** One-tap sign-ins go through a short `warbag.rodeo/in/<id>` (only a hash stored, for the link's hour), which redirects to Better Auth's address.
+- This is me's email reads like the invite: "Your Ford Family gift lists on warbag", button "Open my gift lists", plus a second way in (sign in with a code at warbag.rodeo/sign-in).
+- **Not done:** the 6-digit code inside the link email. /sign-in always sends a new code first, which would replace it; adding it needs an "I already have a code" step on /sign-in (Hudson to decide).
+- **Not fixable in code** (Hudson's steps): sending from chirk.fyi while links point at warbag.rodeo (verify warbag.rodeo in Resend and change EMAIL_FROM), SPF/DKIM/DMARC on the sending domain, Resend click/open tracking, and the domain's sending reputation.
+
 ## 2026-12-04 · People: sign-in invites for people already on warbag (Hudson)
 
 Built in PR 145 by the notifications lane, from Hudson's report: family accounts were made ahead of time, and Invite with an existing address sent nothing and didn't say so.
