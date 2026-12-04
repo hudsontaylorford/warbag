@@ -29,25 +29,31 @@ export default async function PersonalLinkPage({ params }: { params: Promise<{ t
   const [link, user] = await Promise.all([openPersonalLink(token), currentUser({ allow: "gyfte" })]);
   if (link && user?.id === link.userId) redirect(await returnPath(link.groupId));
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
-      <p className="flex items-center gap-2 text-sm text-soft">
+    // Look B: the greeting fills the screen, the one button sits in thumb reach at the bottom.
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <p className="flex items-center gap-2 text-[15px] text-soft">
         <Monogram letter="G" size="sm" tone="ember" />
         Gyfte{link ? ` · ${link.groupName}` : ""}
       </p>
       {link ? (
         <>
-          <h1 className="title break-words">Hi, {link.name}</h1>
-          <p>
-            This is your own link to the family&apos;s gift lists. It&apos;s yours: don&apos;t pass it on.
-            {user ? ` You're signed in as ${user.email} on this phone; opening it switches this phone to ${link.name}.` : ""}
-          </p>
+          <div className="flex flex-1 flex-col justify-center gap-5 py-8">
+            <h1 className="font-display text-[4.5rem] leading-[0.95] font-normal tracking-[-0.01em] break-words">
+              Hi,{" "}
+              <span className="block">{link.name}</span>
+            </h1>
+            <p className="text-[19px] leading-[1.45]">
+              This is your own link to the family&apos;s gift lists. It&apos;s yours: don&apos;t pass it on.
+              {user ? ` You're signed in as ${user.email} on this phone; opening it switches this phone to ${link.name}.` : ""}
+            </p>
+          </div>
           <OpenPersonalLink token={token} />
         </>
       ) : (
-        <>
-          <h1 className="title">This link isn&apos;t working</h1>
-          <p>It may have been replaced. Ask whoever sent it for a new one.</p>
-        </>
+        <div className="flex flex-1 flex-col justify-center gap-4">
+          <h1 className="font-display text-gyfte-title font-normal">This link isn&apos;t working</h1>
+          <p className="text-[19px] leading-[1.45]">It may have been replaced. Ask whoever sent it for a new one.</p>
+        </div>
       )}
     </main>
   );

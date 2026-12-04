@@ -15,6 +15,7 @@ import { ConfirmForm } from "@/components/ui/forms";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
+import { inkPill } from "../../look";
 
 const small =
   "min-h-11 rounded-[var(--radius-control)] border border-ink px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50";
@@ -29,7 +30,7 @@ export function StartKidList({ groupId, kidIds, year, label = "Start list" }: { 
       {kidIds.map((k) => (
         <input key={k} type="hidden" name="kidId" value={k} />
       ))}
-      <button type="submit" disabled={pending} className={small}>
+      <button type="submit" disabled={pending} className={inkPill}>
         {pending ? "Starting…" : label}
       </button>
       {state.error && <Alert>{state.error}</Alert>}

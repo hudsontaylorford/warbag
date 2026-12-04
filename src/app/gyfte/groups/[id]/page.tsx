@@ -10,7 +10,6 @@ import { PersonalLinks } from "./PersonalLinks";
 import { personalLinksFor } from "@/lib/gyfte/personal-links";
 import { StartKidList, YourKids } from "./Kids";
 import { familyKidsForAdmin, myKids } from "@/lib/gyfte/kids";
-import { giftTotals } from "@/lib/gyfte/preview";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { ConfirmForm } from "@/components/ui/forms";
 import { deleteSampleAction } from "../../actions";
@@ -18,6 +17,8 @@ import { StartMyList } from "./StartMyList";
 import { GyfteNav } from "../../GyfteNav";
 import { FamilyWelcome } from "../../FamilyWelcome";
 import { Years } from "../../Years";
+import { Count } from "../../Count";
+import { familyRow, groupCard, groupRows, gyfteTitle, sectionLabel } from "../../look";
 import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
 import { accountsOutside, pendingPeople } from "@/lib/gyfte/connect";
@@ -28,7 +29,7 @@ import { ViewAsBanner, ViewAsPicker } from "./ViewAs";
 
 export const metadata: Metadata = { title: "Group · Gyfte" };
 
-const rowCls = "flex min-h-14 items-center justify-between gap-4 py-2";
+const rowCls = familyRow;
 
 export default async function GroupPage({
   params,
@@ -67,7 +68,7 @@ export default async function GroupPage({
   const placeholders = !previewName && !page.isSample ? await claimablePlaceholders(actor, page.id) : [];
   const members = page.christmas.filter((r) => r.userId).map((r) => ({ id: r.userId!, name: r.name }));
 
-  const nameCls = (r: GroupRowView) => (r.nested ? "" : "font-semibold");
+  const nameCls = (r: GroupRowView) => (r.nested ? "text-[17px] font-semibold" : "text-[19px] font-bold");
   const Name = ({ r }: { r: GroupRowView }) => (
     <span className={`break-words ${nameCls(r)}`}>
       {r.nested && <span aria-hidden className="text-soft">↳ </span>}
@@ -89,7 +90,7 @@ export default async function GroupPage({
         return (
           <li className={`${rowCls} ${r.nested ? "pl-6" : ""}`}>
             <Name r={r} />
-            <span className="shrink-0 text-sm text-soft">No gifts yet</span>
+            <span className="shrink-0 text-[15px] text-soft">No gifts yet</span>
           </li>
         );
       }
@@ -97,13 +98,12 @@ export default async function GroupPage({
         <li>
           <Link
             href={`/gyfte/${r.list.id}${keep({})}`}
-            className={`${rowCls} ${r.nested ? "pl-6" : ""} hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+            className={`${rowCls} ${r.nested ? "pl-6" : ""} group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
           >
-            <Name r={r} />
-            <span className="shrink-0 text-accent">
-              {giftTotals(r.list.gifts, r.list.got).gifts}
-              {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
+            <span className="underline-offset-4 group-hover:underline">
+              <Name r={r} />
             </span>
+            <Count gifts={r.list.gifts} got={r.list.got} />
           </Link>
         </li>
       );
@@ -127,15 +127,15 @@ export default async function GroupPage({
             <span className="underline-offset-4 group-hover:underline">
               <Name r={r} />
             </span>
-            <span className="text-sm text-accent">{r.latest.year} list ›</span>
+            <span className="text-[15px] text-accent">{r.latest.year} list ›</span>
           </Link>
         ) : (
           <span className="flex min-w-0 flex-col">
             <Name r={r} />
-            {!action && <span className="text-sm text-soft">{status}</span>}
+            {!action && <span className="text-[15px] text-soft">{status}</span>}
           </span>
         )}
-        {action ?? (r.latest && r.placeholder ? <span className="shrink-0 text-sm text-soft">{status}</span> : null)}
+        {action ?? (r.latest && r.placeholder ? <span className="shrink-0 text-[15px] text-soft">{status}</span> : null)}
       </li>
     );
   };
@@ -147,7 +147,7 @@ export default async function GroupPage({
         {previewName && <ViewAsBanner name={previewName} exitHref={`/gyfte/groups/${page.id}${keep({ year: page.year }).replace(/as=[^&]*&?/, "")}`} />}
         {!previewName && <GyfteNav current="family" />}
         <div>
-          <h1 className="title break-words">{page.name}</h1>
+          <h1 className={gyfteTitle}>{page.name}</h1>
           {page.isSample && <p className="text-sm text-soft">Made-up people and lists, only visible to you. Delete it any time.</p>}
         </div>
 
@@ -161,9 +161,9 @@ export default async function GroupPage({
 
         <Years years={page.years} year={page.year} href={(y) => `/gyfte/groups/${page.id}${keep({ year: y })}`} />
 
-        <section className="flex flex-col gap-2">
-          <h2 className="heading">Christmas</h2>
-          <ul className="divide-y divide-line border-y border-line">
+        <section className="flex flex-col gap-2.5">
+          <h2 className={sectionLabel}>Christmas</h2>
+          <ul className={`${groupCard} ${groupRows}`}>
             {page.christmas.map((r) => (
               <Row key={`${r.userId ?? r.name}-${r.list?.id ?? "none"}`} r={r} />
             ))}
@@ -171,9 +171,9 @@ export default async function GroupPage({
         </section>
 
         {page.birthdays.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="heading">Birthdays</h2>
-            <ul className="divide-y divide-line border-y border-line">
+          <section className="flex flex-col gap-2.5">
+            <h2 className={sectionLabel}>Birthdays</h2>
+            <ul className={`${groupCard} ${groupRows}`}>
               {page.birthdays.map((r) => (
                 <Row key={r.list!.id} r={r} />
               ))}

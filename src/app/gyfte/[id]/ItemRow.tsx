@@ -7,12 +7,14 @@ import { deleteItemAction, setReceivedAction, setStarredAction, updateItemAction
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
+import { card, giftMeta, giftName, washPill } from "../look";
 
-const iconButton =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-xl " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50";
-
-/** One gift: name (opens its link), details line, star, and More for editing. */
+/**
+ * One gift on its card: name (opens its link), the quiet line under it
+ * (Most wanted, price chip, details, store), then Most wanted and More for
+ * the list's editors, and the claim pill for shoppers. In the Got it tray
+ * (flat) it's a plain row instead of a card.
+ */
 export function ItemRow({
   item,
   store,
@@ -21,6 +23,7 @@ export function ItemRow({
   history = false,
   readOnly = false,
   picture = false,
+  flat = false,
 }: {
   item: Item;
   store: string;
@@ -31,6 +34,8 @@ export function ItemRow({
   history?: boolean;
   /** "Show pictures from links" is on: a small picture from the gift's link, when the shop has one. */
   picture?: boolean;
+  /** Inside the Got it tray: a plain row, not a card. */
+  flat?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [starState, starAction, starPending] = useActionState(setStarredAction, {});
@@ -40,7 +45,7 @@ export function ItemRow({
   const showPicture = picture && pictureOk && item.links.length > 0;
 
   return (
-    <div className="flex flex-col gap-3 py-3">
+    <div className={flat ? "flex flex-col gap-3 py-4" : card}>
       <div className="flex items-start gap-3">
         {showPicture && (
           // The shop's own picture, through our check-then-redirect route; hidden if there isn't one.
@@ -72,20 +77,21 @@ export function ItemRow({
               href={item.links[0]}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className={`-my-2.5 self-start py-2.5 font-semibold break-words text-button ${received ? "text-soft" : ""}`}
+              className={`-my-2.5 self-start py-2.5 break-words text-button ${giftName} ${received ? "text-soft" : ""}`}
             >
               {received && <GotMark />}
               {item.name}
               <span className="sr-only"> (opens {store} in a new tab)</span>
             </a>
           ) : (
-            <span className={`font-semibold break-words ${received ? "text-soft" : ""}`}>
+            <span className={`break-words ${giftName} ${received ? "text-soft" : ""}`}>
               {received && <GotMark />}
               {item.name}
             </span>
           )}
-          {(item.price || details || store) && (
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-soft break-words">
+          {(item.price || details || store || (item.starred && !canEdit)) && (
+            <span className={giftMeta}>
+              {item.starred && !canEdit && <span className="font-semibold text-ink">★ Most wanted</span>}
               {item.price && (
                 <span className="rounded-full border border-gyfte bg-field px-2 text-xs leading-5 font-semibold text-gyfte">{item.price}</span>
               )}
@@ -93,47 +99,28 @@ export function ItemRow({
               {store && <span>{store} ↗</span>}
             </span>
           )}
-          {item.notes && <span className="text-sm break-words whitespace-pre-line">{item.notes}</span>}
+          {item.notes && <span className="mt-1.5 text-[15px] break-words whitespace-pre-line">{item.notes}</span>}
         </div>
+      </div>
 
-        <div className="flex shrink-0 items-start">
-        {canEdit ? (
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
           <form action={starAction}>
             <input type="hidden" name="id" value={item.id} />
             {history && <input type="hidden" name="history" value="1" />}
-
             <input type="hidden" name="starred" value={String(!item.starred)} />
-            <button
-              type="submit"
-              disabled={starPending}
-              aria-pressed={item.starred}
-              aria-label="Most wanted"
-              title="Most wanted"
-              className={`${iconButton} ${item.starred ? "text-ink" : "text-soft"}`}
-            >
-              {item.starred ? "★" : "☆"}
+            <button type="submit" disabled={starPending} aria-pressed={item.starred} className={washPill}>
+              <span aria-hidden className={item.starred ? "text-ink" : "text-soft"}>
+                {item.starred ? "★" : "☆"}
+              </span>
+              Most wanted
             </button>
           </form>
-        ) : (
-          item.starred && (
-            <span className={`${iconButton} text-ink`} aria-label="Most wanted" role="img">
-              ★
-            </span>
-          )
-        )}
-
-        {canEdit && (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="min-h-11 w-14 shrink-0 text-right text-sm text-button"
-          >
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={washPill}>
             {open ? "Close" : "More"}
           </button>
-        )}
         </div>
-      </div>
+      )}
       {starState.error && <Alert>{starState.error}</Alert>}
       {item.claim !== undefined && !received && <ClaimButton itemId={item.id} itemName={item.name} claim={item.claim} canClaim={canClaim} readOnly={readOnly} />}
 

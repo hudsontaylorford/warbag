@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { previewMetadata } from "@/lib/preview";
 import { giftCount } from "@/lib/gyfte/preview";
 import { ListTitle } from "@/app/gyfte/ListTitle";
+import { cards, giftName, readCard } from "@/app/gyfte/look";
 import Link from "next/link";
 import { Monogram } from "@/components/ui/Monogram";
 import { notFound } from "next/navigation";
@@ -34,25 +35,25 @@ export default async function SharedListPage({ params }: { params: Promise<{ tok
         <ListTitle title={list.title} className="mt-1" />
       </div>
       {list.items.length > 0 ? (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className={cards}>
           {list.items.map((item) => {
             const store = item.links[0] ? storeName(item.links[0]) : "";
             const details = [item.size, item.color, item.price, store].filter(Boolean).join(" · ");
             return (
-              <li key={item.id} className="flex flex-col py-3">
+              <li key={item.id} className={readCard}>
                 {item.links[0] ? (
-                  <a href={item.links[0]} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold break-words text-accent underline-offset-4 hover:underline">
+                  <a href={item.links[0]} target="_blank" rel="noopener noreferrer nofollow" className={`${giftName} break-words text-accent underline-offset-4 hover:underline`}>
                     {item.starred && <span aria-label="Most wanted">★ </span>}
                     {item.name}
                   </a>
                 ) : (
-                  <span className="font-semibold break-words">
+                  <span className={`${giftName} break-words`}>
                     {item.starred && <span aria-label="Most wanted">★ </span>}
                     {item.name}
                   </span>
                 )}
-                {details && <span className="text-sm text-soft break-words">{details}</span>}
-                {item.notes && <span className="text-sm break-words whitespace-pre-line">{item.notes}</span>}
+                {details && <span className="text-[15px] text-soft break-words">{details}</span>}
+                {item.notes && <span className="text-[15px] break-words whitespace-pre-line">{item.notes}</span>}
               </li>
             );
           })}

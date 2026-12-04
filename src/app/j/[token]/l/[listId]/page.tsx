@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { publicGroupList } from "@/lib/gyfte/groups";
 import { storeName } from "@/lib/gyfte/links";
 import { ListTitle } from "@/app/gyfte/ListTitle";
+import { cards, giftName, readCard } from "@/app/gyfte/look";
 
 export const metadata: Metadata = { title: "Gift list · Gyfte", robots: { index: false, follow: false } };
 
@@ -22,24 +23,24 @@ export default async function FamilyLinkListPage({ params }: { params: Promise<{
         <ListTitle title={list.title} className="mt-2" />
       </div>
       {list.gifts.length > 0 ? (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className={cards}>
           {list.gifts.map((g) => {
             const details = [g.size, g.color, g.price, g.links[0] ? storeName(g.links[0]) : ""].filter(Boolean).join(" · ");
             return (
-              <li key={g.id} className="flex flex-col py-3">
+              <li key={g.id} className={readCard}>
                 {g.links[0] ? (
-                  <a href={g.links[0]} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold break-words text-accent underline-offset-4 hover:underline">
+                  <a href={g.links[0]} target="_blank" rel="noopener noreferrer nofollow" className={`${giftName} break-words text-accent underline-offset-4 hover:underline`}>
                     {g.starred && <span aria-label="Most wanted">★ </span>}
                     {g.name}
                   </a>
                 ) : (
-                  <span className="font-semibold break-words">
+                  <span className={`${giftName} break-words`}>
                     {g.starred && <span aria-label="Most wanted">★ </span>}
                     {g.name}
                   </span>
                 )}
-                {details && <span className="text-sm text-soft break-words">{details}</span>}
-                {g.notes && <span className="text-sm break-words whitespace-pre-line">{g.notes}</span>}
+                {details && <span className="text-[15px] text-soft break-words">{details}</span>}
+                {g.notes && <span className="text-[15px] break-words whitespace-pre-line">{g.notes}</span>}
               </li>
             );
           })}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { gyfteTitle } from "./look";
 import { giftTotals } from "@/lib/gyfte/preview";
 import Link from "next/link";
 import { requireGyfte } from "@/lib/gyfte/page";
@@ -59,7 +60,7 @@ export default async function GyftePage({ searchParams }: { searchParams: Promis
         )}
 
         <div className="flex items-center justify-between gap-4">
-          <h1 className="title">My list</h1>
+          <h1 className={gyfteTitle}>My list</h1>
           {canCreate && (
             <Link
               href="/gyfte/new"

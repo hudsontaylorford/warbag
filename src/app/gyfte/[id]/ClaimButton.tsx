@@ -5,10 +5,7 @@ import type { FormState } from "@/components/ui/form-state";
 import type { ItemClaim } from "@/lib/gyfte/data";
 import { claimAction, unclaimAction } from "../actions";
 import { Alert } from "@/components/ui/Alert";
-
-const small =
-  "min-h-12 rounded-[var(--radius-control)] px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 " +
-  "focus-visible:outline-accent disabled:opacity-50";
+import { claimPill, minePill, takenPill, undoPill } from "../look";
 
 /**
  * The claim line under a gift, for people who may see claims. Never
@@ -46,39 +43,39 @@ export function ClaimButton({
   }, {});
   const error = claimState.error ?? undoState.error;
 
-  // Three states that look different at a glance: open (filled berry),
-  // yours (pale berry with Undo), someone else's (dashed, not a button).
-  const mineCls = "inline-flex min-h-12 items-center rounded-[var(--radius-control)] border border-gyfte bg-gyfte-wash px-3 text-sm font-semibold text-gyfte";
-  const takenCls = "inline-flex min-h-12 items-center rounded-[var(--radius-control)] border border-dashed border-line px-3 text-sm text-soft";
+  // Three states that look different at a glance, all 52px pills the full
+  // width of the card, so the card doesn't change size when you claim:
+  // open (filled berry), yours (pale berry, with an Undo pill), someone
+  // else's (wash, not a button).
   const taken = claim && !claim.mine ? (claim.by ? `Claimed by ${claim.by}` : "Claimed") : "";
 
   let body: React.ReactNode;
   if (readOnly) {
     if (!claim && !canClaim) return null;
     body = claim?.mine ? (
-      <span className={`${mineCls} self-start`}>✓ You&apos;re getting this</span>
+      <span className={`${minePill} w-full`}>✓ You&apos;re getting this</span>
     ) : claim ? (
-      <span className={`${takenCls} self-start`}>{taken}</span>
+      <span className={takenPill}>{taken}</span>
     ) : (
       <span className="text-sm text-soft">Not claimed yet</span>
     );
   } else if (claim?.mine) {
     body = (
-      <form action={undoFormAction} className="flex flex-wrap items-center gap-3">
+      <form action={undoFormAction} className="flex items-stretch gap-2">
         <input type="hidden" name="id" value={itemId} />
-        <span className={mineCls}>✓ You&apos;re getting this</span>
-        <button type="submit" disabled={undoing} className="min-h-12 px-1 text-sm text-button">
+        <span className={minePill}>✓ You&apos;re getting this</span>
+        <button type="submit" disabled={undoing} className={undoPill}>
           {undoing ? "Undoing…" : "Undo"}
         </button>
       </form>
     );
   } else if (claim) {
-    body = <span className={`${takenCls} self-start`}>{taken}</span>;
+    body = <span className={takenPill}>{taken}</span>;
   } else if (canClaim) {
     body = (
       <form action={claimFormAction}>
         <input type="hidden" name="id" value={itemId} />
-        <button type="submit" disabled={claiming} className={`${small} bg-gyfte text-white hover:opacity-90`}>
+        <button type="submit" disabled={claiming} className={claimPill}>
           {claiming ? "Claiming…" : "I'll get this"}
         </button>
       </form>

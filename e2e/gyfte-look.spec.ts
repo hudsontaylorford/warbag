@@ -5,7 +5,7 @@ import { OWNER } from "../playwright.config";
 import { signIn } from "./helpers";
 
 // "Quiet shop": the three claim states, price chips and the Got it tray, as a shopper sees them.
-test("a shopper sees claim states as buttons, prices as chips, and received gifts in a tray", async ({ page, browser }) => {
+test("a shopper sees claim states as pills, prices as chips, and received gifts in a tray", async ({ page, browser }) => {
   const tag = randomUUID().slice(0, 6);
   const shopper = `look-${tag}@example.test`;
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
@@ -52,16 +52,20 @@ test("a shopper sees claim states as buttons, prices as chips, and received gift
   await signIn(theirs, shopper);
   await theirs.goto(`/gyfte/${listId}`);
   const open = theirs.getByRole("listitem").filter({ has: theirs.getByRole("button", { name: "I'll get this" }) }).first();
-  const firstName = (await open.locator(".font-semibold").first().innerText()).replace(/\s*\(opens.*$/, "").trim();
+  const firstName = (await open.locator(".font-bold").first().innerText()).replace(/\s*\(opens.*$/, "").trim();
   const first = theirs.getByRole("listitem").filter({ hasText: firstName });
-  // 48px, said to screen readers once the server confirms, and the row keeps its place.
+  // A 52px pill, said to screen readers once the server confirms, and the card keeps its place and size.
   const button = first.getByRole("button", { name: "I'll get this" });
-  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-  const top = (await first.boundingBox())!.y;
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  const before = (await first.boundingBox())!;
+  const top = before.y;
   await button.click();
   await expect(first.getByText("✓ You're getting this")).toBeVisible();
   await expect(first.getByRole("status")).toHaveText(`You're getting ${firstName}.`);
   expect((await first.boundingBox())!.y).toBe(top);
+  expect((await first.boundingBox())!.height).toBe(before.height);
+  expect((await first.getByText("✓ You're getting this").boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  expect((await first.getByRole("button", { name: "Undo" }).boundingBox())!.height).toBeGreaterThanOrEqual(52);
   await expect(theirs.getByText(/^Claimed/)).toBeVisible();
   await expect(theirs.getByText("$45", { exact: true })).toBeVisible();
   await theirs.locator("summary", { hasText: "Got it (2)" }).click();

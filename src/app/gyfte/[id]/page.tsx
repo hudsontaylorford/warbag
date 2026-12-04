@@ -13,6 +13,7 @@ import { ViewAsBanner } from "../groups/[id]/ViewAs";
 import { CheckboxListForm, ConfirmForm, Section } from "@/components/ui/forms";
 import { AddBox } from "./AddBox";
 import { ListTitle } from "../ListTitle";
+import { cards, tray, traySummary } from "../look";
 import { ItemRow } from "./ItemRow";
 import { ListSettings } from "./ListSettings";
 import { ShareSection } from "./ShareSection";
@@ -26,15 +27,6 @@ import { copyForwardAction, deleteListAction } from "../actions";
 import { ReuseGifts } from "./ReuseGifts";
 
 export const metadata: Metadata = { title: "List · Gyfte" };
-
-function formatDay(day: string) {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export default async function ListPage({
   params,
@@ -88,10 +80,9 @@ export default async function ListPage({
           >
             {list.groupId ? "‹ Family" : "‹ My list"}
           </Link>
-          <ListTitle title={list.title} className="mt-2" />
-          <p className="text-soft">{formatDay(list.occasionDate)}</p>
+          <ListTitle title={list.title} date={list.occasionDate} className="mt-3" />
           {(prev || next) && (
-            <nav aria-label="Other years" className="mt-2 flex items-center gap-4 text-sm">
+            <nav aria-label="Other years" className="mt-1.5 flex items-center gap-4">
               {prev ? (
                 <Link href={`/gyfte/${prev.id}${asQ}`} className="min-h-11 min-w-11 content-center text-center text-accent underline-offset-4 hover:underline">
                   ‹ {prev.year}
@@ -125,7 +116,7 @@ export default async function ListPage({
         {canEdit && <AddBox listId={list.id} history={editHistory} />}
 
         {sources.length > 0 && (
-          <details open={list.items.length === 0} className="rounded-[var(--radius-control)] border border-line px-4">
+          <details open={list.items.length === 0} className="rounded-card border border-line bg-field px-card shadow-card">
             <summary className="min-h-12 cursor-pointer content-center font-semibold">{sources.length === 1 ? `Add gifts from ${sources[0].label}` : "Add gifts from earlier years"}</summary>
             <div className="pb-4">
               <ReuseGifts listId={list.id} sources={sources} />
@@ -134,7 +125,7 @@ export default async function ListPage({
         )}
 
         {wanted.length > 0 ? (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className={cards}>
             {wanted.map((item) => (
               <li key={item.id}>
                 <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
@@ -146,19 +137,19 @@ export default async function ListPage({
         )}
 
         {received.length > 0 && (
-          <details className="rounded-[var(--radius-control)] border border-line bg-wash px-4">
-            <summary className="min-h-12 cursor-pointer content-center font-semibold">Got it ({received.length})</summary>
+          <details className={tray}>
+            <summary className={traySummary}>Got it ({received.length})</summary>
             <ul className="divide-y divide-line border-t border-line">
               {received.map((item) => (
                 <li key={item.id}>
-                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
+                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} flat />
                 </li>
               ))}
             </ul>
           </details>
         )}
 
-        {sharing && <p className="text-sm text-soft">{sharingSummary(sharing)}</p>}
+        {sharing && <p className="text-[15px] text-soft">{sharingSummary(sharing)}</p>}
 
         {(sharing || canEdit || move || showCopy) && (
           // One closed section for changing the list, like Manage on Family and in Mosey.
