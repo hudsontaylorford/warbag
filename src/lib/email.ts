@@ -45,6 +45,17 @@ export function signInCodeEmail(code: string): { subject: string; text: string }
   };
 }
 
+/** Approving an Ask to join: their own link to the family's gift lists (it doesn't expire; Hudson can replace it). */
+export function personalLinkEmail(url: string, group: string): { subject: string; text: string } {
+  return {
+    subject: `You're in: ${group} gift lists`,
+    text:
+      `Tap to open ${group}'s gift lists on your phone:\n\n${url}\n\n` +
+      "It's your own link, so keep it and don't pass it on. It opens the gift lists only; " +
+      "to use anything else on warbag, sign in with this email.",
+  };
+}
+
 export function signInLinkEmail(url: string, group: string): { subject: string; text: string } {
   return {
     subject: group ? `Your sign-in link for ${group}` : "Your sign-in link",

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { admin, describeDb, makeUser } from "../support/db";
-import { AccessDenied, addToGroup, canUseApp, FullSignInNeeded, grantApp, hasItemGrants, type Actor } from "@/lib/access";
+import { AccessDenied, addToGroup, canUseApp, FullSignInNeeded, grantApp, hasItemGrants, requireAdmin, type Actor } from "@/lib/access";
 import { addItem, createList, deleteList, getList, listsFor } from "@/lib/gyfte/data";
 import { claimItem, myClaims } from "@/lib/gyfte/claims";
 import { createListLink } from "@/lib/gyfte/sharing";
@@ -104,6 +104,8 @@ describeDb("a family-link sign-in: Gyfte for that family only", () => {
       guest: false,
       familyOnly: fordId,
     });
+    // Belt and braces: even a hand-made family-only actor with admin flags gets no admin or people powers.
+    expect(() => requireAdmin({ id: "x", isAdmin: true, familyOnly: fordId })).toThrow(AccessDenied);
     expect(familyOnlyOf(null)).toBeNull();
     expect(familyOnlyOf(`gyfte:${fordId}`)).toBe(fordId);
     expect(familyOnlyOf("something-else")).toBe("invalid");

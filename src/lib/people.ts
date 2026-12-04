@@ -29,6 +29,8 @@ import { siteUrl } from "./site";
 
 /** Admins and people managers; returns the actor the access helpers run as. */
 function manager(actor: Actor): Actor {
+  // A family-link sign-in never manages people, whoever's account it is (src/lib/session.ts).
+  if (actor.familyOnly) throw new AccessDenied("Only admins and people managers can do this");
   if (actor.isAdmin) return actor;
   if (!actor.peopleManager) throw new AccessDenied("Only admins and people managers can do this");
   // The access helpers are admin-only; the people-manager limits are checked here first.

@@ -21,7 +21,6 @@ const outbox = path.join(mkdtempSync(path.join(tmpdir(), "warbag-")), "outbox.js
 process.env.EMAIL_OUTBOX_FILE = outbox;
 const sent = (to: string): { subject: string; text: string }[] =>
   existsSync(outbox) ? readFileSync(outbox, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to) : [];
-const headers = () => new Headers({ host: "localhost:3000", origin: "http://localhost:3000" });
 
 let hudson: Actor, otherAdmin: Actor, member: Actor;
 let groupId: string, accessGroupId: string, token: string;
@@ -91,11 +90,11 @@ describeDb("asking to join from a family link", () => {
   it("approving adds them to warbag and the group; only an admin in the group can", async () => {
     await requestToJoin(token, { name: "Avery", email: "avery@example.test" });
     const [req] = await joinRequests(hudson, groupId);
-    await expect(approveJoinRequest(member, req.id, headers())).rejects.toBeInstanceOf(AccessDenied);
-    await expect(approveJoinRequest(otherAdmin, req.id, headers())).rejects.toBeInstanceOf(AccessDenied);
-    await expect(approveJoinRequest(hudson, "not-a-uuid", headers())).rejects.toBeInstanceOf(AccessDenied);
+    await expect(approveJoinRequest(member, req.id)).rejects.toBeInstanceOf(AccessDenied);
+    await expect(approveJoinRequest(otherAdmin, req.id)).rejects.toBeInstanceOf(AccessDenied);
+    await expect(approveJoinRequest(hudson, "not-a-uuid")).rejects.toBeInstanceOf(AccessDenied);
 
-    expect(await approveJoinRequest(hudson, req.id, headers())).toEqual({ name: "Avery", connected: null, emailFailed: false });
+    expect(await approveJoinRequest(hudson, req.id)).toEqual({ name: "Avery", connected: null, emailFailed: false });
     expect(await members()).toContain("avery@example.test");
     expect(await joinRequests(hudson, groupId)).toEqual([]);
     const { rows } = await admin.query(`select action from audit_events where actor_id = $1 and action like 'gyfte.join.%'`, [hudson.id]);
@@ -104,7 +103,7 @@ describeDb("asking to join from a family link", () => {
     // Asking again later with an existing account adds the same account, not a new one.
     await requestToJoin(token, { name: "Avery F", email: "avery@example.test" });
     const [again] = await joinRequests(hudson, groupId);
-    await approveJoinRequest(hudson, again.id, headers());
+    await approveJoinRequest(hudson, again.id);
     const count = await admin.query(`select count(*)::int as n from "user" where email = 'avery@example.test'`);
     expect(count.rows[0].n).toBe(1);
   });
@@ -120,23 +119,24 @@ describeDb("asking to join from a family link", () => {
     expect(u.rowCount).toBe(0);
   });
 
-  it("approving emails them a sign-in link once, even when Approve is pressed twice", async () => {
+  it("approving emails them their personal link once, even when Approve is pressed twice", async () => {
     await requestToJoin(token, { name: "Robin", email: "robin@example.test" });
     const [req] = await joinRequests(hudson, groupId);
     const results = await Promise.allSettled([
-      approveJoinRequest(hudson, req.id, headers()),
-      approveJoinRequest(hudson, req.id, headers()),
+      approveJoinRequest(hudson, req.id),
+      approveJoinRequest(hudson, req.id),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect(refused.reason).toBeInstanceOf(InputError);
     expect(refused.reason.message).toBe("That request was already answered.");
     // And once more, later.
-    await expect(approveJoinRequest(hudson, req.id, headers())).rejects.toBeInstanceOf(InputError);
+    await expect(approveJoinRequest(hudson, req.id)).rejects.toBeInstanceOf(InputError);
 
     const mail = sent("robin@example.test");
     expect(mail).toHaveLength(1);
-    expect(mail[0].subject).toBe("Your sign-in link for Ford Family");
+    expect(mail[0].subject).toBe("You're in: Ford Family gift lists");
+    expect(mail[0].text).toMatch(/\/j\/me\/[A-Za-z0-9_-]{32}/);
     expect(mail[0].text).toMatch(/https?:\/\/\S+/);
   });
 
@@ -159,7 +159,7 @@ describeDb("asking to join from a family link", () => {
     expect(allison.connects).toEqual({ kids: ["Eleanor", "Genevieve"], years: [String(Number(year) - 1)] });
     expect(reqs.find((r) => r.email === "pat@example.test")!.forName).toBeNull();
 
-    expect(await approveJoinRequest(hudson, allison.id, headers())).toEqual({ name: "Allison Ford", connected: al, emailFailed: false });
+    expect(await approveJoinRequest(hudson, allison.id)).toEqual({ name: "Allison Ford", connected: al, emailFailed: false });
     const { rows } = await admin.query<{ id: string }>(`select id from "user" where email = 'allison@example.test'`);
     const allisonActor = { id: rows[0].id, isAdmin: false } as Actor;
     expect((await myKids(allisonActor)).map((k) => k.name).sort()).toEqual(["Eleanor", "Genevieve"]);
@@ -178,7 +178,7 @@ describeDb("asking to join from a family link", () => {
     await admin.query(`insert into "user" ("id", "name", "email", "emailVerified", "updatedAt") values (gen_random_uuid()::text, $1, $2, true, now())`, [beth, `${beth.split(" ")[1]}@mosey.test`]);
     await requestToJoin(token, { name: "Bethany", email: "beth.other@example.test", forName: beth });
     const [req] = await joinRequests(hudson, groupId);
-    await expect(approveJoinRequest(hudson, req.id, headers())).rejects.toThrow(`${beth.split(" ")[1]}@mosey.test`);
+    await expect(approveJoinRequest(hudson, req.id)).rejects.toThrow(`${beth.split(" ")[1]}@mosey.test`);
     expect(await joinRequests(hudson, groupId)).toHaveLength(1); // still there to decline or retry
     expect(sent("beth.other@example.test")).toEqual([]);
     const u = await admin.query(`select 1 from "user" where email = 'beth.other@example.test'`);

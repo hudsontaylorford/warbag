@@ -102,7 +102,7 @@ One pass with LANGUAGE.md:
 
 Size S. Any time.
 
-### Later · Email everyone their sign-in (L3)
+### Later · Email everyone their sign-in (L3) · **Replaced** by personal links texted from Family → Manage (2026-12-04)
 
 A **Send sign-in emails** button under Family → Manage, used once at invitation time. It sends to connected members only and shows how many before anything is sent. It needs its own limit, separate from This-is-me's 3 per person and 30 per family per 15 minutes. Build it when Hudson sets the invite date.
 

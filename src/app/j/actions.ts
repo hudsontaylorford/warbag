@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { InputError } from "@/lib/errors";
 import { sendThisIsMe } from "@/lib/gyfte/groups";
 import { enterByTap } from "@/lib/gyfte/family-entry";
+import { enterByPersonalLink } from "@/lib/gyfte/personal-links";
 import { currentUser } from "@/lib/session";
 import { requestToJoin } from "@/lib/gyfte/join";
 import type { FormState } from "@/components/ui/form-state";
@@ -54,4 +55,18 @@ export async function askToJoinAction(_: FormState, form: FormData): Promise<For
     console.error("ask-to-join failed", err);
     return { error: "Couldn't send your request. Try again in a minute." };
   }
+}
+
+/** "Open my gift lists" on a personal link: this phone, Gyfte for this family only. */
+export async function openPersonalLinkAction(_: FormState, form: FormData): Promise<FormState> {
+  let path: string | null = null;
+  try {
+    const me = await currentUser({ allow: "gyfte" });
+    path = await enterByPersonalLink(String(form.get("token") ?? ""), await headers(), me?.id ?? null);
+  } catch (err) {
+    console.error("personal link failed", err);
+    return { error: "Couldn't open your lists. Try again in a minute." };
+  }
+  if (!path) return { error: "This link isn't working anymore. Ask whoever sent it for a new one." };
+  redirect(`${path}${path.includes("?") ? "&" : "?"}welcome=1`);
 }

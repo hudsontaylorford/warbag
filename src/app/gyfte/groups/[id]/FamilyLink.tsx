@@ -14,8 +14,8 @@ export function FamilyLink({ groupId, url }: { groupId: string; url: string | nu
     <section className="flex flex-col gap-3">
       <h2 className="heading">Family link</h2>
       <p className="text-sm text-soft">
-        Post it in the family chat. Anyone with it sees names and gifts, never claims. &quot;This is me&quot; emails that
-        person a one-tap sign-in link.
+        Post it in the family chat. Anyone with it sees names and gifts, never claims. The first &quot;This is me&quot; on a
+        name lets that phone in; after that it emails them a sign-in link.
       </p>
       {url ? (
         <>

@@ -35,7 +35,7 @@ test("ask to join from a family link; the admin adds them and they get a sign-in
   await page.locator("summary", { hasText: "Manage" }).click();
   const row = page.getByRole("listitem").filter({ hasText: avery });
   await row.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Avery is in. We emailed them a sign-in link.")).toBeVisible();
+  await expect(page.getByText("Avery is in. We emailed them their link.")).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(1);
 
   // Back on the link, Avery is listed. Her name is open (she hasn't signed in yet), so This is me lets her straight in:
