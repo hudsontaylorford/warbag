@@ -1,5 +1,6 @@
 "use client";
 
+import { inkPill } from "@/app/gyfte/look";
 import { useActionState } from "react";
 import { thisIsMeAction } from "./actions";
 import { Alert } from "@/components/ui/Alert";
@@ -24,7 +25,7 @@ export function ThisIsMe({ token, userId, from }: { token: string; userId: strin
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 rounded-[var(--radius-control)] bg-wash px-3 text-sm font-semibold hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+        className={inkPill}
       >
         {pending ? "Sending…" : "This is me"}
       </button>

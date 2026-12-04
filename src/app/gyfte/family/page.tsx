@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { gyfteTitle } from "../look";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireGyfte } from "@/lib/gyfte/page";
@@ -19,7 +20,7 @@ export default async function FamilyPage() {
       <AppHeader email={user.email} app="Gyfte" letter="G" appHref="/gyfte" isAdmin={actor.isAdmin} people={actor.peopleManager} />
       <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
         <GyfteNav current="family" />
-        <h1 className="title">Family</h1>
+        <h1 className={gyfteTitle}>Family</h1>
         {groups.length > 0 ? (
           <ul className="divide-y divide-line border-y border-line">
             {groups.map((g) => (

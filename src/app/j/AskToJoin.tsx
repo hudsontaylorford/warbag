@@ -5,6 +5,7 @@ import { askToJoinAction } from "./actions";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
+import { washPill } from "@/app/gyfte/look";
 
 /**
  * For someone not on the family link yet: name and email, then wait for
@@ -26,12 +27,9 @@ export function AskToJoin({ token, forName }: { token: string; forName?: string 
 
   if (!open) {
     return (
-      <p id="ask" className="text-sm text-soft">
-        Not on here?{" "}
-        <button type="button" onClick={() => setOpen(true)} className="min-h-11 font-semibold text-button">
-          Ask to join
-        </button>
-      </p>
+      <button id="ask" type="button" onClick={() => setOpen(true)} className={`${washPill} min-h-12 self-start`}>
+        <span className="font-normal text-soft">Not on here?</span> Ask to join
+      </button>
     );
   }
 

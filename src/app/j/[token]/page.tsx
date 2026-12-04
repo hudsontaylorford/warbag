@@ -8,6 +8,7 @@ import { currentActor } from "@/lib/session";
 import { memberGroupIdForLink, publicGroupPage, returnPath, type GroupRowView } from "@/lib/gyfte/groups";
 import { SendAgain, ThisIsMe } from "../ThisIsMe";
 import { AskToJoin } from "../AskToJoin";
+import { familyRow, groupCard, groupRows, gyfteTitle, sectionLabel } from "@/app/gyfte/look";
 import { Years } from "@/app/gyfte/Years";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -55,7 +56,7 @@ export default async function FamilyLinkPage({
           <Monogram letter="G" size="sm" tone="ember" />
           Gyfte · {page.name}
         </p>
-        <h1 className="title">Check your email</h1>
+        <h1 className={gyfteTitle}>Check your email</h1>
         <p className="text-lg">
           We sent {sentTo.name} a sign-in link. Open it <span className="font-semibold">on this phone</span> and you&apos;ll land on the
           family&apos;s lists.
@@ -81,39 +82,39 @@ export default async function FamilyLinkPage({
   };
 
   const Row = ({ r, canAsk = false }: { r: GroupRowView; canAsk?: boolean }) => (
-    <li className={`flex min-h-14 items-center justify-between gap-4 py-2 ${r.nested ? "pl-6" : ""}`}>
+    <li className={`${familyRow} ${r.nested ? "pl-6" : ""}`}>
       {(r.list && r.list.gifts + r.list.got > 0) || (!r.list && r.latest) ? (
         <Link
           href={`/j/${token}/l/${(r.list ?? r.latest)!.id}`}
           className="group flex min-h-11 min-w-0 flex-col justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <span className={`break-words underline-offset-4 group-hover:underline ${r.nested ? "" : "font-semibold"}`}>
+          <span className={`break-words underline-offset-4 group-hover:underline ${r.nested ? "text-[17px] font-semibold" : "text-[19px] font-bold"}`}>
             {r.nested && <span aria-hidden className="text-soft">↳ </span>}
             {r.name}
           </span>
           {r.list ? (
-            <span className="text-sm text-accent">
+            <span className="text-[15px] text-accent">
               {giftTotals(r.list.gifts, r.list.got).gifts}
               {r.list.got > 0 && <span className="text-soft"> · {giftTotals(r.list.gifts, r.list.got).got}</span>} ›
             </span>
           ) : (
-            <span className="text-sm text-accent">{r.latest!.year} list ›</span>
+            <span className="text-[15px] text-accent">{r.latest!.year} list ›</span>
           )}
         </Link>
       ) : (
         <div className="flex min-w-0 flex-col">
-          <span className={`break-words ${r.nested ? "" : "font-semibold"}`}>
+          <span className={`break-words ${r.nested ? "text-[17px] font-semibold" : "text-[19px] font-bold"}`}>
             {r.nested && <span aria-hidden className="text-soft">↳ </span>}
             {r.name}
           </span>
-          <span className="text-sm text-soft">{r.placeholder ? "No account yet" : r.list ? "No gifts yet" : "No list yet"}</span>
+          <span className="text-[15px] text-soft">{r.placeholder ? "No account yet" : r.list ? "No gifts yet" : "No list yet"}</span>
         </div>
       )}
       {r.userId && thisYear && <ThisIsMe token={token} userId={r.userId} from={from} />}
       {canAsk && thisYear && !r.userId && !r.kidId && !r.joint && (
         <Link
           href={askHref(r.name)}
-          className="min-h-11 shrink-0 content-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          className="min-h-11 shrink-0 content-center text-[15px] font-semibold text-accent underline-offset-4 hover:underline"
         >
           Ask to join
         </Link>
@@ -122,14 +123,14 @@ export default async function FamilyLinkPage({
   );
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-8 pb-12">
       <div>
-        <p className="flex items-center gap-2 text-sm text-soft">
+        <p className="flex items-center gap-2 text-[15px] text-soft">
           <Monogram letter="G" size="sm" tone="ember" />
           Gyfte
         </p>
-        <h1 className="mt-1 title break-words">{page.name}</h1>
-        <p className="mt-2 text-soft">
+        <h1 className={`mt-2.5 ${gyfteTitle}`}>{page.name}</h1>
+        <p className="mt-3 text-[17px] leading-relaxed text-soft">
           Find your name and tap <span className="font-semibold text-ink">This is me</span>. Not there yet?{" "}
           <span className="font-semibold text-ink">Ask to join</span>.
         </p>
@@ -137,9 +138,9 @@ export default async function FamilyLinkPage({
 
       <Years years={page.years} year={page.year} href={(y) => `/j/${token}?year=${y}`} />
 
-      <section className="flex flex-col gap-2">
-        <h2 className="heading">Christmas</h2>
-        <ul className="divide-y divide-line border-y border-line">
+      <section className="flex flex-col gap-2.5">
+        <h2 className={sectionLabel}>Christmas</h2>
+        <ul className={`${groupCard} ${groupRows}`}>
           {page.christmas.map((r) => (
             <Row key={`${r.userId ?? r.name}-${r.list?.id ?? "none"}`} r={r} canAsk />
           ))}
@@ -147,9 +148,9 @@ export default async function FamilyLinkPage({
       </section>
 
       {page.birthdays.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="heading">Birthdays</h2>
-          <ul className="divide-y divide-line border-y border-line">
+        <section className="flex flex-col gap-2.5">
+          <h2 className={sectionLabel}>Birthdays</h2>
+          <ul className={`${groupCard} ${groupRows}`}>
             {page.birthdays.map((r) => (
               <Row key={r.list!.id} r={{ ...r, userId: null }} />
             ))}

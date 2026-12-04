@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { gyfteTitle } from "../look";
 import Link from "next/link";
 import { requireGyfte } from "@/lib/gyfte/page";
 import { myClaims } from "@/lib/gyfte/claims";
@@ -18,7 +19,7 @@ export default async function MyClaimsPage() {
       <AppHeader email={user.email} app="Gyfte" letter="G" appHref="/gyfte" isAdmin={actor.isAdmin} people={actor.peopleManager} />
       <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
         <GyfteNav current="getting" />
-        <h1 className="title">I&apos;m getting</h1>
+        <h1 className={gyfteTitle}>I&apos;m getting</h1>
         {claims.length > 0 ? (
           <ul className="divide-y divide-line border-y border-line">
             {claims.map((c) => (

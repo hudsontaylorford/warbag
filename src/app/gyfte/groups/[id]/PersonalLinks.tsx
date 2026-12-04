@@ -41,7 +41,7 @@ export function PersonalLinks({ groupId, family, people }: { groupId: string; fa
                 </button>
                 <button
                   type="button"
-                  className="min-h-11 text-sm text-button"
+                  className="min-h-11 min-w-11 px-1 text-sm text-button"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(p.url);

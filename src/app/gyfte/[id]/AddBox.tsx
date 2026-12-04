@@ -33,7 +33,7 @@ export function AddBox({ listId, history = false }: { listId: string; history?: 
       <label htmlFor="add-gift" className="text-sm font-semibold">
         Add a gift
       </label>
-      <div className="flex gap-2">
+      <div className="flex gap-2.5">
         <input
           ref={inputRef}
           id="add-gift"
@@ -42,12 +42,12 @@ export function AddBox({ listId, history = false }: { listId: string; history?: 
           maxLength={2000}
           autoComplete="off"
           placeholder="Type a gift or paste a link"
-          className="min-h-13 min-w-0 flex-1 rounded-[var(--radius-control)] border border-line bg-field px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          className="min-h-13 min-w-0 flex-1 rounded-pill border border-line bg-field px-5 text-[17px] shadow-card placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
         />
         <button
           type="submit"
           disabled={pending}
-          className="min-h-13 shrink-0 rounded-[var(--radius-control)] bg-ink px-5 font-semibold text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+          className="min-h-13 shrink-0 rounded-pill bg-ink px-6 text-[17px] font-extrabold text-page hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
         >
           {pending ? "Adding…" : "Add"}
         </button>
@@ -59,7 +59,7 @@ export function AddBox({ listId, history = false }: { listId: string; history?: 
       <button
         type="button"
         onClick={() => setBulk(true)}
-        className="min-h-11 self-start px-1 text-sm text-button"
+        className="min-h-11 self-start px-1 text-[15px] text-button"
       >
         Add several at once
       </button>
