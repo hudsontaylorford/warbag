@@ -86,6 +86,18 @@ const familyLinkLimits = createAuthMiddleware(async (ctx) => {
 export const auth = betterAuth({
   appName: "warbag",
   hooks: { before: familyLinkLimits },
+  databaseHooks: {
+    session: {
+      create: {
+        // A normal sign-in marks the person as someone who uses warbag, so their name
+        // on a family link is no longer open to a first tap (src/lib/gyfte/family-entry.ts).
+        after: async (session) => {
+          if ((session as { scope?: string | null }).scope) return;
+          await pool.query(`update "user" set "signedInAt" = now() where id = $1`, [session.userId]);
+        },
+      },
+    },
+  },
   baseURL: baseURL(),
   database: pool,
   user: {
@@ -96,6 +108,8 @@ export const auth = betterAuth({
       isPeopleManager: { type: "boolean", required: false, defaultValue: false, input: false },
       // Joined a Mosey trip by its link: no email, member of those trips only.
       isGuest: { type: "boolean", required: false, defaultValue: false, input: false },
+      // Last normal (not family-link) sign-in. Set by the session hook below.
+      signedInAt: { type: "date", required: false, input: false },
     },
   },
   session: {

@@ -130,8 +130,8 @@ export default async function FamilyLinkPage({
         </p>
         <h1 className="mt-1 title break-words">{page.name}</h1>
         <p className="mt-2 text-soft">
-          Find your name. Tap <span className="font-semibold text-ink">This is me</span> and we&apos;ll email you a sign-in link. Not there
-          yet? <span className="font-semibold text-ink">Ask to join</span>.
+          Find your name and tap <span className="font-semibold text-ink">This is me</span>. Not there yet?{" "}
+          <span className="font-semibold text-ink">Ask to join</span>.
         </p>
       </div>
 

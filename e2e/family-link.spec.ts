@@ -21,7 +21,8 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
   const id = randomUUID();
-  await db.query(`insert into "user" ("id", "name", "email", "emailVerified", "updatedAt") values ($1, 'Molly', $2, true, now())`, [id, molly]);
+  // Molly already uses warbag, so This is me emails her (a tap on someone new signs them in; see join.spec).
+  await db.query(`insert into "user" ("id", "name", "email", "emailVerified", "updatedAt", "signedInAt") values ($1, 'Molly', $2, true, now(), now())`, [id, molly]);
   await db.query(
     `insert into group_members (group_id, user_id) select access_group_id, $1 from gyfte_groups where name = $2`,
     [id, `Fam ${tag}`],
