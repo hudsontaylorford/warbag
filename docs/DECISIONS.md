@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Working in several chats: one main chat, lane chats (Hudson)
+
+- **One main chat** (`warbag · main`, this one) owns priorities, the roadmap, `STATUS.md` and `docs/DECISIONS.md`, briefs lanes, tests ready PRs together on top of main and merges them. **Lane chats** own one app or one cross-app topic, open PRs and never merge their own. Hudson answers decisions and approves briefs. Rules in CLAUDE.md, the main chat's procedures in `docs/WORKING-MODEL.md`.
+- **The standing merge permission (2026-11-20) now belongs to the main chat only.**
+- **Shared docs:** only the main chat writes `STATUS.md` and `DECISIONS.md`, from each lane's PR-ready report, so lanes stop colliding on them.
+- **Merging:** squash, one PR at a time, head sha pinned, after testing all ready PRs together.
+- **Finding ready PRs:** lanes message the main chat directly; a once-a-day scheduled check is the fallback.
+- **Adapted for warbag** from a model written for Crewmaxxing: migrations run themselves on deploy (no SQL step for Hudson, one environment), so the main chat reviews them before merging instead of asking Hudson to run them; no per-lane migration prefixes (files are tracked by full name); "Help" becomes the docs line.
+
 ## 2026-12-04 · Gyfte: personal links, texted from Hudson's phone (Hudson)
 
 Part 3 of 3 of the Chirk-like invite. Hudson: "sure thing" to texting each person their own link, as Chirk's hosts do.
