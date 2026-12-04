@@ -90,7 +90,8 @@ const itemTarget = (item: Omit<ItemRef, "ownerId">) => `${item.app}/${item.type}
 // ---------------------------------------------------------------- groups
 
 export function requireAdmin(actor: Actor) {
-  if (!actor.isAdmin) throw new AccessDenied("Only admins can do this");
+  // A family-link sign-in is never an admin, whoever's account it is (src/lib/session.ts).
+  if (!actor.isAdmin || actor.familyOnly) throw new AccessDenied("Only admins can do this");
 }
 
 export async function createGroup(actor: Actor, name: string): Promise<string> {

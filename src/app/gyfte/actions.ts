@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAction as runAnyAction } from "@/lib/run-action";
 import type { Actor } from "@/lib/access";
@@ -27,6 +26,7 @@ import { addKid, addKidParent, deleteKid, mergeKid, removeKidParent, startKidLis
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
 import { connectPending, type ConnectTarget } from "@/lib/gyfte/connect";
 import { moveList } from "@/lib/gyfte/move";
+import { replacePersonalLink } from "@/lib/gyfte/personal-links";
 import { addPlaceholderParent, claimPlaceholder, removePlaceholderParent } from "@/lib/gyfte/placeholders";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -326,11 +326,11 @@ export async function startKidListAction(_: FormState, form: FormData): Promise<
 
 export async function approveJoinAction(_: FormState, form: FormData): Promise<FormState> {
   return runAction(async (actor) => {
-    const { name, connected, emailFailed } = await approveJoinRequest(actor, text(form, "id"), await headers());
+    const { name, connected, emailFailed } = await approveJoinRequest(actor, text(form, "id"));
     const as = connected && connected.toLowerCase() !== name.toLowerCase() ? ` as ${connected}` : "";
     return emailFailed
       ? `${name} is in${as}, but the sign-in email didn't go out. They can tap This is me on the family link.`
-      : `${name} is in${as}. We emailed them a sign-in link.`;
+      : `${name} is in${as}. We emailed them their link.`;
   });
 }
 
@@ -365,4 +365,12 @@ export async function moveListAction(_: FormState, form: FormData): Promise<Form
     const { name } = await moveList(actor, text(form, "id"), text(form, "to"), text(form, "name"));
     return `Moved. This list is now for ${name}.`;
   }, "Only admins in this family can move lists.");
+}
+
+/** Admin: replace someone's personal link (the old one stops; their family-link phones are signed out). */
+export async function replacePersonalLinkAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await replacePersonalLink(actor, text(form, "id"), text(form, "userId"));
+    return "New link made. Text it to them.";
+  });
 }

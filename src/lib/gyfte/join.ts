@@ -4,7 +4,7 @@ import { InputError } from "../errors";
 import { AccessDenied, addToGroup, audit, requireAdmin, type Actor } from "../access";
 import { invitePerson, normalizeEmail } from "../people";
 import { connectPending, pendingNameIn, pendingSummary } from "./connect";
-import { emailApprovedSignIn } from "./groups";
+import { emailPersonalLink } from "./personal-links";
 
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,7 +131,6 @@ async function claimRequest(actor: Actor, requestId: string): Promise<Claimed> {
 export async function approveJoinRequest(
   actor: Actor,
   requestId: string,
-  headers: Headers,
 ): Promise<{ name: string; connected: string | null; emailFailed: boolean }> {
   const req = await claimRequest(actor, requestId);
   let userId: string;
@@ -172,7 +171,7 @@ export async function approveJoinRequest(
 
   let emailFailed = false;
   try {
-    await emailApprovedSignIn(req.group_id, userId, headers);
+    await emailPersonalLink(req.group_id, userId, actor.id);
   } catch (err) {
     console.error("approval sign-in email failed", err);
     emailFailed = true;

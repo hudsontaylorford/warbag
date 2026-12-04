@@ -125,12 +125,14 @@ test("family link: Ask to join from a name that hasn't joined; approving connect
   await page.locator("summary", { hasText: "Manage" }).click();
   await expect(page.getByText(new RegExp(`Asked as ${name}\\. Add connects them to ${name}'s list from \\d{4}\\.`))).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText(`${name} is in. We emailed them a sign-in link.`)).toBeVisible();
+  await expect(page.getByText(`${name} is in. We emailed them their link.`)).toBeVisible();
   await expect.poll(() => sentTo(robin).length).toBe(1);
 
-  // Tapping it signs them in to the family, with Robin's list now theirs.
+  // Their own link: one tap signs them in to the family, with Robin's list now theirs.
   const url = sentTo(robin)[0].text.match(/https?:\/\/\S+/)![0];
+  expect(url).toMatch(/\/j\/me\/[A-Za-z0-9_-]{32}$/);
   await phone.goto(url);
+  await phone.getByRole("button", { name: "Open my gift lists" }).click();
   await expect(phone).toHaveURL(/\/gyfte\/groups\//);
   await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText(name);
 });

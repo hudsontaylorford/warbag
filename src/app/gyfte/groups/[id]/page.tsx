@@ -6,6 +6,8 @@ import { AccessDenied } from "@/lib/access";
 import { familyLink, groupPage, viewerFor, type GroupRowView } from "@/lib/gyfte/groups";
 import { siteUrl } from "@/lib/site";
 import { FamilyLink } from "./FamilyLink";
+import { PersonalLinks } from "./PersonalLinks";
+import { personalLinksFor } from "@/lib/gyfte/personal-links";
 import { StartKidList, YourKids } from "./Kids";
 import { familyKidsForAdmin, myKids } from "@/lib/gyfte/kids";
 import { giftTotals } from "@/lib/gyfte/preview";
@@ -51,6 +53,10 @@ export default async function GroupPage({
   };
   const thisYearIsCurrent = page.year === page.years[page.years.length - 1];
   const linkToken = actor.isAdmin && !previewName && !page.isSample ? await familyLink(actor, page.id) : null;
+  // Admin: everyone's own link to text (not your own).
+  const personal = actor.isAdmin && !previewName && !page.isSample
+    ? (await personalLinksFor(actor, page.id)).filter((p) => p.userId !== actor.id).map((p) => ({ userId: p.userId, name: p.name, url: `${siteUrl()}/j/me/${p.token}` }))
+    : [];
   // Admins manage every kid in a real family; everyone else, their own kids.
   const adminKids = actor.isAdmin && !previewName && !page.isSample ? await familyKidsForAdmin(actor, page.id) : null;
   const kids = previewName ? [] : (adminKids?.kids ?? (await myKids(viewer)));
@@ -209,6 +215,7 @@ export default async function GroupPage({
         {actor.isAdmin && (
           <div className="flex flex-col gap-6">
             {!page.isSample && <FamilyLink groupId={page.id} url={linkToken ? `${siteUrl()}/j/${linkToken}` : null} />}
+            {!page.isSample && <PersonalLinks groupId={page.id} family={page.name} people={personal} />}
             <Link href={`/admin/groups/${page.accessGroupId}?from=${encodeURIComponent(`/gyfte/groups/${page.id}`)}`} className="min-h-11 content-center text-accent underline-offset-4 hover:underline">
               Manage who&apos;s in this group ›
             </Link>

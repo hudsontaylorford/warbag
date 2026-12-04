@@ -2,6 +2,18 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Gyfte: personal links, texted from Hudson's phone (Hudson)
+
+Part 3 of 3 of the Chirk-like invite. Hudson: "sure thing" to texting each person their own link, as Chirk's hosts do.
+
+- **Family → Manage → Personal links** (admins): everyone in the family except you, each with **Text link** (Messages opens with "Hi Robin! Here are the {family} gift lists. Tap to open yours: …"; you pick who it goes to; warbag keeps no phone numbers and sends no texts, like Chirk), **Copy**, and **Replace {name}'s link**.
+- **Opening a personal link** (`/j/me/<token>`) shows "Hi, Robin" and one button, **Open my gift lists**, which signs that phone in, Gyfte for this family only (part 1). Nothing happens on opening alone, so Messages' link preview can't sign anyone in (same as Mosey's own links). Already them on that phone: straight in.
+- **It takes their name on the family link**, so a tap there afterwards gets the This is me email.
+- **Replace** stops the old link and signs out every phone that got in from the family link as that person (by tap or by link); their normal sign-ins are left alone. Logged. This is the answer to "someone tapped my name first".
+- **Approving an Ask to join emails their personal link** (it doesn't expire) instead of a one-hour sign-in link: "You're in: {family} gift lists".
+- A link stops working when the person leaves the family. Trip guests and sample people never get one.
+- Supersedes L3 in docs/GYFTE-UX-PLAN.md ("Send sign-in emails" at invite time): texting personal links is how the family gets in.
+
 ## 2026-12-04 · Gyfte: first tap wins on the family link (Hudson)
 
 Part 2 of 3 of the Chirk-like invite. Hudson: first tap wins is an acceptable risk.
