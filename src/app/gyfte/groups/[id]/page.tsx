@@ -14,6 +14,7 @@ import { ConfirmForm } from "@/components/ui/forms";
 import { deleteSampleAction } from "../../actions";
 import { StartMyList } from "./StartMyList";
 import { GyfteNav } from "../../GyfteNav";
+import { FamilyWelcome } from "../../FamilyWelcome";
 import { Years } from "../../Years";
 import { JoinRequests } from "./JoinRequests";
 import { joinRequests } from "@/lib/gyfte/join";
@@ -32,10 +33,10 @@ export default async function GroupPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ year?: string; as?: string; imported?: string }>;
+  searchParams: Promise<{ year?: string; as?: string; imported?: string; welcome?: string }>;
 }) {
   const { id } = await params;
-  const { year: wantYear, as, imported } = await searchParams;
+  const { year: wantYear, as, imported, welcome } = await searchParams;
   const user = await requireUser(`/gyfte/groups/${id}`, { allow: "gyfte" });
   const actor = (await currentActor({ allow: "gyfte" }))!;
   const { viewer, previewName } = await viewerFor(actor, as);
@@ -143,6 +144,8 @@ export default async function GroupPage({
           <h1 className="title break-words">{page.name}</h1>
           {page.isSample && <p className="text-sm text-soft">Made-up people and lists, only visible to you. Delete it any time.</p>}
         </div>
+
+        {welcome === "1" && actor.familyOnly && <FamilyWelcome family={page.name} next={`/gyfte/groups/${page.id}`} />}
 
         {imported === "1" && !previewName && (
           <p role="status" className="rounded-[var(--radius-control)] bg-wash px-4 py-3 text-sm">

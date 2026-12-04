@@ -2,6 +2,16 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Gyfte: first tap wins on the family link (Hudson)
+
+Part 2 of 3 of the Chirk-like invite. Hudson: first tap wins is an acceptable risk.
+
+- **"This is me" on an open name signs that phone in straight away**, Gyfte for this family only (part 1), with "You're in. This phone opens {family}'s gift lists" and a link to sign in with email for the rest of warbag. Nothing is emailed.
+- **A name is open** until someone enters as that person through the family link (`gyfte_family_entries`), and only if the person has never signed in to warbag normally (`user.signedInAt`, set on every normal sign-in, backfilled from current sessions). Someone who already uses warbag gets the This is me email, as before; on a phone where they're already signed in, the family link sends them to the family page anyway.
+- **Every later tap on that name** gets the This is me email. Two taps at the same moment: only one gets in. A phone signed in as someone else isn't switched; it gets the email.
+- **New names** still go through Ask to join and wait for Hudson's approval (his pick), because the family link gets forwarded.
+- **The risk Hudson accepted:** someone could tap a name before its person does. Part 3 lets him replace that person's link, which signs those phones out.
+
 ## 2026-12-04 · Gyfte: family-link sign-ins open Gyfte for that family only (Hudson)
 
 Hudson wants sending a family their gift lists to feel like a Chirk invite: a link, a name, a tap. He picked first tap wins (acceptable risk), personal links texted from his phone, and approval only for new names. Part 1 of 3: the sign-in those use.

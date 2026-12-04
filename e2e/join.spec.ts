@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { OWNER } from "../playwright.config";
 import { signIn, sentTo } from "./helpers";
 
-test("ask to join from a family link; the admin adds them and they get a sign-in email; This is me still works", async ({ page, browser }) => {
+test("ask to join from a family link; the admin adds them and they get a sign-in email; then first tap wins", async ({ page, browser }) => {
   const tag = randomUUID().slice(0, 6);
   const avery = `avery-${tag}@example.test`;
 
@@ -38,10 +38,21 @@ test("ask to join from a family link; the admin adds them and they get a sign-in
   await expect(page.getByText("Avery is in. We emailed them a sign-in link.")).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(1);
 
-  // Back on the link, Avery is listed, and This is me still works (a second link).
+  // Back on the link, Avery is listed. Her name is open (she hasn't signed in yet), so This is me lets her straight in:
+  // Gyfte for this family only, nothing emailed.
   await phone.reload();
-  const me = phone.getByRole("listitem").filter({ hasText: "Avery" });
-  await me.getByRole("button", { name: "This is me" }).click();
-  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await phone.getByRole("listitem").filter({ hasText: "Avery" }).getByRole("button", { name: "This is me" }).click();
+  await expect(phone).toHaveURL(/\/gyfte\/groups\/[0-9a-f-]{36}\?welcome=1$/);
+  await expect(phone.getByText(`You're in. This phone opens Join ${tag}'s gift lists.`)).toBeVisible();
+  await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText("Avery");
+  expect(sentTo(avery)).toHaveLength(1);
+  await phone.goto("/mosey");
+  await expect(phone).toHaveURL(/\/sign-in/);
+
+  // Her name is taken now: a tap on another phone emails her instead.
+  const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  await other.goto(link);
+  await other.getByRole("listitem").filter({ hasText: "Avery" }).getByRole("button", { name: "This is me" }).click();
+  await expect(other.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(2);
 });

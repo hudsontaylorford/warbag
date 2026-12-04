@@ -57,7 +57,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## warbag (the hub) and accounts
 
 ### Live
-- **Family-link sign-ins** (2026-12-04, part 1 of the Chirk-like invite): a sign-in that opens Gyfte for one family only, and nothing else in warbag. Nothing creates one yet; parts 2 (tap your name) and 3 (personal links) do.
+- **Family-link sign-ins** (2026-12-04, Chirk-like invite): a sign-in that opens Gyfte for one family only, and nothing else in warbag (part 1). **First tap wins** (part 2): This is me on a name nobody has used yet, for someone who has never signed in, lets that phone straight in; later taps get the email. Part 3 (personal links by text) is next.
 - **Sign-in on a slow phone** (2026-12-03): "Send code" waits until the page is ready, and reads the email box itself. Before, a tap before the page's scripts loaded reloaded the page with the email in its address and sent nothing, and an email typed that early was wiped. This was also the CI sign-in flake.
 - **Deploys** (PR 115): production builds took 25 to 40 minutes, waiting on the database lock held through Neon's pooled connection (PR 109's log: 39m41s before `migrate: owner account ok`, 14s of build). The build's database step now uses `DATABASE_URL_UNPOOLED` on Vercel and releases the lock. PR 115's own deploy still took 28 minutes (merged 17:03:53 UTC, live 17:31:45), waiting once for the lock the old script left; the next deploy is the test.
 - **Launcher, "Masthead"** (PR 67): navy field, a big cream "Hi, Hudson", app names only under **Apps** and **Other sites** (Chirk, Crewmaxxing ↗). Two columns on desktop.

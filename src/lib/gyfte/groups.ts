@@ -582,7 +582,7 @@ export async function setFamilyLink(actor: Actor, groupId: string, on: boolean):
   return token;
 }
 
-async function groupByToken(token: string): Promise<GroupRow | null> {
+export async function groupByToken(token: string): Promise<GroupRow | null> {
   if (!TOKEN.test(token)) return null;
   const { rows } = await pool.query<GroupRow>(
     "select id, name, access_group_id, is_sample, invite_token from gyfte_groups where invite_token = $1 and not is_sample",

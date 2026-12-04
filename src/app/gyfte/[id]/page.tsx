@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireGyfte } from "@/lib/gyfte/page";
+import { FamilyWelcome } from "../FamilyWelcome";
 import { AccessDenied, copyTargetYear, getList, reuseSources, yearsOf } from "@/lib/gyfte/data";
 import { occasionLabel } from "@/lib/gyfte/occasions";
 import { storeName } from "@/lib/gyfte/links";
@@ -40,7 +41,7 @@ export default async function ListPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ edit?: string; as?: string }>;
+  searchParams: Promise<{ edit?: string; as?: string; welcome?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -76,8 +77,9 @@ export default async function ListPage({
 
   return (
     <>
-      <AppHeader email={user.email} app="Gyfte" letter="G" appHref="/gyfte" isAdmin={me.isAdmin} people={user.isPeopleManager === true} />
+      <AppHeader email={user.email} app="Gyfte" letter="G" appHref="/gyfte" isAdmin={me.isAdmin} people={me.peopleManager === true} />
       <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-8">
+        {sp.welcome === "1" && me.familyOnly && <FamilyWelcome family={list.groupName} next={`/gyfte/${list.id}`} />}
         {previewName && <ViewAsBanner name={previewName} exitHref={`/gyfte/${list.id}`} />}
         <div>
           <Link
