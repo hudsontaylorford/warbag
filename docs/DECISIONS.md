@@ -2,6 +2,16 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Gyfte: family-link sign-ins open Gyfte for that family only (Hudson)
+
+Hudson wants sending a family their gift lists to feel like a Chirk invite: a link, a name, a tap. He picked first tap wins (acceptable risk), personal links texted from his phone, and approval only for new names. Part 1 of 3: the sign-in those use.
+
+- **A sign-in from a family link is limited** (session `scope` `gyfte:<group id>`). It opens Gyfte for that one family: their lists, the family page, I'm getting. Most of the family already have accounts that also open Mosey, so a forwarded link must not hand over their trips, money or Account page.
+- **Everywhere else treats it as signed out**, by default: a page or action has to say `allow: "gyfte"` to accept it, and only Gyfte does. Better Auth's own endpoints (change name, list or revoke sessions, update the session) refuse it; it may only read its session, sign out, or sign in properly.
+- **No admin or people-manager powers**, even for an admin's account, and no app access (so no new standalone lists or imports).
+- **Everyday things work:** start your list or your kid's, add and edit gifts, star, Got it, claim, reuse last year. **Sharing changes, deleting a list, adding or changing kids and parents without an account** say "To do that, sign in with your email code first."
+- Signing in with the email code replaces it with a full sign-in on that device.
+
 ## 2026-12-03 · Gyfte: words (Hudson, plan PR 7)
 
 - **Undo Got it** replaces "Move back to the list" on a received gift. Not a bare "Undo": it sits beside Delete in the gift's More panel, where "Undo" alone doesn't say what it undoes.

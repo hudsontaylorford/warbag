@@ -7,8 +7,10 @@ import {
   addToGroup,
   createGroup as createAccessGroup,
   grantItem,
+  inFamilyScope,
   itemRole,
   requireAdmin,
+  requireFullSignIn,
   type Actor,
 } from "../access";
 import { atLeast } from "../access/roles";
@@ -54,7 +56,7 @@ async function isMember(actor: Actor, accessGroupId: string): Promise<boolean> {
 /** The group, if the person is in it. Admins aren't let in by being admins. */
 async function groupForMember(actor: Actor, groupId: string): Promise<GroupRow> {
   const group = await loadGroup(groupId);
-  if (!group || !(await isMember(actor, group.access_group_id))) throw new AccessDenied();
+  if (!group || !inFamilyScope(actor, group.id) || !(await isMember(actor, group.access_group_id))) throw new AccessDenied();
   return group;
 }
 
@@ -82,8 +84,9 @@ export async function myGroups(actor: Actor): Promise<GroupSummary[]> {
        (select count(*)::int from group_members m2 where m2.group_id = g.access_group_id) as members
      from gyfte_groups g
      join group_members m on m.group_id = g.access_group_id and m.user_id = $1
+     where ($2::text is null or g.id::text = $2)
      order by g.is_sample, lower(g.name)`,
-    [actor.id],
+    [actor.id, actor.familyOnly ?? null],
   );
   return rows;
 }
@@ -340,6 +343,7 @@ async function buildGroupPage(group: GroupRow, viewer: Actor | null, wantYear?: 
 
 /** Shares a list with a group and files it there. Needs manage on the list and membership. */
 export async function addListToGroup(actor: Actor, listId: string, groupId: string): Promise<void> {
+  requireFullSignIn(actor);
   const group = await groupForMember(actor, groupId);
   const { rows } = await pool.query<{ owner_id: string }>("select owner_id from gyfte_lists where id = $1", [listId]);
   if (!rows[0]) throw new AccessDenied();
@@ -590,7 +594,7 @@ async function groupByToken(token: string): Promise<GroupRow | null> {
 /** Is this signed-in person a member of the link's group? (Then they get the real page.) */
 export async function memberGroupIdForLink(actor: Actor, token: string): Promise<string | null> {
   const group = await groupByToken(token);
-  return group && (await isMember(actor, group.access_group_id)) ? group.id : null;
+  return group && inFamilyScope(actor, group.id) && (await isMember(actor, group.access_group_id)) ? group.id : null;
 }
 
 /**

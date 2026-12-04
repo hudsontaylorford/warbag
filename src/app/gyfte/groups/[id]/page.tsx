@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/session";
+import { currentActor, requireUser } from "@/lib/session";
 import { AccessDenied } from "@/lib/access";
 import { familyLink, groupPage, viewerFor, type GroupRowView } from "@/lib/gyfte/groups";
 import { siteUrl } from "@/lib/site";
@@ -36,8 +36,8 @@ export default async function GroupPage({
 }) {
   const { id } = await params;
   const { year: wantYear, as, imported } = await searchParams;
-  const user = await requireUser(`/gyfte/groups/${id}`);
-  const actor = { id: user.id, isAdmin: user.isAdmin === true, peopleManager: user.isPeopleManager === true };
+  const user = await requireUser(`/gyfte/groups/${id}`, { allow: "gyfte" });
+  const actor = (await currentActor({ allow: "gyfte" }))!;
   const { viewer, previewName } = await viewerFor(actor, as);
   const page = await groupPage(viewer, id, wantYear).catch((err) => {
     if (err instanceof AccessDenied) notFound();

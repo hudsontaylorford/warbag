@@ -81,8 +81,10 @@ export async function myClaims(actor: Actor): Promise<MyClaim[]> {
      left join gyfte_items i on i.id = c.item_id
      left join gyfte_lists l on l.id = c.list_id
      where c.claimer_id = $1
+       -- A family-link sign-in sees claims on that family's lists only.
+       and ($2::text is null or l.group_id::text = $2)
      order by c.item_id is null desc, c.list_title, c.created_at`,
-    [actor.id],
+    [actor.id, actor.familyOnly ?? null],
   );
   // Live details only for lists you can still open; otherwise what you saw.
   const canView = new Map<string, boolean>();

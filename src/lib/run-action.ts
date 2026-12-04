@@ -2,7 +2,7 @@ import "server-only";
 import { refresh } from "next/cache";
 import { AccessDenied, type Actor } from "./access";
 import { InputError } from "./errors";
-import { currentActor } from "./session";
+import { currentActor, type Allow } from "./session";
 import type { FormState } from "@/components/ui/form-state";
 
 /**
@@ -13,8 +13,10 @@ import type { FormState } from "@/components/ui/form-state";
 export async function runAction(
   work: (actor: Actor) => Promise<string | void>,
   refused = "You don't have access to that.",
+  /** `allow: "gyfte"` for Gyfte's actions only: a family-link sign-in counts there and nowhere else. */
+  opts: Allow = {},
 ): Promise<FormState> {
-  const actor = await currentActor();
+  const actor = await currentActor(opts);
   if (!actor) return { error: "You're signed out. Sign in again, then retry." };
   try {
     const message = await work(actor);
