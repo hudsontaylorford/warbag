@@ -1,6 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { requireUser } from "../session";
+import { currentActor, requireUser } from "../session";
 import { canOpenGyfte, canUseGyfte } from "./data";
 
 /**
@@ -9,8 +9,9 @@ import { canOpenGyfte, canUseGyfte } from "./data";
  * may make lists of their own; pass `needCreate` for pages that make things.
  */
 export async function requireGyfte(path: string, opts: { needCreate?: boolean } = {}) {
-  const user = await requireUser(path);
-  const actor = { id: user.id, isAdmin: user.isAdmin === true, peopleManager: user.isPeopleManager === true };
+  // Gyfte is the one place a family-link sign-in counts (limited to its family).
+  const user = await requireUser(path, { allow: "gyfte" });
+  const actor = (await currentActor({ allow: "gyfte" }))!;
   const canCreate = await canUseGyfte(actor);
   if (opts.needCreate ? !canCreate : !(canCreate || (await canOpenGyfte(actor)))) notFound();
   return { user, actor, canCreate };

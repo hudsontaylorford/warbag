@@ -72,6 +72,7 @@ Hudson may work on warbag in individual chats rather than a project (2026-11-30)
 Working notes:
 - **Local checks:** Postgres 16 is often preinstalled in cloud containers (`pg_ctlcluster 16 main start`); point `TEST_DATABASE_URL` at a throwaway database (the tests wipe it). `npm run build` needs a local `BETTER_AUTH_SECRET` (any value).
 - **Trip guests are user rows with `isGuest`:** any new query that lists people (People, pickers, emails) must exclude them.
+- **Family-link sign-ins are Gyfte-only** (session `scope` `gyfte:<group id>`, `actor.familyOnly`): `currentUser`, `requireUser`, `currentActor` and `runAction` treat them as signed out unless the caller passes `{ allow: "gyfte" }`. Only Gyfte does. Inside Gyfte they reach that family's lists only (`inFamilyScope`), and sharing changes and deletions call `requireFullSignIn`.
 - **Old app sources** (Stickies, song_writer, apartment_watch zips and the intake notes) are in Drive "Warbag — Project Archive". Room Tuner's original files are already ported (docs/ROOMTUNE.md).
 - Screenshots go to Drive with the handoff note they belong to, made-up data only.
 

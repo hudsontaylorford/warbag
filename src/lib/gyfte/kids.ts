@@ -1,7 +1,7 @@
 import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
-import { AccessDenied, audit, grantItem, type Actor } from "../access";
+import { AccessDenied, audit, grantItem, inFamilyScope, requireFullSignIn, type Actor } from "../access";
 import type { PoolClient } from "pg";
 import { isoDay, isPast } from "./occasions";
 
@@ -46,7 +46,7 @@ export async function canManageKid(actor: Actor, kidId: string): Promise<boolean
 }
 
 async function groupAccessIdForMember(actor: Actor, groupId: string): Promise<string> {
-  if (!UUID.test(groupId)) throw new AccessDenied();
+  if (!UUID.test(groupId) || !inFamilyScope(actor, groupId)) throw new AccessDenied();
   const { rows } = await pool.query<{ access_group_id: string }>(
     `select g.access_group_id from gyfte_groups g
      join group_members m on m.group_id = g.access_group_id and m.user_id = $2
@@ -64,6 +64,7 @@ async function groupAccessIdForMember(actor: Actor, groupId: string): Promise<st
  * that parent joins.
  */
 export async function addKid(actor: Actor, groupId: string, name: string, opts: { underParent?: string } = {}): Promise<string> {
+  requireFullSignIn(actor);
   await groupAccessIdForMember(actor, groupId);
   const parentName = (opts.underParent ?? "").trim();
   if (parentName && !actor.isAdmin) throw new AccessDenied("Only admins can add a kid under someone without an account.");
@@ -102,6 +103,7 @@ export async function addKid(actor: Actor, groupId: string, name: string, opts: 
 }
 
 export async function renameKid(actor: Actor, kidId: string, name: string): Promise<void> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   await pool.query("update gyfte_kids set name = $2 where id = $1", [kidId, cleanName(name)]);
 }
@@ -111,6 +113,7 @@ export async function renameKid(actor: Actor, kidId: string, name: string): Prom
  * all of the kid's lists, including ones made before they were added.
  */
 export async function addKidParent(actor: Actor, kidId: string, userId: string): Promise<void> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   const { rowCount } = await pool.query(
     `select 1 from gyfte_groups g
@@ -320,6 +323,7 @@ async function keeperFor(client: PoolClient, actor: Actor, kidId: string): Promi
  * lists end, unless they're still a parent of another kid on a joint list.
  */
 export async function removeKidParent(actor: Actor, kidId: string, userId: string): Promise<{ keeper: string | null }> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   const parents = await pool.query<{ user_id: string }>(
     "select user_id from gyfte_kid_parents where kid_id = $1 order by added_at",
@@ -408,6 +412,7 @@ async function deleteLists(client: PoolClient, listIds: string[]) {
  * for the other kids. Audited.
  */
 export async function deleteKid(actor: Actor, kidId: string): Promise<{ deletedLists: number }> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   const { rows } = await pool.query<{ name: string; lists: number }>(
     "select k.name, (select count(*)::int from gyfte_list_kids where kid_id = k.id) as lists from gyfte_kids k where k.id = $1",
@@ -463,6 +468,7 @@ export async function deleteKid(actor: Actor, kidId: string): Promise<{ deletedL
  * those lists first.
  */
 export async function mergeKid(actor: Actor, fromId: string, intoId: string): Promise<{ lists: number }> {
+  requireFullSignIn(actor);
   if (!actor.isAdmin) throw new AccessDenied();
   if (!UUID.test(fromId) || !UUID.test(intoId) || fromId === intoId) throw new InputError("Pick another kid to merge into.");
   const client = await pool.connect();

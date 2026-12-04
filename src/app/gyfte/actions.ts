@@ -2,7 +2,8 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { runAction } from "@/lib/run-action";
+import { runAction as runAnyAction } from "@/lib/run-action";
+import type { Actor } from "@/lib/access";
 import { InputError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/form-state";
 import {
@@ -31,6 +32,12 @@ import { addPlaceholderParent, claimPlaceholder, removePlaceholderParent } from 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 /** Set only by forms shown in Edit history mode. */
 const hist = (form: FormData) => ({ history: form.get("history") === "1" });
+
+
+/** Gyfte's actions are the only ones a family-link sign-in may use (src/lib/session.ts). */
+function runAction(work: (actor: Actor) => Promise<string | void>, refused?: string): Promise<FormState> {
+  return runAnyAction(work, refused, { allow: "gyfte" });
+}
 
 export async function createListAction(_: FormState, form: FormData): Promise<FormState> {
   let id = "";

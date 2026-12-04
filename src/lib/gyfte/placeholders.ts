@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { InputError } from "../errors";
-import { AccessDenied, audit, type Actor } from "../access";
+import { AccessDenied, audit, inFamilyScope, requireFullSignIn, type Actor } from "../access";
 import { canManageKid } from "./kids";
 
 /**
@@ -26,7 +26,7 @@ function cleanName(raw: string): string {
 
 /** A real (not sample) group the person is in. */
 async function memberGroup(actor: Actor, groupId: string): Promise<{ id: string; access_group_id: string }> {
-  if (!UUID.test(groupId)) throw new AccessDenied();
+  if (!UUID.test(groupId) || !inFamilyScope(actor, groupId)) throw new AccessDenied();
   const { rows } = await pool.query<{ id: string; access_group_id: string }>(
     `select g.id, g.access_group_id from gyfte_groups g
      join group_members m on m.group_id = g.access_group_id and m.user_id = $2
@@ -39,6 +39,7 @@ async function memberGroup(actor: Actor, groupId: string): Promise<{ id: string;
 
 /** Names a parent without an account for a kid (yours, or any kid for an admin), in this group. Reuses the name if it's already there. */
 export async function addPlaceholderParent(actor: Actor, groupId: string, kidId: string, name: string): Promise<string> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId))) throw new AccessDenied();
   const group = await memberGroup(actor, groupId);
   const clean = cleanName(name);
@@ -62,6 +63,7 @@ export async function addPlaceholderParent(actor: Actor, groupId: string, kidId:
  * placeholder with no kids left goes away.
  */
 export async function removePlaceholderParent(actor: Actor, kidId: string, placeholderId: string): Promise<void> {
+  requireFullSignIn(actor);
   if (!(await canManageKid(actor, kidId)) || !UUID.test(placeholderId)) throw new AccessDenied();
   const left = await pool.query<{ parents: number; placeholders: number }>(
     `select (select count(*)::int from gyfte_kid_parents where kid_id = $1) as parents,
@@ -151,6 +153,7 @@ export async function claimPlaceholderIn(client: PoolClient, actor: Actor, place
  * person must be in the group too.
  */
 export async function claimPlaceholder(actor: Actor, placeholderId: string, userId: string): Promise<{ name: string; kids: number }> {
+  requireFullSignIn(actor);
   if (!UUID.test(placeholderId)) throw new AccessDenied();
   const ph = await pool.query<{ group_id: string; name: string }>(
     "select group_id, name from gyfte_placeholder_parents where id = $1",

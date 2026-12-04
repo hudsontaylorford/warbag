@@ -36,7 +36,7 @@ export default async function FamilyLinkPage({
   const wantYear = sp.year;
   const from = typeof sp.from === "string" ? sp.from : undefined;
   const ask = typeof sp.ask === "string" && sp.ask.trim() ? sp.ask.trim().slice(0, 80) : undefined;
-  const actor = await currentActor();
+  const actor = await currentActor({ allow: "gyfte" });
   if (actor) {
     const groupId = await memberGroupIdForLink(actor, token);
     if (groupId) redirect(await returnPath(groupId, from));

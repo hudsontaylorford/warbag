@@ -10,6 +10,7 @@ import {
   resolveShareLink,
   revokeItem,
   revokeShareLink,
+  requireFullSignIn,
   type Actor,
   type ItemRef,
 } from "../access";
@@ -109,6 +110,7 @@ export async function setSharing(
   listId: string,
   input: { groupIds: string[]; userIds: string[]; editorIds: string[] },
 ): Promise<void> {
+  requireFullSignIn(actor);
   const { list } = await listWithRole(actor, listId, "manage");
   const allowedGroups = new Set((await groupsFor(actor)).map((g) => g.id));
   const allowedPeople = new Set((await shareablePeople(actor, list.owner_id)).map((p) => p.id));
@@ -130,6 +132,7 @@ export async function setSharing(
 
 /** One tap: share this list the same way as the owner's last shared list. */
 export async function shareLikeLast(actor: Actor, listId: string): Promise<void> {
+  requireFullSignIn(actor);
   const { list } = await listWithRole(actor, listId, "manage");
   const prev = await lastSharedList(actor, list);
   if (!prev) throw new InputError("There's no earlier list to copy sharing from.");
@@ -144,12 +147,14 @@ export async function shareLikeLast(actor: Actor, listId: string): Promise<void>
 // ---------------------------------------------------------------- links
 
 export async function createListLink(actor: Actor, listId: string): Promise<void> {
+  requireFullSignIn(actor);
   const { list } = await listWithRole(actor, listId, "manage");
   // View only: links never claim, and never show claims.
   await createShareLink(actor, ref(list), { role: "view" });
 }
 
 export async function revokeListLink(actor: Actor, listId: string, linkId: string): Promise<void> {
+  requireFullSignIn(actor);
   const { list } = await listWithRole(actor, listId, "manage");
   await revokeShareLink(actor, ref(list), linkId);
 }

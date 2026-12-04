@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool } from "../db";
+import { InputError } from "../errors";
 import { atLeast, highest, isRole, LINK_ROLES, type LinkRole, type Role } from "./roles";
 
 export { atLeast, highest, ROLES, LINK_ROLES, type Role, type LinkRole } from "./roles";
@@ -27,7 +28,30 @@ export type Actor = {
   peopleManager?: boolean;
   /** Joined a Mosey trip by its link: no email, never sees Money unless the trip allows it, never receipts. */
   guest?: boolean;
+  /**
+   * Signed in from a Gyfte family link (a Gyfte group id): Gyfte for that
+   * family only, no app access, no admin powers (src/lib/session.ts).
+   */
+  familyOnly?: string;
 };
+
+/** Signed in normally, or from this family's link? Checks the Gyfte group id. */
+export function inFamilyScope(actor: Actor, gyfteGroupId: string | null): boolean {
+  return !actor.familyOnly || actor.familyOnly === gyfteGroupId;
+}
+
+/** Changes to who sees what, and deletions, need a full sign-in, not a family-link one. */
+export function requireFullSignIn(actor: Actor) {
+  if (actor.familyOnly) throw new FullSignInNeeded();
+}
+
+/** Shown as-is by every form (it's an InputError). */
+export class FullSignInNeeded extends InputError {
+  constructor() {
+    super("To do that, sign in with your email code first.");
+    this.name = "FullSignInNeeded";
+  }
+}
 
 /** An item in some app. `ownerId` comes from the app's own table. */
 export type ItemRef = { app: string; type: string; id: string; ownerId: string };
@@ -126,6 +150,8 @@ function granteeColumns(to: Grantee): [string | null, string | null] {
 
 /** Can this person open the app and make their own items in it? */
 export async function canUseApp(actor: Actor, app: string): Promise<boolean> {
+  // A family-link sign-in can't make anything outside its family.
+  if (actor.familyOnly) return false;
   if (actor.isAdmin) return true;
   const { rowCount } = await pool.query(
     `select 1 from app_grants
@@ -143,6 +169,7 @@ export async function canUseApp(actor: Actor, app: string): Promise<boolean> {
  * even without app access of your own (which is about making new items).
  */
 export async function hasItemGrants(actor: Actor, app: string): Promise<boolean> {
+  if (actor.familyOnly) return false;
   const { rowCount } = await pool.query(
     `select 1 from item_grants
      where app = $1 and (user_id = $2 or group_id in

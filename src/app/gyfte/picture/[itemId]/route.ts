@@ -12,7 +12,7 @@ import { giftPictureStream } from "@/lib/gyfte/pictures";
  */
 export async function GET(_: Request, { params }: { params: Promise<{ itemId: string }> }) {
   const { itemId } = await params;
-  const actor = await currentActor();
+  const actor = await currentActor({ allow: "gyfte" });
   if (!actor) return new NextResponse(null, { status: 404 });
   try {
     const picture = await giftPictureStream(actor, itemId);

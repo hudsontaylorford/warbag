@@ -6,6 +6,8 @@ import {
   canUseApp,
   forgetItem,
   hasItemGrants,
+  inFamilyScope,
+  requireFullSignIn,
   itemsSharedWith,
   requireItemRole,
   type Actor,
@@ -131,7 +133,8 @@ async function loadList(listId: string): Promise<ListRow | null> {
 /** The list and the actor's level on it, or AccessDenied. */
 export async function listWithRole(actor: Actor, listId: string, need: Role): Promise<{ list: ListRow; role: Role }> {
   const list = await loadList(listId);
-  if (!list) throw new AccessDenied();
+  // A family-link sign-in reaches that family's lists only.
+  if (!list || !inFamilyScope(actor, list.group_id)) throw new AccessDenied();
   const role = await requireItemRole(actor, ref(list), need);
   return { list, role };
 }
@@ -175,8 +178,9 @@ export async function canUseGyfte(actor: Actor): Promise<boolean> {
 /** In any Gyfte group (members can always open Gyfte and start their own list there). */
 export async function inAnyGyfteGroup(actor: Actor): Promise<boolean> {
   const { rowCount } = await pool.query(
-    `select 1 from gyfte_groups g join group_members m on m.group_id = g.access_group_id where m.user_id = $1 limit 1`,
-    [actor.id],
+    `select 1 from gyfte_groups g join group_members m on m.group_id = g.access_group_id
+     where m.user_id = $1 and ($2::text is null or g.id::text = $2) limit 1`,
+    [actor.id, actor.familyOnly ?? null],
   );
   return (rowCount ?? 0) > 0;
 }
@@ -202,8 +206,10 @@ export async function listsFor(actor: Actor): Promise<{ current: ListSummary[]; 
      where (l.owner_id = $1 or l.id = any($2::uuid[]))
        -- Sample-group lists stay on the sample group's page.
        and not exists (select 1 from gyfte_groups g where g.id = l.group_id and g.is_sample)
+       -- A family-link sign-in sees that family's lists only.
+       and ($3::text is null or l.group_id::text = $3)
      order by l.occasion_date asc, lower(l.recipient_name)`,
-    [actor.id, shared],
+    [actor.id, shared, actor.familyOnly ?? null],
   );
   const now = today();
   const all: (ListSummary & { past: boolean })[] = rows.map((r) => ({
@@ -361,6 +367,7 @@ export async function updateList(
 }
 
 export async function deleteList(actor: Actor, listId: string, opts: EditOpts = {}): Promise<void> {
+  requireFullSignIn(actor);
   const { list } = await listWithRole(actor, listId, "manage");
   assertEditable(list, opts);
   await forgetItem(actor, ref(list));
