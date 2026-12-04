@@ -58,6 +58,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## warbag (the hub) and accounts
 
 ### Live
+- **Sign-in invites for existing accounts** (PR 145, 2026-12-04): People shows Signed in / Invited <time> / Not signed in yet; each person's page has "Send sign-in invite" (3 an hour). **Hudson's step:** send one from a "Not signed in yet" account's page and check Resend and the inbox.
 - **Branded emails** (PR 142, 2026-12-04): one layout for all 8 emails (paper, ink, serif, the app's letter as text), and invites always show Hudson's name. **Hudson's step before the family gets anything:** the real-address test (invite a throwaway address, check light and dark on iPhone, sign in with it for the code email, then remove it).
 - **Gyfte look B "cards and pills"** (PR 140, 2026-12-04): gifts on cards, claim states as 52px pills, price chip kept, bigger titles, family rows in one card, personal link button pinned at the bottom. Gyfte only. Not yet checked on a real iPhone (the pinned button clearing the home bar).
 - **Family-link sign-ins** (2026-12-04, Chirk-like invite): a sign-in that opens Gyfte for one family only, and nothing else in warbag (part 1). **First tap wins is off** (PR 144, Hudson): This is me always emails a sign-in link. **Personal links** (part 3): Family → Manage → Personal links, Text link opens Messages with their own link; Replace signs out phones that got in as them. Approving Ask to join emails the personal link.
