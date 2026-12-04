@@ -5,7 +5,8 @@ import { pool } from "./db";
 import { InputError } from "./errors";
 import { AccessDenied, audit, type Actor } from "./access";
 import { normalizeEmail } from "./people";
-import { sendEmail } from "./email";
+import { sendEmail, type Email } from "./email";
+import { MOSEY, renderEmail } from "./email-layout";
 
 /**
  * Saving a trip guest by email (accounts own this; Mosey makes the guests).
@@ -37,12 +38,23 @@ function requireGuest(actor: Actor | null): Actor {
   return actor;
 }
 
-export function saveCodeEmail(code: string) {
+export function saveCodeEmail(code: string): Email {
+  const works = `It works for ${GUEST_SAVE_LIMIT.minutes} minutes.`;
   return {
     subject: `${code} is your code to save your trip`,
     text:
       `Your code is ${code}\n\nEnter it where you asked for it to keep your place on the trip with this email. ` +
-      `It works for ${GUEST_SAVE_LIMIT.minutes} minutes. If you didn't ask for it, you can ignore this email.`,
+      `${works} If you didn't ask for it, you can ignore this email.`,
+    html: renderEmail({
+      mark: MOSEY,
+      preview: `${code} is your code to save your trip. ${works}`,
+      heading: "Your code to save your trip",
+      blocks: [
+        { kind: "code", code },
+        { kind: "text", text: `Enter it where you asked for it to keep your place on the trip with this email. ${works}` },
+      ],
+      footnotes: ["If you didn't ask for it, you can ignore this email."],
+    }),
   };
 }
 

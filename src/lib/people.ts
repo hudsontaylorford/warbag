@@ -13,7 +13,8 @@ import {
   type Actor,
 } from "./access";
 import { APPS } from "./apps";
-import { sendEmail } from "./email";
+import { sendEmail, type Email } from "./email";
+import { renderEmail, WARBAG } from "./email-layout";
 import { siteUrl } from "./site";
 
 /**
@@ -147,24 +148,64 @@ export async function invitePerson(
 
   let emailed = false;
   if (input.sendEmail !== false) {
-    const inviter = await pool.query<{ name: string; email: string }>(
-      `select name, email from "user" where id = $1`,
-      [actor.id],
-    );
-    const from = inviter.rows[0]?.name || inviter.rows[0]?.email || "Someone";
-    await sendEmail({ to: email, ...inviteEmail(from, email) });
+    await sendEmail({ to: email, ...inviteEmail(await inviterName(actor.id), email) });
     emailed = true;
   }
   return { id, created, emailed };
 }
 
-export function inviteEmail(from: string, email: string): { subject: string; text: string } {
+/**
+ * Whose name an invite shows (Hudson, 2026-12-04): the inviter's own if
+ * they're an admin, or anyone else who isn't a people manager. A people
+ * manager's invites (an assistant's account, like Instinct) show the admin
+ * who made them a people manager, or else the first admin.
+ */
+export async function inviterName(actorId: string): Promise<string> {
+  const label = (r?: { name: string; email: string }) => r?.name?.trim() || r?.email || "";
+  const me = await pool.query<{ name: string; email: string; isAdmin: boolean; pm: boolean }>(
+    `select name, email, "isAdmin", coalesce("isPeopleManager", false) as pm from "user" where id = $1`,
+    [actorId],
+  );
+  const self = me.rows[0];
+  if (!self) return "Someone";
+  if (self.isAdmin || !self.pm) return label(self) || "Someone";
+  const { rows } = await pool.query<{ name: string; email: string }>(
+    `(select u.name, u.email from audit_events a join "user" u on u.id = a.actor_id and u."isAdmin"
+      where a.action = 'person.peopleManager.on' and a.target = $1
+      order by a.created_at desc, a.id desc limit 1)
+     union all
+     (select name, email from "user" where "isAdmin" order by "createdAt", id limit 1)`,
+    [`user/${actorId}`],
+  );
+  return label(rows[0]) || label(self) || "Someone";
+}
+
+/** "the Ford Family", but a name that already starts with "The" keeps its own. */
+function placeName(place: string): string {
+  return /^the\s/i.test(place) ? place : `the ${place}`;
+}
+
+/** The invite to warbag; `place` names the family it adds them to, if any. */
+export function inviteEmail(from: string, email: string, place?: string): Email {
+  const where = place ? `${placeName(place)} on warbag` : "warbag";
+  const signIn = `${siteUrl()}/sign-in`;
   return {
-    subject: `${from} invited you to warbag`,
+    subject: `${from} invited you to ${where}`,
     text:
-      `${from} added you to warbag.\n\n` +
-      `To sign in, go to ${siteUrl()}/sign-in and enter ${email}. ` +
+      `${from} invited you to ${where}.\n\n` +
+      `To sign in, go to ${signIn} and enter ${email}. ` +
       `We'll email you a 6-digit code. No password needed.\n`,
+    html: renderEmail({
+      mark: WARBAG,
+      preview: `Sign in with ${email}. No password needed.`,
+      heading: `${from} invited you to ${where}`,
+      blocks: [
+        { kind: "text", text: `Sign in with ${email}.` },
+        { kind: "button", label: "Sign in", url: signIn },
+        { kind: "text", text: "We'll email you a 6-digit code. No password needed." },
+      ],
+      footnotes: [`Or go to ${signIn}`],
+    }),
   };
 }
 
