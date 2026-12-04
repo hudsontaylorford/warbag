@@ -1,7 +1,8 @@
 import "server-only";
 import { pool } from "../db";
 import { audit, canUseApp } from "../access";
-import { sendEmail } from "../email";
+import { sendEmail, type Email } from "../email";
+import { JOT, renderEmail } from "../email-layout";
 import { siteUrl } from "../site";
 import { firstLine } from "../notes";
 
@@ -20,10 +21,25 @@ const BATCH = 100;
 
 type Due = { id: string; owner_id: string; body: string; email: string; is_admin: boolean; stale: boolean };
 
-export function reminderEmail(body: string, noteUrl: string): { subject: string; text: string } {
+export function reminderEmail(body: string, noteUrl: string): Email {
   const line = firstLine(body) || "A note in Jot";
   const subject = `Reminder: ${line.length > 70 ? `${line.slice(0, 69)}…` : line}`;
-  return { subject, text: `${body.trim() || "(empty note)"}\n\nOpen it in Jot to snooze it (in an hour or tomorrow at 9 AM) or clear it:\n${noteUrl}\n\nYou set this reminder in Jot.` };
+  const note = body.trim() || "(empty note)";
+  return {
+    subject,
+    text: `${note}\n\nOpen it in Jot to snooze it (in an hour or tomorrow at 9 AM) or clear it:\n${noteUrl}\n\nYou set this reminder in Jot.`,
+    html: renderEmail({
+      mark: JOT,
+      preview: line,
+      heading: "Reminder",
+      blocks: [
+        { kind: "quote", text: note },
+        { kind: "button", label: "Open in Jot", url: noteUrl },
+        { kind: "text", text: "There you can snooze it (in an hour or tomorrow at 9 AM) or clear it." },
+      ],
+      footnotes: ["You set this reminder in Jot."],
+    }),
+  };
 }
 
 export async function sendDueReminders(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {

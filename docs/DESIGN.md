@@ -82,6 +82,18 @@ External apps (Chirk, Crewmaxxing) get no monogram: they aren't ours to brand, a
 - **The one exception is the favicon** (`src/app/icon.svg`): a cream W on a navy square, so it reads in a browser tab. Each app's pages use its own letter the same way (`icon.svg` in `mosey`, `m`, `gyfte`, `g`, `j`, `roomtune`, `rt`, `jot`), so a tab says Mosey, not warbag (2026-11-27).
 - Letter tiles in the launcher (C for Chirk, X for Crewmaxxing) and a text-only setting were considered on 2026-11-24 and not adopted.
 
+## Email
+
+Every email warbag sends uses one layout, `src/lib/email-layout.ts` (2026-12-04), with a plain-text part written next to it. Tables and inline styles, 600px at most, phone first; no images, so nothing breaks when a mail app blocks them.
+
+- **Look:** warm paper (page), navy ink text, the heading in the serif (`Instrument Serif`, which most mail apps can't load, then Georgia), body in the system sans at 17px, small notes in soft at 14px under a hairline.
+- **Letter on top, as text:** a bare W in ink for warbag (invites, sign-in codes, a plain sign-in link). An app's own emails carry its letter in ember with its name beside it, as on the link-preview cards: G Gyfte (personal link, This is me with a family), M Mosey (trip invite, the code to save a trip), J Jot (reminders). Never in a tile.
+- **One button per email:** an ink cell, full width, 48px tall, paper label, 6px corners, built from a table cell so Outlook shows it. Berry stays for Gyfte gift actions and is never an email button. The button's address is also written out as a link (accent, underlined) or sits in the text part, so a link always looks like a link.
+- **Codes:** large, monospaced, letter-spaced, on a field panel, as one run of text so it selects as one string.
+- **Dark mode** (Apple Mail and others that honour it): navy page, paper text, a cream W, a paper button with ink label. Gmail and Outlook apply their own colours instead.
+- **Invites show the admin's name** (Hudson, 2026-12-04): a people manager's invites (Instinct) show the admin who made them one, else the first admin (`inviterName`, `src/lib/people.ts`).
+- Copy follows LANGUAGE.md and has no em dashes. Tests write emails to the outbox file (`EMAIL_OUTBOX_FILE`), never to a real address.
+
 ## Per-app stance
 
 - **Launcher and public home:** the bold surface ("Masthead", 2026-11-24, PR 67). Navy field and a big cream serif greeting (`masthead` utility, 56 to 120px): a plain "Hi, Hudson", since warbag is a personal app, not a product with a tagline. The apps are **text only**: each name in the serif at 40px, no monogram and no description, split into "Apps" (warbag's own, ›) and "Other sites" (Chirk, Crewmaxxing, ↗ and a new tab). Small sans labels, no lines under the header or the labels; thin dividers only between rows. No decorative marks and no admin setting for another style. On desktop the launcher is two columns (greeting left, apps right) with the header widened to match.

@@ -4,7 +4,7 @@ import { InputError } from "../errors";
 import { randomUUID } from "node:crypto";
 import { AccessDenied, audit, requireAdmin, type Actor } from "../access";
 import type { PoolClient } from "pg";
-import { inviteEmail, normalizeEmail } from "../people";
+import { inviteEmail, inviterName, normalizeEmail } from "../people";
 import { sendEmail } from "../email";
 import { claimPlaceholderIn } from "./placeholders";
 import { kidsOfFamily } from "./kids";
@@ -304,8 +304,8 @@ export async function connectPending(
   let emailFailed = false;
   if (emailTo) {
     try {
-      const inviter = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [actor.id]);
-      await sendEmail({ to: emailTo, ...inviteEmail(inviter.rows[0]?.name || inviter.rows[0]?.email || "Someone", emailTo) });
+      const family = await pool.query<{ name: string }>("select name from gyfte_groups where id = $1", [groupId]);
+      await sendEmail({ to: emailTo, ...inviteEmail(await inviterName(actor.id), emailTo, family.rows[0]?.name) });
     } catch (err) {
       console.error("invite email after connect failed", err);
       emailFailed = true;

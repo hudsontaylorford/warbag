@@ -2,8 +2,9 @@ import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, audit, grantItem, resolveShareLink, type Actor } from "../access";
-import { invitePerson, normalizeEmail } from "../people";
-import { sendEmail } from "../email";
+import { invitePerson, inviterName, normalizeEmail } from "../people";
+import { sendEmail, type Email } from "../email";
+import { MOSEY, renderEmail } from "../email-layout";
 import { siteUrl } from "../site";
 import { ownerOnly } from "./trips";
 
@@ -34,20 +35,28 @@ function rangeText(start: string, end: string): string {
   return start === end ? d(start) : `${d(start)} to ${d(end)}`;
 }
 
-export function tripInviteEmail(from: string, trip: { id: string; name: string; start: string; end: string }, email: string) {
-  const site = siteUrl();
+export function tripInviteEmail(from: string, trip: { id: string; name: string; start: string; end: string }, email: string): Email {
+  const signIn = `${siteUrl()}/sign-in?next=${encodeURIComponent(`/mosey/${trip.id}`)}`;
+  const when = rangeText(trip.start, trip.end);
   return {
     subject: `${from} added you to ${trip.name}`,
     text:
-      `${from} added you to the trip "${trip.name}" (${rangeText(trip.start, trip.end)}) on Mosey.\n\n` +
-      `To see it, go to ${site}/sign-in?next=${encodeURIComponent(`/mosey/${trip.id}`)} and enter ${email}. ` +
+      `${from} added you to the trip "${trip.name}" (${when}) on Mosey.\n\n` +
+      `To see it, go to ${signIn} and enter ${email}. ` +
       `We'll email you a 6-digit code. No password needed.\n`,
+    html: renderEmail({
+      mark: MOSEY,
+      preview: `${trip.name}, ${when}. Sign in with ${email} to see it.`,
+      heading: `${from} added you to ${trip.name}`,
+      blocks: [
+        { kind: "text", text: when, strong: true },
+        { kind: "text", text: `Sign in with ${email} to see the trip.` },
+        { kind: "button", label: "Sign in", url: signIn },
+        { kind: "text", text: "We'll email you a 6-digit code. No password needed." },
+      ],
+      footnotes: [`Or go to ${signIn}`],
+    }),
   };
-}
-
-async function nameOf(userId: string): Promise<string> {
-  const { rows } = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
-  return rows[0]?.name || rows[0]?.email || "Someone";
 }
 
 /** Adds someone (new or already on warbag) to the trip, and emails them if asked. */
@@ -66,7 +75,7 @@ async function addToTrip(
   const role = current.rows[0]?.role === "manage" ? "manage" : input.role;
   await grantItem(actor, { app: "mosey", type: "trip", id: trip.id, ownerId: trip.owner_id }, { userId }, role);
   if (input.sendEmail) {
-    const from = await nameOf(actor.id);
+    const from = await inviterName(actor.id);
     await sendEmail({ to: input.email, ...tripInviteEmail(from, { id: trip.id, name: trip.name, start: trip.start_date, end: trip.end_date }, input.email) });
   }
   return userId;
