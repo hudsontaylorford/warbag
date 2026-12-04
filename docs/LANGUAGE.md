@@ -14,6 +14,9 @@
 | Shared | Specific people or groups you chose. |
 | Public | Anyone with the link, no account needed. |
 | Invite | Ask someone to join warbag or a group. |
+| Send sign-in invite | On a person's page: email someone already on warbag the invite again (at most 3 an hour). |
+| Signed in / Invited Dec 4, 2:46 PM / Not signed in yet | A person's status on People: they've signed in normally (a family or personal link doesn't count), else when the last invite was emailed, else neither. |
+| Nothing sent: … | An email didn't go, and why (box unticked, made-up address, the hourly limit, the email failed). Never shown with ✓. |
 | View | Can see it. |
 | Contribute | Can add to it (e.g. add items, claim a gift). |
 | Manage | Can change settings and sharing. |

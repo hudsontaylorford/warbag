@@ -7,6 +7,7 @@ import {
   InputError,
   invitePerson,
   newGroup,
+  sendSignInInvite,
   setAdmin,
   setPeopleManager,
   removePerson,
@@ -34,8 +35,26 @@ export async function inviteAction(_: FormState, form: FormData): Promise<FormSt
       sendEmail: form.get("sendEmail") === "on",
     });
     const who = email.trim().toLowerCase();
-    if (!result.created) return result.emailed ? `${who} is already here. Sign-in steps sent again.` : `${who} is already here.`;
-    return result.emailed ? `Invited ${who}. They've been emailed how to sign in.` : `Added ${who}. Tell them to sign in at warbag.rodeo.`;
+    const sent = `Invite emailed to ${who}.`;
+    const unticked = !result.emailed && result.why === "the email box was unticked.";
+    if (result.created) {
+      return result.emailed
+        ? `Added ${who}. ${sent}`
+        : `Added ${who}. Nothing sent: ${result.why}${unticked ? " To email them, use Send sign-in invite on their page." : ""}`;
+    }
+    if (result.emailed) return `${who} is already here. ${sent}`;
+    // Nothing changed and nothing went: say so plainly, as an alert.
+    throw new InputError(
+      `${who} is already here. Nothing sent: ${result.why}${unticked ? " Tick the box, or use Send sign-in invite on their page." : ""}`,
+    );
+  });
+}
+
+export async function sendSignInInviteAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async (actor) => {
+    const result = await sendSignInInvite(actor, text(form, "id"));
+    if (!result.sent) throw new InputError(`Nothing sent: ${result.why}`);
+    return `Invite emailed to ${result.email}.`;
   });
 }
 

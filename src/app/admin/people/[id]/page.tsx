@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/admin-page";
 import { getPerson, listGroups, removalImpact } from "@/lib/people";
 import { APPS } from "@/lib/apps";
+import { personStatus } from "@/lib/people-status";
+import { SendInvite } from "./SendInvite";
 import { backFrom, safeFrom, withFrom } from "@/lib/back";
 import { BackLink } from "@/components/shell/BackLink";
 import { AppHeader } from "@/components/shell/AppHeader";
@@ -66,7 +68,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             {person.isAdmin && " · Admin"}
             {person.peopleManager && " · People manager"}
           </p>
+          {!person.noInvites && <p className="text-soft">{personStatus(person)}</p>}
         </div>
+
+        {!person.noInvites && (
+          <Section title="Sign-in invite" hint="Emails them the invite again, with a Sign in button. At most 3 an hour.">
+            <SendInvite id={person.id} />
+          </Section>
+        )}
 
         <Section title="Name">
           <TextForm action={renamePersonAction} id={person.id} label="Name" value={person.name} />
