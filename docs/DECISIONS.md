@@ -177,7 +177,7 @@ From the songwriting chat, reviewing the old Song Writer app (`song_writer.zip`)
 ## 2026-12-01 · Mosey: Ask to join for the family trial; save by email after it (Hudson)
 
 - **The family join with Ask to join** for the Christmas trip trial: they open the trip link, tap Join this trip with a name and email, Hudson taps Add, and they sign in with an email code. It's the only join path a tester has verified (Instinct, 2026-11-23). "Join and edit, no sign-in" stays built but off for this trip.
-- **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
+- *(Superseded the same day: save by email was built and merged 2026-12-01, PR 116. See "Accounts: a trip guest can save their place with an email".)* **Saving a no-sign-in member by email is held until after the trial** and stays where it is among the after-trial candidates in ROADMAP.md. With Ask to join, nobody's access lives on one phone, so the trial doesn't need it.
 
 ## 2026-12-01 · Gyfte: link pictures served from warbag (Hudson)
 
