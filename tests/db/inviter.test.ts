@@ -79,12 +79,14 @@ describeDb("who an invite is from", () => {
 
   it("a family invite names the family", async () => {
     const groupId = await createGyfteGroup(hudson, "Ford Family");
+    // A name no other test uses, so no existing account claims it.
+    const kin = `Kin ${crypto.randomUUID().slice(0, 8)}`;
     await admin.query(
-      `insert into gyfte_lists (owner_id, recipient_name, occasion, occasion_date, group_id) values ($1, 'Robin', 'christmas', '2025-12-25', $2)`,
-      [hudson.id, groupId],
+      `insert into gyfte_lists (owner_id, recipient_name, occasion, occasion_date, group_id) values ($1, $2, 'christmas', '2025-12-25', $3)`,
+      [hudson.id, kin, groupId],
     );
     const to = `kin-${crypto.randomUUID().slice(0, 8)}@example.test`;
-    await connectPending(hudson, groupId, "Robin", { kind: "email", email: to, sendEmail: true });
+    await connectPending(hudson, groupId, kin, { kind: "email", email: to, sendEmail: true });
     expect(sentTo(to).map((m) => m.subject)).toEqual(["Hudson invited you to the Ford Family on warbag"]);
   });
 
