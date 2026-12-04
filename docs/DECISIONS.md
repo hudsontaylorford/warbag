@@ -2,6 +2,13 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Gyfte: first tap wins turned off (Hudson)
+
+Supersedes "first tap wins on the family link" (earlier the same day, PR 135). Built in PR 144.
+
+- Every family account was made ahead of time and none had signed in, so every name on the family link was open to a tap by anyone with the link. **This is me now always emails that person a sign-in link** (then Check your email), as before PR 135.
+- Getting in stays one tap through the personal link Hudson texts (PR 136) or the emailed invite. Personal links still record that the person got in (`gyfte_family_entries`), and family-link sign-ins are still Gyfte-only (PR 134).
+
 ## 2026-12-04 · Emails: one branded layout; invites show the admin's name (Hudson)
 
 Built in PR 142 by the notifications lane; Hudson approved the previews.
