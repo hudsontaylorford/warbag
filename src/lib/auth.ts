@@ -9,6 +9,7 @@ import * as z from "zod";
 import { pool } from "./db";
 import { sendEmail, signInCodeEmail, signInLinkEmail } from "./email";
 import { takeMergedSignIn } from "./guest-save";
+import { shortSignInLink } from "./short-links";
 
 function baseURL(): string | undefined {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
@@ -148,7 +149,8 @@ export const auth = betterAuth({
       async sendMagicLink({ email, url, metadata }) {
         if (email.toLowerCase().endsWith("@sample.invalid")) return;
         const group = typeof metadata?.group === "string" ? metadata.group : "";
-        await sendEmail({ to: email, ...signInLinkEmail(url, group) });
+        // The email carries warbag.rodeo/in/<id>, not Better Auth's token address.
+        await sendEmail({ to: email, ...signInLinkEmail(await shortSignInLink(url), group, email) });
       },
     }),
     guestSignIn,

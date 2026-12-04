@@ -55,6 +55,9 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   // She taps the link in her email on the same phone.
   let url = "";
   await expect.poll(() => (url = sentTo(molly).at(-1)?.text.match(/https?:\/\/\S+/)?.[0] ?? "")).not.toBe("");
+  // A short warbag address, worded like the invite (spam filters flag "sign-in link" with a token address).
+  expect(url).toMatch(/\/in\/[A-Za-z0-9_-]{22}$/);
+  expect(sentTo(molly).at(-1)!.subject).toBe(`Your Fam ${tag} gift lists on warbag`);
   await phone.goto(url);
   await expect(phone).toHaveURL(/\/gyfte\/groups\//);
   await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText("Molly");

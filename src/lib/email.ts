@@ -2,6 +2,7 @@ import "server-only";
 import { appendFile } from "node:fs/promises";
 
 import { GYFTE, renderEmail, WARBAG } from "./email-layout";
+import { siteUrl } from "./site";
 
 /** One email: always a plain-text part, and the branded HTML part when there is one (src/lib/email-layout.ts). */
 export type Email = { subject: string; text: string; html?: string };
@@ -82,23 +83,32 @@ export function personalLinkEmail(url: string, group: string): Email {
   };
 }
 
-/** "This is me" on a family link (Gyfte's letter), or a plain sign-in link (warbag's). */
-export function signInLinkEmail(url: string, group: string): Email {
+/**
+ * "This is me" on a family link (Gyfte's letter). Worded like the invite, with
+ * no "sign-in link" in it (spam filters read that, with a token address, as
+ * phishing), and the short warbag.rodeo/in/… address. A second way in, for a
+ * link that's caught or opens in the wrong browser: sign in with a code.
+ */
+export function signInLinkEmail(url: string, group: string, email: string): Email {
+  const signIn = `${siteUrl()}/sign-in`;
+  const what = group ? `the ${group} gift lists` : "warbag";
+  const orCode = `Or go to ${signIn} and sign in with ${email}. We'll email you a 6-digit code.`;
   return {
-    subject: group ? `Your sign-in link for ${group}` : "Your sign-in link",
+    subject: group ? `Your ${group} gift lists on warbag` : "Your warbag sign-in",
     text:
-      `Tap to sign in${group ? ` and see ${group}` : ""}:\n\n${url}\n\n` +
-      "It works once, for the next hour, and keeps you signed in on that phone. " +
+      `Tap to open ${what}:\n\n${url}\n\n` +
+      "It works once, for the next hour, and keeps you signed in on that phone.\n\n" +
+      `${orCode}\n\n` +
       "If you didn't ask for it, you can ignore this email.",
     html: renderEmail({
       mark: group ? GYFTE : WARBAG,
-      preview: "It works once, for the next hour.",
-      heading: group ? `Sign in to see ${group}` : "Your sign-in link",
+      preview: `Tap to open ${what}.`,
+      heading: group ? `Open the ${group} gift lists` : "Sign in to warbag",
       blocks: [
-        { kind: "text", text: "Tap the button to sign in. It works once, for the next hour, and keeps you signed in on that phone." },
-        { kind: "button", label: "Sign in", url },
+        { kind: "text", text: "Tap the button. It works once, for the next hour, and keeps you signed in on that phone." },
+        { kind: "button", label: group ? "Open my gift lists" : "Sign in", url },
       ],
-      footnotes: ["If you didn't ask for it, you can ignore this email."],
+      footnotes: [orCode, "If you didn't ask for it, you can ignore this email."],
     }),
   };
 }
