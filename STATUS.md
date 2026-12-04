@@ -143,6 +143,8 @@ Member-experience plan: `docs/GYFTE-UX-PLAN.md`. All of it is live (L3, "Send si
    4. **A gift.** On your list, More: Name, Link, Notes, with Size, color, price folded (open by itself when one is filled). Save keeps everything. Got it, then **Undo Got it**.
    5. **Claim.** On someone else's list: I'll get this, then You're getting this with Undo; the row shouldn't jump.
    6. **VoiceOver** (Settings, Accessibility, VoiceOver): claim a gift and add one; it should say "You're getting …" and "Gift added."
+   7. **Personal links** (PRs 134 to 136), on a test family, not the real one (opening someone's link or tapping their name takes it for that phone; Replace undoes it). Family → Manage → Personal links → **Text link**: Messages opens with the note and their link, nobody picked. Open that link in a private Safari tab: "Hi, {name}", tap **Open my gift lists**, you should see "You're in…"; warbag.rodeo/home should ask you to sign in. Then **Replace** their link: that tab is signed out and the old link says it isn't working.
+   8. **First tap** on the test family's link, private tab: This is me on someone who has never signed in lets you straight in; the same tap from another browser shows Check your email.
    Earlier check (2026-12-01, 22 pages at iPhone size in Chromium, made-up data): all text passes; five kinds of tap target under 44px were fixed in PR 109.
 4. **Run, or finish, the real import** of "2025 Ford Family Christmas Gifting": pick the family group and go tab by tab. Then connect any name-only lists under "People who haven't joined".
 5. **Go / no-go before inviting anyone,** then share the family link in the group chat. Nothing goes to family until Hudson says so.
