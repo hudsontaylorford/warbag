@@ -1,4 +1,9 @@
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
+
+// Before any import: Better Auth reads its base address while it starts up.
+vi.hoisted(() => {
+  process.env.BETTER_AUTH_URL = "http://localhost:3000";
+});
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -22,10 +27,16 @@ import {
   startMyGroupList,
 } from "@/lib/gyfte/groups";
 import { pool } from "@/lib/db";
+import { resolveShortSignInLink } from "@/lib/short-links";
+
+/** Where the short /in/<id> address in an email goes. */
+async function linkTarget(text: string): Promise<string | null> {
+  const id = text.match(/\/in\/([A-Za-z0-9_-]{22})\b/)?.[1];
+  return id ? resolveShortSignInLink(id) : null;
+}
 
 const outbox = path.join(mkdtempSync(path.join(tmpdir(), "warbag-")), "outbox.jsonl");
 process.env.EMAIL_OUTBOX_FILE = outbox;
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
 const sent = (to: string) =>
   existsSync(outbox) ? readFileSync(outbox, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to) : [];
 const headers = () => new Headers({ host: "localhost:3000", origin: "http://localhost:3000" });
@@ -101,8 +112,10 @@ describeDb("family links and This is me", () => {
 
     expect(await sendThisIsMe(token, molly.id, headers())).toEqual({ name: "Molly" });
     const [mail] = sent(await email(molly.id));
-    expect(mail.subject).toBe("Your sign-in link for Ford Family");
-    expect(mail.text).toMatch(new RegExp(`/api/auth/magic-link/verify\\?token=[^\\s]+callbackURL=%2Fgyfte%2Fgroups%2F${groupId}`));
+    expect(mail.subject).toBe("Your Ford Family gift lists on warbag");
+    // The email carries a short warbag address; it opens Better Auth's link, kept server-side.
+    expect(mail.text).not.toContain("/api/auth/");
+    expect(await linkTarget(mail.text)).toMatch(new RegExp(`/api/auth/magic-link/verify\\?token=[^\\s]+callbackURL=%2Fgyfte%2Fgroups%2F${groupId}`));
     expect(sent(await email(aunt.id))).toEqual([]);
   });
 
@@ -119,7 +132,7 @@ describeDb("family links and This is me", () => {
 
     await sendThisIsMe(token, molly.id, headers(), inGroup);
     const [mail] = sent(await email(molly.id));
-    expect(mail.text).toMatch(new RegExp(`callbackURL=%2Fgyfte%2F${inGroup}`));
+    expect(await linkTarget(mail.text)).toMatch(new RegExp(`callbackURL=%2Fgyfte%2F${inGroup}`));
   });
 
   it("limits repeat sends for one person", async () => {

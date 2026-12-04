@@ -64,7 +64,7 @@
 | No gifts yet | Someone else's list with nothing on it (not a link). Your own empty list still reads "0 gifts ›". |
 | Check your email | The step after This is me on a family link. Never shows the address. |
 | Personal link / Text link / Replace link | Someone's own link to a family's gift lists (Gyfte → Family → Manage). Text link opens Messages with it filled in; Replace stops the old one. |
-| Open my gift lists | The one button on a personal link. |
+| Open my gift lists | The one button on a personal link, and in the This is me email. |
 | Send a new code / Send it again | Asking for another sign-in code (sign-in page) or link (Check your email). |
 | Request sent | What someone sees after Ask to join: "We'll email you when you're in." |
 | Share link / Copy link | Sending the trip link: Share opens the phone's share sheet; Copy puts it on the clipboard. |

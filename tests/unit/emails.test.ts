@@ -95,14 +95,32 @@ describe("Gyfte emails carry Gyfte's letter", () => {
   });
 
   it("This is me with a family is Gyfte's; without one it's warbag's", () => {
-    const url = `${SITE}/api/auth/magic-link/verify?token=abc&callbackURL=%2Fgyfte`;
-    const e = signInLinkEmail(url, "Ford Family");
+    const url = `${SITE}/in/AbCdEfGhIjKlMnOpQrStUv`;
+    const e = signInLinkEmail(url, "Ford Family", "molly@example.test");
     const html = wellFormed(e);
-    expect(e.subject).toBe("Your sign-in link for Ford Family");
+    expect(e.subject).toBe("Your Ford Family gift lists on warbag");
     expect(e.text.match(/https?:\/\/\S+/)?.[0]).toBe(url);
-    expect(html).toContain(`href="${escapeHtml(url)}"`);
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toMatch(/>Open my gift lists<\/a>/);
+    expect(html).toContain("Open the Ford Family gift lists");
     expect(markOf(html)).toEqual(["Gyfte", "G"]);
-    expect(markOf(signInLinkEmail(url, "").html!)).toEqual(["warbag", "W"]);
+    expect(markOf(signInLinkEmail(url, "", "a@example.test").html!)).toEqual(["warbag", "W"]);
+  });
+
+  it("never says sign-in link or carries a token address, and offers signing in with a code", () => {
+    for (const group of ["Ford Family", ""]) {
+      const e = signInLinkEmail(`${SITE}/in/AbCdEfGhIjKlMnOpQrStUv`, group, "molly@example.test");
+      for (const part of [e.subject, e.text, e.html!]) {
+        expect(part.toLowerCase()).not.toContain("sign-in link");
+        expect(part).not.toContain("/api/auth/");
+        expect(part).not.toContain("token=");
+      }
+      expect(e.text).toContain(`Or go to ${SITE}/sign-in and sign in with molly@example.test. We'll email you a 6-digit code.`);
+      expect(e.html).toContain(`href="${SITE}/sign-in"`);
+      expect(e.text).toContain("It works once, for the next hour");
+      expect(e.text).toContain("If you didn't ask for it, you can ignore this email.");
+    }
+    expect(signInLinkEmail("x", "", "a@example.test").subject).toBe("Your warbag sign-in");
   });
 });
 
