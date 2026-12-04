@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · People: sign-in invites for people already on warbag (Hudson)
+
+Built in PR 145 by the notifications lane, from Hudson's report: family accounts were made ahead of time, and Invite with an existing address sent nothing and didn't say so.
+
+- **"Send sign-in invite" on each person's page** (admins and people managers; never trip guests, sample people or made-up addresses): the same branded invite, at most 3 a person an hour (a per-person lock stops double taps).
+- **An email that doesn't go always says "Nothing sent: <why>"** (box unticked, made-up address, hourly limit, email failed), never a ✓; "Invite emailed to X." only after the server confirms. Invite with an existing address and the box unticked points to Send sign-in invite.
+- **Status per person** on People and their page: Signed in (`signedInAt`), else Invited <date, time> (last invite email), else Not signed in yet. Every invite email is recorded (audit `person.invite.email`), including family and trip invites.
+- The original "nothing was emailed" couldn't be reproduced in Chromium; the server must have received the box unticked. Not tested in mobile Safari.
+
 ## 2026-12-04 · Gyfte: first tap wins turned off (Hudson)
 
 Supersedes "first tap wins on the family link" (earlier the same day, PR 135). Built in PR 144.
