@@ -44,8 +44,8 @@ const guestSignIn = {
     }),
     /**
      * A family-link sign-in: Gyfte for this family only (session scope
-     * 'gyfte:<group id>'). Callers check the tap or personal-link rules
-     * first (src/lib/gyfte/family-entry.ts); this checks the person is a
+     * 'gyfte:<group id>'). Callers check the personal-link rules first
+     * (src/lib/gyfte/personal-links.ts); this checks the person is a
      * real (not guest, not sample) member of that family.
      */
     signInFamily: createAuthEndpoint.serverOnly(
@@ -89,8 +89,7 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
-        // A normal sign-in marks the person as someone who uses warbag, so their name
-        // on a family link is no longer open to a first tap (src/lib/gyfte/family-entry.ts).
+        // A normal sign-in marks the person as someone who uses warbag ("signedInAt").
         after: async (session) => {
           if ((session as { scope?: string | null }).scope) return;
           await pool.query(`update "user" set "signedInAt" = now() where id = $1`, [session.userId]);

@@ -1,9 +1,8 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { admin, describeDb, makeUser } from "../support/db";
 import { AccessDenied, addToGroup, type Actor } from "@/lib/access";
-import { createGyfteGroup, createSampleFamily, groupPage, setFamilyLink } from "@/lib/gyfte/groups";
+import { createGyfteGroup, createSampleFamily, groupPage } from "@/lib/gyfte/groups";
 import { enterByPersonalLink, openPersonalLink, personalLinksFor, replacePersonalLink } from "@/lib/gyfte/personal-links";
-import { enterByTap } from "@/lib/gyfte/family-entry";
 import { setMyName } from "@/lib/account";
 import { pool } from "@/lib/db";
 
@@ -54,9 +53,6 @@ describeDb("personal links", () => {
 
     expect(await enterByPersonalLink(token, headers(), null)).toBe(`/gyfte/groups/${groupId}`);
     expect(await sessions(robin.id)).toEqual([`gyfte:${groupId}`]);
-    // Their name on the family link is taken now: a tap there gets the email.
-    const familyToken = (await setFamilyLink(hudson, groupId, true))!;
-    expect(await enterByTap(familyToken, robin.id, headers())).toEqual({ entered: false });
     // Already them on this phone: straight in, no second session.
     expect(await enterByPersonalLink(token, headers(), robin.id)).toBe(`/gyfte/groups/${groupId}`);
     expect(await sessions(robin.id)).toHaveLength(1);

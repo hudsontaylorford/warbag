@@ -38,21 +38,15 @@ test("ask to join from a family link; the admin adds them and they get a sign-in
   await expect(page.getByText("Avery is in. We emailed them their link.")).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(1);
 
-  // Back on the link, Avery is listed. Her name is open (she hasn't signed in yet), so This is me lets her straight in:
-  // Gyfte for this family only, nothing emailed.
+  // Back on the link, Avery is listed. This is me emails her a sign-in link (it never signs a phone in by itself),
+  // and that link signs her in.
   await phone.reload();
   await phone.getByRole("listitem").filter({ hasText: "Avery" }).getByRole("button", { name: "This is me" }).click();
-  await expect(phone).toHaveURL(/\/gyfte\/groups\/[0-9a-f-]{36}\?welcome=1$/);
-  await expect(phone.getByText(`You're in. This phone opens Join ${tag}'s gift lists.`)).toBeVisible();
-  await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText("Avery");
-  expect(sentTo(avery)).toHaveLength(1);
-  await phone.goto("/mosey");
-  await expect(phone).toHaveURL(/\/sign-in/);
-
-  // Her name is taken now: a tap on another phone emails her instead.
-  const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
-  await other.goto(link);
-  await other.getByRole("listitem").filter({ hasText: "Avery" }).getByRole("button", { name: "This is me" }).click();
-  await expect(other.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect.poll(() => sentTo(avery).length).toBe(2);
+  await expect(phone.getByRole("listitem")).toHaveCount(0); // nothing of the family's is open on this phone yet
+  const url = sentTo(avery).at(-1)!.text.match(/https?:\/\/\S+/)![0];
+  await phone.goto(url);
+  await expect(phone).toHaveURL(/\/gyfte\/groups\/[0-9a-f-]{36}/);
+  await expect(phone.getByRole("listitem").filter({ hasText: "(you)" })).toContainText("Avery");
 });
