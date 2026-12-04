@@ -2,6 +2,15 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Emails: one branded layout; invites show the admin's name (Hudson)
+
+Built in PR 142 by the notifications lane; Hudson approved the previews.
+
+- **Every email is HTML plus plain text, in one layout** (DESIGN.md "Email"): paper, navy ink, a serif heading (Georgia in mail apps), the app's letter as text (no images), a 48px ink button. An app's emails carry its own letter and name (G Gyfte, M Mosey, J Jot); warbag's a bare W. Not Chirk's look.
+- **Invites show the admin's name** (Hudson, multiple choice): the inviter if they're an admin; a people manager's invites (Instinct) show the admin who made them one, else the first admin. Applies to warbag, family and Mosey trip invites (Hudson: keep Hudson on Mosey invites too). A family invite reads "Hudson invited you to the Ford Family on warbag".
+- Sign-in code email: big code, "It works for 10 minutes", one line on ignoring it. Subjects unchanged; sender stays "Hudson".
+- Known gap: in dark mode the ember letter is faint on navy (the app name beside it carries it).
+
 ## 2026-12-04 · Gyfte look: B "cards and pills" (Hudson, from the design lane's mockups)
 
 Hudson saw Today | A (same tokens) | B (new tokens) for five Gyfte screens at phone width and picked B, with two changes. Built in PR 140.
