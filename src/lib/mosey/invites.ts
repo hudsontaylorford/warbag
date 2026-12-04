@@ -2,7 +2,7 @@ import "server-only";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, audit, grantItem, resolveShareLink, type Actor } from "../access";
-import { invitePerson, inviterName, normalizeEmail } from "../people";
+import { invitePerson, inviterName, normalizeEmail, recordInviteEmail } from "../people";
 import { sendEmail, type Email } from "../email";
 import { MOSEY, renderEmail } from "../email-layout";
 import { siteUrl } from "../site";
@@ -77,6 +77,7 @@ async function addToTrip(
   if (input.sendEmail) {
     const from = await inviterName(actor.id);
     await sendEmail({ to: input.email, ...tripInviteEmail(from, { id: trip.id, name: trip.name, start: trip.start_date, end: trip.end_date }, input.email) });
+    await recordInviteEmail(pool, actor.id, userId, { via: "mosey" });
   }
   return userId;
 }

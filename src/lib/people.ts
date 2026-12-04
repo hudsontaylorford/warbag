@@ -12,6 +12,7 @@ import {
   revokeApp,
   type Actor,
 } from "./access";
+import type { PoolClient } from "pg";
 import { APPS } from "./apps";
 import { sendEmail, type Email } from "./email";
 import { renderEmail, WARBAG } from "./email-layout";
@@ -81,7 +82,10 @@ export type PersonRow = {
   isAdmin: boolean;
   peopleManager: boolean;
   groups: string[];
-  lastSignIn: Date | null;
+  /** Their first normal sign-in (not a family or personal link). */
+  signedInAt: Date | null;
+  /** The last sign-in invite emailed to them. */
+  invitedAt: Date | null;
 };
 
 export async function listPeople(actor: Actor): Promise<PersonRow[]> {
@@ -89,7 +93,7 @@ export async function listPeople(actor: Actor): Promise<PersonRow[]> {
   const { rows } = await pool.query(
     `select u.id, u.email, u.name, u."isAdmin", u."isPeopleManager" as "peopleManager",
        coalesce(array_agg(distinct g.name) filter (where g.name is not null), '{}') as groups,
-       (select max(s."createdAt") from "session" s where s."userId" = u.id) as "lastSignIn"
+       u."signedInAt", ${INVITED_AT} as "invitedAt"
      from "user" u
      left join group_members m on m.user_id = u.id
      left join groups g on g.id = m.group_id
@@ -109,7 +113,14 @@ export type Person = {
   peopleManager: boolean;
   groupIds: string[];
   apps: string[];
+  signedInAt: Date | null;
+  invitedAt: Date | null;
+  /** A trip guest or a made-up sample person: never sent an invite. */
+  noInvites: boolean;
 };
+
+/** When the last sign-in invite was emailed to `u` (audit 'person.invite.email'). */
+const INVITED_AT = `(select max(a.created_at) from audit_events a where a.action = 'person.invite.email' and a.target = 'user/' || u.id)`;
 
 /** One person, with their groups and the apps given to them directly. */
 export async function getPerson(actor: Actor, userId: string): Promise<Person | null> {
@@ -117,11 +128,68 @@ export async function getPerson(actor: Actor, userId: string): Promise<Person | 
   const { rows } = await pool.query(
     `select u.id, u.email, u.name, u."isAdmin", u."isPeopleManager" as "peopleManager",
        coalesce((select array_agg(group_id::text) from group_members where user_id = u.id), '{}') as "groupIds",
-       coalesce((select array_agg(app) from app_grants where user_id = u.id), '{}') as apps
+       coalesce((select array_agg(app) from app_grants where user_id = u.id), '{}') as apps,
+       u."signedInAt", ${INVITED_AT} as "invitedAt",
+       (coalesce(u."isGuest", false) or u.email like '%.invalid'
+         or exists (select 1 from sample_people s where s.user_id = u.id)) as "noInvites"
      from "user" u where u.id = $1`,
     [userId],
   );
   return rows[0] ?? null;
+}
+
+/** At most this many sign-in invites to one person an hour, so a double tap doesn't spam them. */
+export const INVITE_EMAIL_LIMIT = { perPersonPerHour: 3 };
+
+/** Whether a sign-in invite went out, and if not, why (finishes "Nothing sent: …"). */
+export type InviteSend = { sent: true } | { sent: false; why: string };
+
+/** Records a sign-in invite email to someone: People shows "Invited <time>" from it. */
+export async function recordInviteEmail(db: Pick<PoolClient, "query">, actorId: string, userId: string, detail: Record<string, unknown> = {}) {
+  await audit(db, actorId, "person.invite.email", `user/${userId}`, detail);
+}
+
+/**
+ * Emails one person the sign-in invite, within the hourly limit. The send is
+ * recorded before it goes (so two taps at once can't both pass the limit)
+ * and the record is taken back if the email fails.
+ */
+async function emailInvite(actor: Actor, userId: string, email: string): Promise<InviteSend> {
+  if (email.toLowerCase().endsWith(".invalid")) return { sent: false, why: "that's a made-up address." };
+  const client = await pool.connect();
+  let recordId: string;
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [`invite-email:${userId}`]);
+    const recent = await client.query<{ n: number }>(
+      `select count(*)::int as n from audit_events
+       where action = 'person.invite.email' and target = $1 and created_at > now() - interval '1 hour'`,
+      [`user/${userId}`],
+    );
+    if (recent.rows[0].n >= INVITE_EMAIL_LIMIT.perPersonPerHour) {
+      await client.query("rollback");
+      return { sent: false, why: `they've had ${INVITE_EMAIL_LIMIT.perPersonPerHour} invites in the last hour. Try again later.` };
+    }
+    const made = await client.query<{ id: string }>(
+      `insert into audit_events (actor_id, action, target, detail) values ($1, 'person.invite.email', $2, '{}') returning id`,
+      [actor.id, `user/${userId}`],
+    );
+    recordId = made.rows[0].id;
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+  try {
+    await sendEmail({ to: email, ...inviteEmail(await inviterName(actor.id), email) });
+    return { sent: true };
+  } catch (err) {
+    console.error("invite email failed", err);
+    await pool.query("delete from audit_events where id = $1", [recordId]);
+    return { sent: false, why: "the email didn't go through. Try again." };
+  }
 }
 
 /**
@@ -131,7 +199,7 @@ export async function getPerson(actor: Actor, userId: string): Promise<Person | 
 export async function invitePerson(
   actor: Actor,
   input: { email: string; name?: string; sendEmail?: boolean },
-): Promise<{ id: string; created: boolean; emailed: boolean }> {
+): Promise<{ id: string; created: boolean; emailed: boolean; why?: string }> {
   manager(actor);
   const email = normalizeEmail(input.email);
   const name = cleanName(input.name);
@@ -146,12 +214,17 @@ export async function invitePerson(
   const { id, created } = rows[0];
   if (created) await audit(pool, actor.id, "person.invite", `user/${id}`, { email });
 
-  let emailed = false;
-  if (input.sendEmail !== false) {
-    await sendEmail({ to: email, ...inviteEmail(await inviterName(actor.id), email) });
-    emailed = true;
-  }
-  return { id, created, emailed };
+  if (input.sendEmail === false) return { id, created, emailed: false, why: "the email box was unticked." };
+  const result = await emailInvite(actor, id, email);
+  return result.sent ? { id, created, emailed: true } : { id, created, emailed: false, why: result.why };
+}
+
+/** "Send sign-in invite" on someone's page: the same invite email, again. Never to a trip guest or a sample person. */
+export async function sendSignInInvite(actor: Actor, userId: string): Promise<InviteSend & { email: string }> {
+  const person = await getPerson(actor, userId); // checks admin or people manager
+  if (!person) throw new InputError("That person isn't on warbag anymore.");
+  if (person.noInvites) throw new InputError("Trip guests and sample people can't be sent an invite.");
+  return { ...(await emailInvite(actor, person.id, person.email)), email: person.email };
 }
 
 /**

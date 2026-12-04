@@ -4,7 +4,7 @@ import { InputError } from "../errors";
 import { randomUUID } from "node:crypto";
 import { AccessDenied, audit, requireAdmin, type Actor } from "../access";
 import type { PoolClient } from "pg";
-import { inviteEmail, inviterName, normalizeEmail } from "../people";
+import { inviteEmail, inviterName, normalizeEmail, recordInviteEmail } from "../people";
 import { sendEmail } from "../email";
 import { claimPlaceholderIn } from "./placeholders";
 import { kidsOfFamily } from "./kids";
@@ -310,6 +310,7 @@ export async function connectPending(
       console.error("invite email after connect failed", err);
       emailFailed = true;
     }
+    if (!emailFailed) await recordInviteEmail(pool, actor.id, userId, { via: "gyfte" });
   }
   const who = await pool.query<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [userId]);
   return { who: who.rows[0]?.name || who.rows[0]?.email || clean, kids, lists: lists.length, invited: created || emailTo !== null, emailFailed };

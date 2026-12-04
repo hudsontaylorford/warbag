@@ -18,7 +18,7 @@ test("the owner invites someone, gives them Gyfte through a group, then takes it
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Name").fill("Test Person");
   await page.getByRole("button", { name: "Invite" }).click();
-  await expect(page.getByText(`Invited ${email}`)).toBeVisible();
+  await expect(page.getByText(`Added ${email}. Invite emailed to ${email}.`)).toBeVisible();
   await expect.poll(() => sentTo(email).map((m) => m.subject)).toContainEqual(expect.stringContaining("invited you to warbag"));
   await expect(page.getByRole("link", { name: /Test Person/ })).toBeVisible();
 

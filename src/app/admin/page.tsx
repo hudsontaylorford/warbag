@@ -4,6 +4,7 @@ import { requireAdminPage } from "@/lib/admin-page";
 import { listGroups, listPeople } from "@/lib/people";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { Section } from "@/components/ui/forms";
+import { personStatus } from "@/lib/people-status";
 import { InviteForm } from "./InviteForm";
 import { NewGroupForm } from "./NewGroupForm";
 import { backFrom, safeFrom, withFrom } from "@/lib/back";
@@ -46,7 +47,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       {[p.name ? p.email : null, p.isAdmin ? "Admin" : null, p.peopleManager ? "People manager" : null, ...p.groups].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <span className="shrink-0 text-sm text-soft">{p.lastSignIn ? "" : "Not signed in yet"}</span>
+                  <span className="shrink-0 text-sm text-soft">{personStatus(p)}</span>
                 </Link>
               </li>
             ))}

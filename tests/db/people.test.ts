@@ -128,7 +128,7 @@ describeDb("people and groups (admin)", () => {
     const family = await createGroup(hudson, "Family");
     await setPersonGroups(hudson, molly.id, [family]);
     const row = (await listPeople(hudson)).find((p) => p.id === molly.id);
-    expect(row).toMatchObject({ groups: ["Family"], lastSignIn: null });
+    expect(row).toMatchObject({ groups: ["Family"], signedInAt: null, invitedAt: null });
   });
 
   it("treats a malformed group id as not found", async () => {
