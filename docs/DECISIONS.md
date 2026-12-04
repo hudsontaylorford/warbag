@@ -2,6 +2,16 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-04 · Gyfte look: B "cards and pills" (Hudson, from the design lane's mockups)
+
+Hudson saw Today | A (same tokens) | B (new tokens) for five Gyfte screens at phone width and picked B, with two changes. Built in PR 140.
+
+- **Amends Quiet shop (Dec 1):** gift rows become rounded cards (field on paper, card shadow, no hairlines); the claim states become 52px full-width pills ("I'll get this" berry; "You're getting this" pale berry plus a separate Undo pill; "Claimed" a wash pill, not a button). **The price chip stays** (Hudson's pick over B's big price).
+- **Start my list stays in your own row** (Hudson's pick over B's box at the top); no new wording.
+- **Personal link page:** big greeting, "Open my gift lists" pinned near the bottom (thumb reach).
+- **New tokens, Gyfte only for now** (Hudson): `--radius-card`, `--radius-pill`, `--shadow-card`, `--spacing-card`, `--spacing-cards`, `--text-gyfte-title`; the shared Button gains a `pill` variant and its other variants are unchanged. Mosey, Jot, Room Tuner, sign-in and the launcher look as before; rolling the look out elsewhere is a later, app-by-app decision.
+- Wash pills (Undo, Claimed, Ask to join) get a 1px line edge, because wash on a card is only 1.1 to 1.2:1.
+
 ## 2026-12-04 · Working in several chats: one main chat, lane chats (Hudson)
 
 - **One main chat** (`warbag · main`, this one) owns priorities, the roadmap, `STATUS.md` and `docs/DECISIONS.md`, briefs lanes, tests ready PRs together on top of main and merges them. **Lane chats** own one app or one cross-app topic, open PRs and never merge their own. Hudson answers decisions and approves briefs. Rules in CLAUDE.md, the main chat's procedures in `docs/WORKING-MODEL.md`.
