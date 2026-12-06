@@ -46,6 +46,38 @@ Your Resend account has no free domain slots, so warbag sends from the already-v
    - **Domain:** `chirk.fyi`
 3. Click **Add**. Copy the key (starts with `re_`). Resend only shows it once; keep the tab open until Part D is done.
 
+## Part C2 · Send from a warbag.rodeo address (about 20 minutes, when you're ready)
+
+Why: today email comes from `chirk.fyi` while every link in it points to `warbag.rodeo`, and spam filters read that mismatch as phishing. Sending from warbag.rodeo makes the sender, the signatures and the links match. No code changes; three services. Do the steps in order; email keeps working from chirk.fyi until step 12.
+
+**Resend: add the domain**
+1. 🟢 PRODUCTION · **Resend → Domains.** Your plan has no free domain slot, so either upgrade the plan (Resend → Settings → Billing; the paid plan allows more domains), or don't continue. Don't remove `chirk.fyi`: Chirk sends from it.
+2. 🟢 PRODUCTION · **Resend → Domains → Add Domain.** Name: `warbag.rodeo`. Region: the same one `chirk.fyi` uses (shown on its row). Click **Add**.
+3. Resend shows a list of DNS records. If it offers **Auto configure** with Cloudflare, use it, sign in to Cloudflare, approve, and skip to step 6. Otherwise keep this tab open for step 5.
+
+**Cloudflare: the DNS records**
+4. 🟢 PRODUCTION · **Cloudflare → warbag.rodeo → DNS → Records.**
+5. For each record Resend shows, click **Add record** and copy **Type**, **Name** and **Value** (and **Priority** for MX) exactly from Resend. You should end up with:
+   - **TXT** `resend._domainkey`: the long `p=MIGf...` key (DKIM)
+   - **MX** `send`: `feedback-smtp.<region>.amazonses.com`, priority `10`
+   - **TXT** `send`: `v=spf1 include:amazonses.com ~all` (SPF)
+6. 🟢 PRODUCTION · Still in Cloudflare → DNS → Records, add one more: **Type** `TXT`, **Name** `_dmarc`, **Content** `v=DMARC1; p=none;`. (If `_dmarc` already exists, leave it.)
+7. 🟢 PRODUCTION · **Resend → Domains → warbag.rodeo → Verify DNS Records.** Wait 5 to 30 minutes. You should see **Verified** on the domain and on each record.
+
+**Resend: settings and a new key**
+8. 🟢 PRODUCTION · **Resend → Domains → warbag.rodeo → Configuration:** turn **Click tracking** and **Open tracking** OFF. (Do the same on `chirk.fyi` if they're on.)
+9. 🟢 PRODUCTION · **Resend → API Keys → Create API Key.** Name `warbag-rodeo`, Permission `Sending access`, Domain `warbag.rodeo`. Click **Add** and copy the `re_...` key. (The old key only sends from chirk.fyi.)
+
+**Vercel: point warbag at it**
+10. 🟢 PRODUCTION · **Vercel → project `warbag` → Settings → Environment Variables.** Edit `RESEND_API_KEY`: paste the new key, keep Production and Preview ticked, Sensitive on, **Save**.
+11. Edit `EMAIL_FROM`: Production value `Hudson <hudson@warbag.rodeo>`, **Save**. (Preview can be `warbag <hudson@warbag.rodeo>`.) Replies to this address go nowhere, as with chirk.fyi today.
+12. 🟢 PRODUCTION · **Vercel → project `warbag` → Deployments**, the top Production deployment → **⋯ → Redeploy**. Settings only take effect after a redeploy.
+
+**Check**
+13. Sign out, go to **warbag.rodeo/sign-in**, enter your email, **Send code**. The email should come from **Hudson <hudson@warbag.rodeo>**.
+14. In Gmail: open it → **⋮ → Show original**. You should see **SPF: PASS**, **DKIM: PASS** with domain `warbag.rodeo`, and **DMARC: PASS**. If one fails, screenshot that page and Resend → Domains → warbag.rodeo for Claude.
+15. Once it passes, the old `chirk.fyi` key in Resend can stay (Chirk doesn't use it) or be revoked: Resend → API Keys → `warbag` → Revoke.
+
 ## Part D · Warbag's settings in Vercel (5 minutes)
 
 1. 🟢 PRODUCTION · Make a secret: open **https://generate-secret.vercel.app/32** and copy the text it shows. (Refreshing gives a new one; use any one, once.)
