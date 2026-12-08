@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { personalLinkEmail, signInCodeEmail, signInLinkEmail, withSenderName, type Email } from "@/lib/email";
-import { escapeHtml, renderEmail, WARBAG } from "@/lib/email-layout";
+import { renderEmail, WARBAG } from "@/lib/email-layout";
 import { inviteEmail } from "@/lib/people";
 import { tripInviteEmail } from "@/lib/mosey/invites";
 import { saveCodeEmail } from "@/lib/guest-save";
