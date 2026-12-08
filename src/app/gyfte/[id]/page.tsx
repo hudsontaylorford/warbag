@@ -97,6 +97,10 @@ export default async function ListPage({
               )}
             </nav>
           )}
+          {/* For shoppers only: the server never sends claims to the person the list is for. */}
+          {list.claims.visible && !list.past && (
+            <p className="mt-3 text-[15px] text-soft">{list.recipientName} can&apos;t see what&apos;s claimed or by whom.</p>
+          )}
         </div>
 
         {list.past && canManage && (
