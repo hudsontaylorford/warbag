@@ -22,19 +22,33 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await expect(shaver).toHaveAttribute("href", "https://www.amazon.com/dp/B0ABCDEF12");
   await expect(page.getByText("Amazon ↗", { exact: true })).toBeVisible();
 
-  // Edit the socks under More.
+  // Edit the socks: More opens the Edit gift sheet.
   const socks = page.getByRole("listitem").filter({ hasText: "Wool socks" });
+  const sheet = page.getByRole("dialog", { name: "Edit gift" });
   // Name, Link and Notes first; size, color and price are one tap away.
   await socks.getByRole("button", { name: "More" }).click();
+  await expect(sheet).toBeVisible();
   await expect(socks.getByLabel("Link")).toBeVisible();
   await expect(socks.getByLabel("Size")).toBeHidden();
   await socks.getByText("Size, color, price").click();
   await socks.getByLabel("Size").fill("L");
   await socks.getByLabel("Color").fill("Navy");
   await socks.getByRole("button", { name: "Save" }).click();
-  await expect(socks.getByText("Saved ✓")).toBeVisible();
+  // Saved on the server, then the sheet closes and says so to screen readers.
+  await expect(sheet).toBeHidden();
+  await expect(socks.getByRole("status").last()).toHaveText("Saved Wool socks.");
   await expect(socks.getByText("L · Navy")).toBeVisible();
-  await socks.getByRole("button", { name: "Close" }).last().click();
+
+  // Esc closes the sheet without saving, and a half-typed edit is still there when it opens again.
+  await socks.getByRole("button", { name: "More" }).click();
+  await socks.getByLabel("Notes").fill("Half typed");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(socks.getByText("Half typed")).toBeHidden();
+  await socks.getByRole("button", { name: "More" }).click();
+  await expect(socks.getByLabel("Notes")).toHaveValue("Half typed");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
 
   // A gift with a size opens with them showing; folded away, Save still keeps them.
   await socks.getByRole("button", { name: "More" }).click();
@@ -43,10 +57,9 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await expect(socks.getByLabel("Size")).toBeHidden();
   await socks.getByLabel("Notes").fill("Not scratchy");
   await socks.getByRole("button", { name: "Save" }).click();
-  await expect(socks.getByText("Saved ✓")).toBeVisible();
+  await expect(sheet).toBeHidden();
   await expect(socks.getByText("L · Navy")).toBeVisible();
-  await socks.getByRole("button", { name: "Close" }).last().click();
-  await expect(socks.getByText("Not scratchy")).toBeVisible();
+  await expect(socks.getByText("Not scratchy").first()).toBeVisible(); // the card's notes (the closed form has them too)
 
   // Star moves it to the top.
   await socks.getByRole("button", { name: "Most wanted" }).click();

@@ -7,6 +7,7 @@ import { deleteItemAction, setReceivedAction, setStarredAction, updateItemAction
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
+import { Sheet } from "@/components/ui/Sheet";
 import { card, giftMeta, giftName, washPill } from "../look";
 
 /**
@@ -38,6 +39,10 @@ export function ItemRow({
   flat?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Mounted from the first More on, so closing the sheet keeps a half-typed edit.
+  const [editing, setEditing] = useState(false);
+  // Said once the server confirms a save (the sheet has closed by then).
+  const [saved, setSaved] = useState("");
   const [starState, starAction, starPending] = useActionState(setStarredAction, {});
   const details = [item.size, item.color].filter(Boolean).join(" · ");
   const received = item.receivedAt !== null;
@@ -116,15 +121,42 @@ export function ItemRow({
               Most wanted
             </button>
           </form>
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={washPill}>
-            {open ? "Close" : "More"}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setSaved("");
+              setEditing(true);
+              setOpen(true);
+            }}
+            className={washPill}
+          >
+            More
           </button>
         </div>
       )}
       {starState.error && <Alert>{starState.error}</Alert>}
       {item.claim !== undefined && !received && <ClaimButton itemId={item.id} itemName={item.name} claim={item.claim} canClaim={canClaim} readOnly={readOnly} />}
 
-      {canEdit && open && <EditItem item={item} received={received} history={history} onDone={() => setOpen(false)} />}
+      {canEdit && editing && (
+        <Sheet open={open} onClose={() => setOpen(false)} title="Edit gift">
+          <EditItem
+            item={item}
+            received={received}
+            history={history}
+            onSaved={() => {
+              setOpen(false);
+              setSaved(`Saved ${item.name}.`);
+            }}
+            onDone={() => setOpen(false)}
+          />
+        </Sheet>
+      )}
+      {canEdit && (
+        <p role="status" className="sr-only">
+          {saved}
+        </p>
+      )}
     </div>
   );
 }
@@ -133,21 +165,33 @@ function EditItem({
   item,
   received,
   history,
+  onSaved,
   onDone,
 }: {
   item: Item;
   received: boolean;
   history: boolean;
+  /** After the server confirms a save: the sheet closes. */
+  onSaved: () => void;
+  /** After Got it or Undo Got it is confirmed. */
   onDone: () => void;
 }) {
-  const [saveState, saveAction, saving] = useActionState(updateItemAction, {});
-  const [gotState, gotAction, gotPending] = useActionState(setReceivedAction, {});
+  const [saveState, saveAction, saving] = useActionState(async (prev: Parameters<typeof updateItemAction>[0], form: FormData) => {
+    const next = await updateItemAction(prev, form);
+    if (next.ok) onSaved();
+    return next;
+  }, {});
+  const [gotState, gotAction, gotPending] = useActionState(async (prev: Parameters<typeof setReceivedAction>[0], form: FormData) => {
+    const next = await setReceivedAction(prev, form);
+    if (next.ok) onDone();
+    return next;
+  }, {});
   const [delState, delAction, deleting] = useActionState(deleteItemAction, {});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const links = [...item.links, ""].slice(0, 5);
 
   return (
-    <div className="flex flex-col gap-4 rounded-[var(--radius-control)] bg-wash p-4">
+    <div className="flex flex-col gap-4">
       <form action={saveAction} className="flex flex-col gap-3">
         <input type="hidden" name="id" value={item.id} />
             {history && <input type="hidden" name="history" value="1" />}
@@ -189,17 +233,10 @@ function EditItem({
           </div>
         </details>
         {saveState.error && <Alert>{saveState.error}</Alert>}
-        {saveState.ok && !saving && (
-          <p role="status" className="text-sm text-soft">
-            Saved ✓
-          </p>
-        )}
-        <div className="flex gap-3">
-          <Button type="submit" disabled={saving}>
+        {/* Stays in reach at the bottom of the sheet while the form scrolls. */}
+        <div className="sticky bottom-0 -mx-5 bg-page px-5 py-3">
+          <Button type="submit" variant="pill" disabled={saving}>
             {saving ? "Saving…" : "Save"}
-          </Button>
-          <Button variant="quiet" onClick={onDone}>
-            Close
           </Button>
         </div>
       </form>
