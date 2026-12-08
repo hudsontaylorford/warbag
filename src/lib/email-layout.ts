@@ -12,12 +12,20 @@
  * Every email also has a plain-text part, written by each template.
  */
 
-export type Mark = { letter: string; name: string; tone: "ink" | "ember" };
+/** The place an email is from: its letter on top, and the sender name inboxes show (Hudson, 2026-12-08: "the app, from Hudson"). */
+export type Mark = { letter: string; name: string; tone: "ink" | "ember"; sender: string };
 
-export const WARBAG: Mark = { letter: "W", name: "warbag", tone: "ink" };
-export const GYFTE: Mark = { letter: "G", name: "Gyfte", tone: "ember" };
-export const MOSEY: Mark = { letter: "M", name: "Mosey", tone: "ember" };
-export const JOT: Mark = { letter: "J", name: "Jot", tone: "ember" };
+export const WARBAG: Mark = { letter: "W", name: "warbag", tone: "ink", sender: "warbag" };
+export const GYFTE: Mark = { letter: "G", name: "Gyfte", tone: "ember", sender: "Gyfte from Hudson" };
+export const MOSEY: Mark = { letter: "M", name: "Mosey", tone: "ember", sender: "Mosey from Hudson" };
+export const JOT: Mark = { letter: "J", name: "Jot", tone: "ember", sender: "Jot" };
+
+/**
+ * Padding after the preview line: invisible characters that fill the inbox
+ * preview, so mail apps don't pull the body (the letter, the heading, a code)
+ * in after it.
+ */
+const PREVIEW_SPACER = "&#8199;&#65279;&#847; ".repeat(90);
 
 /** A paragraph, the big code, or the bulletproof button. Paragraph text is escaped; newlines are kept. */
 export type Block =
@@ -28,7 +36,7 @@ export type Block =
 
 export type EmailContent = {
   mark: Mark;
-  /** The first line most inboxes show after the subject. */
+  /** The line most inboxes show after the subject. Never repeats the subject (or a code in it). */
   preview: string;
   heading: string;
   blocks: Block[];
@@ -105,13 +113,13 @@ export function renderEmail(c: EmailContent): string {
 </style>
 </head>
 <body class="wb-page" style="margin:0;padding:0;background-color:${C.page};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${escapeHtml(c.preview)}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${escapeHtml(c.preview)}${PREVIEW_SPACER}</div>
 <table role="presentation" class="wb-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page};">
 <tr><td align="center" style="padding:32px 20px 40px 20px;">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
 <tr><td style="padding:0 0 28px 0;font-family:${SERIF};font-size:20px;line-height:1;color:${C.ink};">
-<span class="${c.mark.tone === "ink" ? "wb-w" : ""}" role="img" aria-label="${escapeHtml(c.mark.name)}" style="font-family:${SERIF};font-size:44px;line-height:1;color:${markColor};">${escapeHtml(c.mark.letter)}</span>${
+<span class="${c.mark.tone === "ink" ? "wb-w" : ""}" aria-hidden="true" data-mark="${escapeHtml(c.mark.name)}" style="font-family:${SERIF};font-size:44px;line-height:1;color:${markColor};">${escapeHtml(c.mark.letter)}</span>${
     c.mark.tone === "ember"
       ? `<span class="wb-ink" style="font-family:${SANS};font-size:16px;font-weight:600;color:${C.ink};padding-left:10px;">${escapeHtml(c.mark.name)}</span>`
       : ""

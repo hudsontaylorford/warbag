@@ -42,12 +42,13 @@ export function saveCodeEmail(code: string): Email {
   const works = `It works for ${GUEST_SAVE_LIMIT.minutes} minutes.`;
   return {
     subject: `${code} is your code to save your trip`,
+    fromName: MOSEY.sender,
     text:
       `Your code is ${code}\n\nEnter it where you asked for it to keep your place on the trip with this email. ` +
       `${works} If you didn't ask for it, you can ignore this email.`,
     html: renderEmail({
       mark: MOSEY,
-      preview: `${code} is your code to save your trip. ${works}`,
+      preview: works,
       heading: "Your code to save your trip",
       blocks: [
         { kind: "code", code },

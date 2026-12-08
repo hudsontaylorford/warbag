@@ -264,6 +264,7 @@ export function inviteEmail(from: string, email: string, place?: string): Email 
   const signIn = `${siteUrl()}/sign-in`;
   return {
     subject: `${from} invited you to ${where}`,
+    fromName: WARBAG.sender,
     text:
       `${from} invited you to ${where}.\n\n` +
       `To sign in, go to ${signIn} and enter ${email}. ` +

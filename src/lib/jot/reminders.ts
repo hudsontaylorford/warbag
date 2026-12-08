@@ -27,10 +27,11 @@ export function reminderEmail(body: string, noteUrl: string): Email {
   const note = body.trim() || "(empty note)";
   return {
     subject,
+    fromName: JOT.sender,
     text: `${note}\n\nOpen it in Jot to snooze it (in an hour or tomorrow at 9 AM) or clear it:\n${noteUrl}\n\nYou set this reminder in Jot.`,
     html: renderEmail({
       mark: JOT,
-      preview: line,
+      preview: "Open it in Jot to snooze it or clear it.",
       heading: "Reminder",
       blocks: [
         { kind: "quote", text: note },

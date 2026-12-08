@@ -35,48 +35,32 @@ Warbag runs on **Vercel** (website + Neon database), with **Cloudflare** for the
    - Click **Save**.
 8. Back on the **Vercel → Domains** tab, wait 2 to 15 minutes and refresh. You should see **Valid Configuration** on both domains. If either stays red after 30 minutes, send Claude a screenshot of the Vercel Domains page and the Cloudflare DNS Records page.
 
-## Part C · Email for sign-in codes (5 minutes)
+## Part C · Email (sign-in codes, invites, reminders)
 
-Your Resend account has no free domain slots, so warbag sends from the already-verified `chirk.fyi` domain for now. Codes arrive from "Hudson" at `warbag@chirk.fyi` (the name says nothing about warbag, so family see only the app they use; Hudson, 2026-11-27). Switching to a warbag.rodeo address later only changes two settings.
+warbag sends from **`hudson@warbag.rodeo`** through its own Resend account (team **hudsontaylorford**, domain **warbag.rodeo**, region **us-east-1**), set up 2026-12-08. Only the **address** in `EMAIL_FROM` matters: the name each email shows comes from the code, by app (Hudson, 2026-12-08): **warbag** (sign-in codes, invites), **Gyfte from Hudson** (This is me, personal links), **Mosey from Hudson** (trip invites, the code to save a trip), **Jot** (reminders). Replies to the address go nowhere.
 
-1. 🟢 PRODUCTION · **Resend (resend.com) → API Keys → Create API Key.**
-2. Fill in:
-   - **Name:** `warbag`
-   - **Permission:** `Sending access`
-   - **Domain:** `chirk.fyi`
-3. Click **Add**. Copy the key (starts with `re_`). Resend only shows it once; keep the tab open until Part D is done.
+What's set up (check, don't redo):
 
-## Part C2 · Send from a warbag.rodeo address (about 20 minutes, when you're ready)
-
-Why: today email comes from `chirk.fyi` while every link in it points to `warbag.rodeo`, and spam filters read that mismatch as phishing. Sending from warbag.rodeo makes the sender, the signatures and the links match. No code changes; three services. Do the steps in order; email keeps working from chirk.fyi until step 12.
-
-**Resend: add the domain**
-1. 🟢 PRODUCTION · **Resend → Domains.** Your plan has no free domain slot, so either upgrade the plan (Resend → Settings → Billing; the paid plan allows more domains), or don't continue. Don't remove `chirk.fyi`: Chirk sends from it.
-2. 🟢 PRODUCTION · **Resend → Domains → Add Domain.** Name: `warbag.rodeo`. Region: the same one `chirk.fyi` uses (shown on its row). Click **Add**.
-3. Resend shows a list of DNS records. If it offers **Auto configure** with Cloudflare, use it, sign in to Cloudflare, approve, and skip to step 6. Otherwise keep this tab open for step 5.
-
-**Cloudflare: the DNS records**
-4. 🟢 PRODUCTION · **Cloudflare → warbag.rodeo → DNS → Records.**
-5. For each record Resend shows, click **Add record** and copy **Type**, **Name** and **Value** (and **Priority** for MX) exactly from Resend. You should end up with:
+1. 🟢 PRODUCTION · **Resend (resend.com), team `hudsontaylorford` → Domains → `warbag.rodeo`.** You should see **Verified**, region `us-east-1`.
+2. 🟢 PRODUCTION · **Cloudflare → warbag.rodeo → DNS → Records.** Resend's Cloudflare auto-configure added these; you should see:
    - **TXT** `resend._domainkey`: the long `p=MIGf...` key (DKIM)
-   - **MX** `send`: `feedback-smtp.<region>.amazonses.com`, priority `10`
-   - **TXT** `send`: `v=spf1 include:amazonses.com ~all` (SPF)
-6. 🟢 PRODUCTION · Still in Cloudflare → DNS → Records, add one more: **Type** `TXT`, **Name** `_dmarc`, **Content** `v=DMARC1; p=none;`. (If `_dmarc` already exists, leave it.)
-7. 🟢 PRODUCTION · **Resend → Domains → warbag.rodeo → Verify DNS Records.** Wait 5 to 30 minutes. You should see **Verified** on the domain and on each record.
+   - **CNAME** `send`: points to Resend (the sending return path, which carries SPF)
+   - **CNAME** `rsend`: points to Resend
+   - **TXT** `_dmarc`: `v=DMARC1; p=none;` (DMARC, reporting only for now)
+3. 🟢 PRODUCTION · **Resend → Domains → `warbag.rodeo` → Configuration:** **Click tracking** and **Open tracking** OFF (tracking rewrites links away from warbag.rodeo).
+4. 🟢 PRODUCTION · **Resend → API Keys:** one key with **Sending access** for `warbag.rodeo`. Its `re_...` value is `RESEND_API_KEY` in Vercel (Part D). Resend shows a key only once; to replace it, create a new one, update Vercel, redeploy, then revoke the old one.
 
-**Resend: settings and a new key**
-8. 🟢 PRODUCTION · **Resend → Domains → warbag.rodeo → Configuration:** turn **Click tracking** and **Open tracking** OFF. (Do the same on `chirk.fyi` if they're on.)
-9. 🟢 PRODUCTION · **Resend → API Keys → Create API Key.** Name `warbag-rodeo`, Permission `Sending access`, Domain `warbag.rodeo`. Click **Add** and copy the `re_...` key. (The old key only sends from chirk.fyi.)
+## Part C2 · The old chirk.fyi account
 
-**Vercel: point warbag at it**
-10. 🟢 PRODUCTION · **Vercel → project `warbag` → Settings → Environment Variables.** Edit `RESEND_API_KEY`: paste the new key, keep Production and Preview ticked, Sensitive on, **Save**.
-11. Edit `EMAIL_FROM`: Production value `Hudson <hudson@warbag.rodeo>`, **Save**. (Preview can be `warbag <hudson@warbag.rodeo>`.) Replies to this address go nowhere, as with chirk.fyi today.
-12. 🟢 PRODUCTION · **Vercel → project `warbag` → Deployments**, the top Production deployment → **⋯ → Redeploy**. Settings only take effect after a redeploy.
+Until 2026-12-08 warbag sent as `warbag@chirk.fyi` from the Resend account that Chirk uses.
 
-**Check**
-13. Sign out, go to **warbag.rodeo/sign-in**, enter your email, **Send code**. The email should come from **Hudson <hudson@warbag.rodeo>**.
-14. In Gmail: open it → **⋮ → Show original**. You should see **SPF: PASS**, **DKIM: PASS** with domain `warbag.rodeo`, and **DMARC: PASS**. If one fails, screenshot that page and Resend → Domains → warbag.rodeo for Claude.
-15. Once it passes, the old `chirk.fyi` key in Resend can stay (Chirk doesn't use it) or be revoked: Resend → API Keys → `warbag` → Revoke.
+1. 🟢 PRODUCTION · **That account (Chirk's) → API Keys → `warbag`:** Hudson's agent is revoking it. Once revoked, it no longer appears in the list. Nothing in warbag uses it.
+2. Leave everything else there alone: that account keeps Chirk's `chirk.fyi` domain and Chirk's own key.
+
+**Check (after any email change)**
+
+3. Sign out, go to **warbag.rodeo/sign-in**, enter your email, **Send code**. It should come from **warbag** `<hudson@warbag.rodeo>`, with "It works for 10 minutes." after the subject in the inbox list (the code shows once, in the subject).
+4. Open it and show the original message (Gmail: **⋮ → Show original**; iCloud Mail: **View → Message → All Headers**). You should see **SPF: PASS**, **DKIM: PASS** with domain `warbag.rodeo`, and **DMARC: PASS**. If one fails, screenshot that and **Resend → Domains → warbag.rodeo** for Claude.
 
 ## Part D · Warbag's settings in Vercel (5 minutes)
 
@@ -87,8 +71,8 @@ Why: today email comes from `chirk.fyi` while every link in it points to `warbag
 |---|---|---|---|
 | `BETTER_AUTH_SECRET` | the secret from step 1 | Production, Preview | On |
 | `OWNER_EMAIL` | the email you'll sign in with | Production, Preview | Off |
-| `RESEND_API_KEY` | the `re_...` key from Part C | Production, Preview | On |
-| `EMAIL_FROM` | `Hudson <warbag@chirk.fyi>` (Production; Preview still has `warbag <warbag@chirk.fyi>`, which only preview builds use) | Production, Preview | Off |
+| `RESEND_API_KEY` | the `re_...` key for `warbag.rodeo` (Part C, step 4) | Production, Preview | On |
+| `EMAIL_FROM` | `Hudson <hudson@warbag.rodeo>` (Production; Preview has `warbag <hudson@warbag.rodeo>`). Only the address is used; each email's name comes from its app (Part C) | Production, Preview | Off |
 | `BETTER_AUTH_URL` | `https://warbag.rodeo` | Production only | Off |
 
 3. You should now see those five plus `DATABASE_URL` in the list.
@@ -110,7 +94,7 @@ Keep `BETTER_AUTH_SECRET` forever. Changing it signs everyone out.
 
 1. On your phone, open **https://warbag.rodeo**. You should see "warbag · Coming soon" and a **Sign in** link.
 2. Tap **Sign in**, enter your `OWNER_EMAIL`, tap **Send code**.
-3. Within a minute an email arrives from **Hudson** (`warbag@chirk.fyi`), subject "123456 is your sign-in code". Check spam the first time.
+3. Within a minute an email arrives from **warbag** (`hudson@warbag.rodeo`), subject "123456 is your sign-in code". Check spam the first time.
 4. Enter the code and tap **Sign in**. You should land on your warbag home showing "Signed in as" your email.
 
 If no email arrives: **Vercel → project `warbag` → Logs**, filter for "Email", and send Claude a screenshot.

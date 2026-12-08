@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { personalLinkEmail, signInCodeEmail, signInLinkEmail, type Email } from "@/lib/email";
+import { personalLinkEmail, signInCodeEmail, signInLinkEmail, withSenderName, type Email } from "@/lib/email";
 import { escapeHtml, renderEmail, WARBAG } from "@/lib/email-layout";
 import { inviteEmail } from "@/lib/people";
 import { tripInviteEmail } from "@/lib/mosey/invites";
@@ -33,7 +33,7 @@ function wellFormed(e: Email) {
 
 /** The letter in the header and, for an app, its name next to it. */
 function markOf(html: string) {
-  return html.match(/role="img" aria-label="([^"]+)"[^>]*>([A-Z])</)?.slice(1);
+  return html.match(/aria-hidden="true" data-mark="([^"]+)"[^>]*>([A-Z])</)?.slice(1);
 }
 
 describe("sign-in code email", () => {
@@ -165,5 +165,56 @@ describe("layout", () => {
     expect(html).toContain("prefers-color-scheme: dark");
     expect(html).toMatch(/bgcolor="#14293a" height="48"/);
     expect(html).toContain("line-height:48px");
+  });
+});
+
+/** The hidden preview line, without its spacer. */
+function previewOf(html: string): { text: string; spacer: boolean } {
+  const div = html.match(/<div style="display:none;[^"]*">([\s\S]*?)<\/div>/)![1];
+  const at = div.indexOf("&#8199;");
+  return { text: at < 0 ? div : div.slice(0, at), spacer: at >= 0 && (div.match(/&#8199;&#65279;&#847;/g)?.length ?? 0) >= 50 };
+}
+
+describe("sender names and inbox previews", () => {
+  const trip = { id: "t1", name: "Lake weekend", start: "2027-07-01", end: "2027-07-03" };
+  const all: [string, Email, string][] = [
+    ["sign-in code", signInCodeEmail("008515"), "warbag"],
+    ["invite", inviteEmail("Hudson", "sam@example.test"), "warbag"],
+    ["family invite", inviteEmail("Hudson", "sam@example.test", "Ford Family"), "warbag"],
+    ["personal link", personalLinkEmail(`${SITE}/j/me/x`, "Ford Family"), "Gyfte from Hudson"],
+    ["This is me", signInLinkEmail(`${SITE}/in/x`, "Ford Family", "sam@example.test"), "Gyfte from Hudson"],
+    ["sign-in link without a family", signInLinkEmail(`${SITE}/in/x`, "", "sam@example.test"), "warbag"],
+    ["trip invite", tripInviteEmail("Hudson", trip, "sam@example.test"), "Mosey from Hudson"],
+    ["save your trip", saveCodeEmail("615204"), "Mosey from Hudson"],
+    ["Jot reminder", reminderEmail("Book the dentist", `${SITE}/jot/n1`), "Jot"],
+  ];
+
+  it.each(all)("%s: the app's sender name", (_, e, name) => {
+    expect(e.fromName).toBe(name);
+  });
+
+  it.each(all)("%s: the preview never repeats the subject or a code, and is padded", (_, e) => {
+    const { text, spacer } = previewOf(e.html!);
+    expect(text.length).toBeGreaterThan(0);
+    expect(spacer).toBe(true);
+    expect(text).not.toContain(e.subject);
+    for (const code of e.subject.match(/\d{6}/g) ?? []) expect(text).not.toContain(code);
+    // The letter on top is hidden from screen readers and previews.
+    expect(e.html).toMatch(/aria-hidden="true" data-mark=/);
+  });
+
+  it("the code email's preview is just how long it works", () => {
+    expect(previewOf(signInCodeEmail("008515").html!).text).toBe("It works for 10 minutes.");
+  });
+
+  it("keeps EMAIL_FROM's address and swaps only the name", () => {
+    expect(withSenderName("Hudson <hudson@warbag.rodeo>", "Gyfte from Hudson")).toBe("Gyfte from Hudson <hudson@warbag.rodeo>");
+    expect(withSenderName('"Hudson Ford" <hudson@warbag.rodeo>', "warbag")).toBe("warbag <hudson@warbag.rodeo>");
+    expect(withSenderName("hudson@warbag.rodeo", "Jot")).toBe("Jot <hudson@warbag.rodeo>");
+    expect(withSenderName("  hudson@warbag.rodeo  ", "Jot")).toBe("Jot <hudson@warbag.rodeo>");
+    // A name that needs quoting gets it.
+    expect(withSenderName("hudson@warbag.rodeo", 'Ford, "H"')).toBe('"Ford, \\"H\\"" <hudson@warbag.rodeo>');
+    // No address to keep: left as it is.
+    expect(withSenderName("warbag", "Jot")).toBe("warbag");
   });
 });
