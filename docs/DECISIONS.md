@@ -4,7 +4,7 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 
 ## 2026-12-08 · Emails come from hudson@warbag.rodeo, named per app (Hudson)
 
-- **Sending domain:** warbag.rodeo, through a separate Resend account (team hudsontaylorford, us-east-1), set up by Hudson's agent. Hudson's test in iCloud: SPF, DKIM (warbag.rodeo) and DMARC all pass, Inbox. The old account keeps chirk.fyi for Chirk; its warbag key is revoked. Steps in SETUP.md Part C.
+- **Sending domain:** warbag.rodeo, through a separate Resend account (team hudsontaylorford, us-east-1), set up by Hudson's agent. Hudson's test in iCloud: SPF, DKIM (warbag.rodeo) and DMARC all pass, Inbox. The old account keeps chirk.fyi for Chirk; its warbag key was revoked and codes still arrive (Hudson confirmed). Steps in SETUP.md Part C.
 - **Sender name follows the email's letter** (Hudson, multiple choice "the app, from Hudson"; built in PR 151): warbag (W: sign-in code, invites, including the family invite), Gyfte from Hudson (G: personal link, This is me), Mosey from Hudson (M), Jot (J). EMAIL_FROM supplies only the address. Supersedes 2026-11-27's single sender name "Hudson".
 - **Preview lines never repeat the subject or a code**, and a spacer stops mail apps pulling body text into the preview.
 
