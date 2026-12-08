@@ -49,6 +49,8 @@ test("share a list with a group; a shopper claims; the recipient never sees it",
   await theirs.goto("/gyfte");
   await theirs.getByRole("link", { name: new RegExp(`Owner ${tag}`) }).click();
   await expect(theirs.getByLabel("Add a gift")).toHaveCount(0);
+  // Shoppers are told, once, that the person can't see claims.
+  await expect(theirs.getByText(`Owner ${tag} can't see what's claimed or by whom.`)).toBeVisible();
   await theirs.getByRole("button", { name: "I'll get this" }).click();
   await expect(theirs.getByText("✓ You're getting this")).toBeVisible();
   await theirs.goto("/gyfte/claims");
@@ -60,6 +62,7 @@ test("share a list with a group; a shopper claims; the recipient never sees it",
   const gifts = page.getByRole("list");
   await expect(gifts.getByText(/claimed|getting this/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "I'll get this" })).toHaveCount(0);
+  await expect(page.getByText(/can't see what's claimed/)).toHaveCount(0);
 
   // Nor does anyone opening the share link.
   const anon = await (await browser.newContext({ ...test.info().project.use })).newPage();

@@ -35,6 +35,7 @@
 | Add a kid | Makes you the kid's parent. Non-admins see "You'll be this kid's parent. Not your kid? Ask an admin to add them." Admins can instead name a parent without an account. |
 | Move to someone else | On a list, admins only: give the list (gifts, claims, date) to another person, kid or name. |
 | I'll get this / You're getting this / Claimed by … | The claim button, your own claim (with Undo), and someone else's claim. Never shown to the person the list is for. |
+| {Name} can't see what's claimed or by whom. | One quiet line under the name on someone else's current list, for shoppers only (Hudson, 2026-12-08). Never shown to the person the list is for. |
 | Got it / Undo Got it | A gift the person received; on a list they sit in the "Got it (3)" tray. "Undo Got it" puts it back on the list (was "Move back to the list"). |
 | Add gifts from 2025 / Add to 2026 | Reusing gifts across years, from either end: on a current list, pick gifts from an earlier one; on a past list, add its gifts to this year's. (Replaces "Bring forward" and "Copy to".) |
 | Show pictures from links | An Account setting, off by default: a small picture from each gift's shop page. |
