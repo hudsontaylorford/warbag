@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-08 · Gyfte: tell shoppers the person can't see claims (Hudson)
+
+Option A of three, approved in the Gyfte chat ("yes build A"); built in PR 153. On someone else's current list, one quiet line under the name, before the gifts: "Sam can't see what's claimed or by whom." Shown only to people who can see claims (never to the list's person, never on past lists or signed-out pages). Not chosen: a note after claiming, or both.
+
 ## 2026-12-08 · Emails come from hudson@warbag.rodeo, named per app (Hudson)
 
 - **Sending domain:** warbag.rodeo, through a separate Resend account (team hudsontaylorford, us-east-1), set up by Hudson's agent. Hudson's test in iCloud: SPF, DKIM (warbag.rodeo) and DMARC all pass, Inbox. The old account keeps chirk.fyi for Chirk; its warbag key was revoked and codes still arrive (Hudson confirmed). Steps in SETUP.md Part C.
