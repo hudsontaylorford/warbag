@@ -58,6 +58,7 @@ Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code;
 ## warbag (the hub) and accounts
 
 ### Live
+- **Email from warbag.rodeo** (2026-12-08, PR 151): new Resend account, SPF/DKIM/DMARC pass; sender name per app (warbag, Gyfte from Hudson, Mosey from Hudson, Jot); previews no longer repeat the code. Old account's "warbag" key revoked; codes still arrive (Hudson, 2026-12-08). **Hudson's check:** a sign-in code reads from "warbag" with preview "It works for 10 minutes."
 - **This is me email** (PR 148, 2026-12-04): links to a short warbag.rodeo/in/… address and reads like the invite ("Your Ford Family gift lists on warbag"), so it's less likely to be flagged as spam. **Hudson's steps:** Gmail "Show original" SPF/DKIM/DMARC on one email; Resend click and open tracking off; consider sending from a warbag.rodeo address.
 - **Sign-in invites for existing accounts** (PR 145, 2026-12-04): People shows Signed in / Invited <time> / Not signed in yet; each person's page has "Send sign-in invite" (3 an hour). **Hudson's step:** send one from a "Not signed in yet" account's page and check Resend and the inbox.
 - **Branded emails** (PR 142, 2026-12-04): one layout for all 8 emails (paper, ink, serif, the app's letter as text), and invites always show Hudson's name. **Hudson's step before the family gets anything:** the real-address test (invite a throwaway address, check light and dark on iPhone, sign in with it for the code email, then remove it).
