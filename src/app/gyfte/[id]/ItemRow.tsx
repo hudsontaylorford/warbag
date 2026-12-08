@@ -41,7 +41,7 @@ export function ItemRow({
   const [open, setOpen] = useState(false);
   // Mounted from the first More on, so closing the sheet keeps a half-typed edit.
   const [editing, setEditing] = useState(false);
-  // Said once the server confirms a save (the sheet has closed by then).
+  // "Saved ✓" once the server confirms a save (the sheet has closed by then).
   const [saved, setSaved] = useState("");
   const [starState, starAction, starPending] = useActionState(setStarredAction, {});
   const details = [item.size, item.color].filter(Boolean).join(" · ");
@@ -146,15 +146,19 @@ export function ItemRow({
             history={history}
             onSaved={() => {
               setOpen(false);
-              setSaved(`Saved ${item.name}.`);
+              setSaved(item.name);
             }}
             onDone={() => setOpen(false)}
           />
         </Sheet>
       )}
       {canEdit && (
-        <p role="status" className="sr-only">
-          {saved}
+        <p role="status" className={saved ? "text-sm text-soft" : "sr-only"}>
+          {saved && (
+            <>
+              Saved ✓<span className="sr-only"> {item.name}</span>
+            </>
+          )}
         </p>
       )}
     </div>

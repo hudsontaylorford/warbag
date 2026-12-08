@@ -7,6 +7,7 @@ import { useEffect, useId, useRef } from "react";
  * centered panel from tablet up. Built on the native <dialog> (showModal),
  * so focus stays inside, the page behind can't be used, Esc closes it and
  * focus goes back to what opened it. Tapping the dimmed page closes it too.
+ * The page behind doesn't scroll while it's open.
  * Children stay mounted while it's closed, so a half-typed edit survives.
  */
 export function Sheet({
@@ -28,6 +29,14 @@ export function Sheet({
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
+    if (!open) return;
+    // Lock the page behind (iOS scrolls it otherwise); put it back on close.
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
   }, [open]);
 
   return (

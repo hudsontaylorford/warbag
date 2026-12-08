@@ -33,10 +33,16 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await socks.getByText("Size, color, price").click();
   await socks.getByLabel("Size").fill("L");
   await socks.getByLabel("Color").fill("Navy");
+  // A focused field low in the sheet is scrolled into view, and the page behind can't scroll.
+  await socks.getByLabel("Color").focus();
+  await expect(socks.getByLabel("Color")).toBeInViewport();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
   await socks.getByRole("button", { name: "Save" }).click();
-  // Saved on the server, then the sheet closes and says so to screen readers.
+  // Saved on the server, then the sheet closes, says "Saved ✓", and focus is back on More.
   await expect(sheet).toBeHidden();
-  await expect(socks.getByRole("status").last()).toHaveText("Saved Wool socks.");
+  await expect(socks.getByRole("status").last()).toHaveText("Saved ✓ Wool socks");
+  await expect(socks.getByRole("button", { name: "More" })).toBeFocused();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
   await expect(socks.getByText("L · Navy")).toBeVisible();
 
   // Esc closes the sheet without saving, and a half-typed edit is still there when it opens again.
@@ -44,6 +50,7 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await socks.getByLabel("Notes").fill("Half typed");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  await expect(socks.getByRole("button", { name: "More" })).toBeFocused();
   await expect(socks.getByText("Half typed")).toBeHidden();
   await socks.getByRole("button", { name: "More" }).click();
   await expect(socks.getByLabel("Notes")).toHaveValue("Half typed");
