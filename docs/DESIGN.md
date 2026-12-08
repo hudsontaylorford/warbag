@@ -92,6 +92,8 @@ Every email warbag sends uses one layout, `src/lib/email-layout.ts` (2026-12-04)
 - **Codes:** large, monospaced, letter-spaced, on a field panel, as one run of text so it selects as one string.
 - **Dark mode** (Apple Mail and others that honour it): navy page, paper text, a cream W, a paper button with ink label. Gmail and Outlook apply their own colours instead.
 - **Invites show the admin's name** (Hudson, 2026-12-04): a people manager's invites (Instinct) show the admin who made them one, else the first admin (`inviterName`, `src/lib/people.ts`).
+- **Sender name follows the letter** (Hudson, 2026-12-08, "the app, from Hudson"; replaces "Hudson" for every email): W emails are from **warbag**, G from **Gyfte from Hudson**, M from **Mosey from Hudson**, J from **Jot**. The address is always EMAIL_FROM's (`hudson@warbag.rodeo`); only the name changes (`withSenderName`, `src/lib/email.ts`).
+- **Inbox preview:** the hidden preview line never repeats the subject or a code in it (the code email's is "It works for 10 minutes."), and is padded with invisible characters so mail apps don't pull the letter, heading or code in after it. The letter on top is `aria-hidden`.
 - **Links stay on warbag.rodeo and read plainly** (2026-12-04, after a This is me email went to spam): an email never carries Better Auth's `/api/auth/…?token=` address or the words "sign-in link". A one-tap sign-in uses a short `warbag.rodeo/in/<id>` that goes straight on (`src/lib/short-links.ts`, the hour it works), and says what it opens ("Open the Ford Family gift lists"), with "Or go to …/sign-in and sign in with <email>" as a second way in.
 - Copy follows LANGUAGE.md and has no em dashes. Tests write emails to the outbox file (`EMAIL_OUTBOX_FILE`), never to a real address.
 

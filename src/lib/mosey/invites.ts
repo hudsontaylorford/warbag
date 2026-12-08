@@ -40,13 +40,14 @@ export function tripInviteEmail(from: string, trip: { id: string; name: string; 
   const when = rangeText(trip.start, trip.end);
   return {
     subject: `${from} added you to ${trip.name}`,
+    fromName: MOSEY.sender,
     text:
       `${from} added you to the trip "${trip.name}" (${when}) on Mosey.\n\n` +
       `To see it, go to ${signIn} and enter ${email}. ` +
       `We'll email you a 6-digit code. No password needed.\n`,
     html: renderEmail({
       mark: MOSEY,
-      preview: `${trip.name}, ${when}. Sign in with ${email} to see it.`,
+      preview: `${when}. Sign in with ${email} to see it.`,
       heading: `${from} added you to ${trip.name}`,
       blocks: [
         { kind: "text", text: when, strong: true },
