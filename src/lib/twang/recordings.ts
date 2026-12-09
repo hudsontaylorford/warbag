@@ -7,7 +7,9 @@ import { pool } from "../db";
 import { AccessDenied, audit, type Actor } from "../access";
 import { InputError } from "../errors";
 import { canUseTwang, APP } from "./songs";
-import { isId } from "./song";
+import { isId, nameFromFile } from "./song";
+
+export { nameFromFile };
 
 /**
  * Voice memos on a song: upload, play, rename, delete for good. Private to
@@ -106,12 +108,6 @@ async function own(actor: Actor | null, id: string): Promise<Row> {
   return rows[0];
 }
 
-/** A file name made into a recording name: no folder, no extension, tidy spaces. */
-export function nameFromFile(fileName: string): string {
-  const base = fileName.split(/[\\/]/).pop() ?? "";
-  const name = base.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
-  return name.slice(0, MAX_RECORDING_NAME) || "Recording";
-}
 
 function cleanName(raw: unknown): string {
   const name = String(raw ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();

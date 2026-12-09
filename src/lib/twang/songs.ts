@@ -136,6 +136,53 @@ export async function createSong(actor: Actor, raw: unknown): Promise<string> {
   return rows[0].id;
 }
 
+export type ImportedSong = {
+  id: string;
+  /** False when this export's song was already here (a second import skips it). */
+  created: boolean;
+  /** True when the song that's already here is in the Trash: nothing is added to it. */
+  inTrash: boolean;
+  /** Names of the recordings the song already has, so the page doesn't add one twice. */
+  recordings: string[];
+};
+
+/**
+ * Brings in one song from a Master Writer export, with no folder (Hudson,
+ * 2026-12-09). `key` is Master Writer's id for the song: a song imported
+ * before from the same export is left as it is (edits made in Twang stay).
+ */
+export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSong> {
+  await requireApp(actor);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const key = String(r.key ?? "");
+  if (!/^\d{1,20}$/.test(key)) throw new InputError("This song's Master Writer id couldn't be read.");
+  const importKey = `mw:${key}`;
+  const f = cleanFields({ title: r.title, lyrics: r.lyrics, folderId: null });
+  const existing = async () => {
+    const { rows } = await pool.query<{ id: string; trashed_at: Date | null }>(
+      "select id, trashed_at from twang_songs where owner_id = $1 and import_key = $2",
+      [actor.id, importKey],
+    );
+    return rows[0];
+  };
+  let found = await existing();
+  if (!found) {
+    await roomFor(actor);
+    const { rows } = await pool.query<{ id: string }>(
+      `insert into twang_songs (owner_id, folder_id, title, lyrics, import_key) values ($1, null, $2, $3, $4)
+       on conflict (owner_id, import_key) where import_key is not null do nothing returning id`,
+      [actor.id, f.title, f.lyrics, importKey],
+    );
+    if (rows[0]) {
+      await audit(pool, actor.id, "twang.song.import", `${APP}/song/${rows[0].id}`);
+      return { id: rows[0].id, created: true, inTrash: false, recordings: [] };
+    }
+    found = await existing(); // Another tab imported it a moment ago.
+  }
+  const { rows: names } = await pool.query<{ name: string }>("select name from twang_recordings where song_id = $1 and owner_id = $2", [found.id, actor.id]);
+  return { id: found.id, created: false, inTrash: Boolean(found.trashed_at), recordings: names.map((n) => n.name) };
+}
+
 /** Saves the whole song as the page has it. A song in the Trash can't be changed (restore it first). */
 export async function saveSong(actor: Actor, id: string, raw: unknown): Promise<SongFields> {
   const r = await own(actor, id);

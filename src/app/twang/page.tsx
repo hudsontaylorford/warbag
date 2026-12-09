@@ -106,6 +106,9 @@ export default async function TwangPage({ searchParams }: { searchParams: Promis
           <Link href="/twang/folders" className={washPill}>
             Folders
           </Link>
+          <Link href="/twang/import" className={washPill}>
+            Import
+          </Link>
           <Link href="/twang/trash" className={washPill}>
             Trash{inTrash > 0 ? ` (${inTrash})` : ""}
           </Link>
