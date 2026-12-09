@@ -2,6 +2,16 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Twang may break warbag's design rules to replace Master Writer (Hudson)
+
+Hudson: Twang "must be a compelling replacement for Master Writer, RhymeZone, RhymeFlux, Rhymer's Block, Acoustio… some of our warbag rules may need to be broken. The original app I built inside Love Will Win did this perfectly." Plan: Drive "Warbag — AI Handoffs" WRB-20261209-01 v2 (Instinct's audit against Song Writer); v2 supersedes v1. Supersedes, for Twang only, the 2026-12-09 "Twang uses cards and pills" entry.
+
+- **Allowed to break, for Twang only** (v2 §5): the shared header and app shell on the writing workspace (full-screen Folders | Songs | Editor | Words panes on desktop), denser layout and a dark theme, the Words panel always showing its tabs and filters ("short by default" doesn't apply there), and single looked-up words leaving warbag for Datamuse (Phrases, Word Families, Wider rhymes; live calls, never stored).
+- **Still kept:** success only after the server confirms; private recordings with an owner check; Trash that never empties itself with a guarded Delete forever; keyboard and screen-reader support; per-song saves (not Song Writer's whole-library save); AA contrast in both themes; shared primitives where they fit; no em dashes; lyrics never sent anywhere.
+- **Hudson's answers:** panes on one screen like Song Writer (no floating windows); dark and light following the device, borrowing Chirk's email day/night approach; Datamuse yes; starred words, syllable filter and Wider/Widest rhymes yes; Ask AI later.
+- **Dates:** his Master Writer export has no real dates (every file is the export day, no MP3 date tags, no RTF dates), so songs get an editable "Written on" date.
+- Order: workspace + anchored lookup button; audio icon and dates in the list; word tools from existing data and favorites; then Datamuse tabs.
+
 ## 2026-12-09 · Twang uses "cards and pills" (Hudson)
 
 Hudson (multiple choice "Yes, Twang next"): Twang moves to look B, joining Gyfte; still not warbag-wide (Mosey, Jot, Room Tuner and the launcher keep Editorial OS). Built in PR 162. The shared card and pill classes live in `src/components/ui/look.ts` (Gyfte re-exports them); `--text-gyfte-title` is renamed `--text-big-title` (same value). Twang also follows the Gyfte rounds' rules: one primary per screen, statuses outside links, announced saves and restores.
