@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Twang's workspace look: device day and night, slim header, four panes (Hudson)
+
+Twang's colours follow the device's light or dark setting, using Chirk's warm stone and slate blue, scoped to Twang's pages only (`.twang` in `globals.css`; AA in both themes). Its song pages use a slim full-width header (opt-in AppHeader `slim`, other apps unchanged) and a four-pane layout. Built in PR 171 (WRB-20261209-01 v2, step 1 of 4).
+
 ## 2026-12-09 · Twang may break warbag's design rules to replace Master Writer (Hudson)
 
 Hudson: Twang "must be a compelling replacement for Master Writer, RhymeZone, RhymeFlux, Rhymer's Block, Acoustio… some of our warbag rules may need to be broken. The original app I built inside Love Will Win did this perfectly." Plan: Drive "Warbag — AI Handoffs" WRB-20261209-01 v2 (Instinct's audit against Song Writer); v2 supersedes v1. Supersedes, for Twang only, the 2026-12-09 "Twang uses cards and pills" entry.
