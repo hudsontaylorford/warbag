@@ -117,10 +117,11 @@
 |---|---|
 | Song | One song: a title and its lyrics. A song with no title shows as **Untitled**. |
 | Lyrics | The song's words. Saved as you type. |
-| Section | A label on its own line, like [Chorus]. The buttons are **+ Intro**, **+ Verse**, **+ Pre-chorus**, **+ Chorus**, **+ Bridge**, **+ Outro**. |
+| Section | A label on its own line, like [CH]. The buttons are **V1**, **V2**, **PRE**, **CH**, **BR**, **OUT** (Verse 1, Verse 2, Pre-chorus, Chorus, Bridge, Outro), the short labels songwriters use in Master Writer. |
 | Syllables | The quiet numbers beside each line: an estimate, worked out on your device. |
 | Recordings | A song's voice memos. **Add a recording** (an MP3, M4A or WAV file, 4 MB at most); each one can be renamed or **Delete forever** (two taps). |
-| Look up "word" | Looks up the word at the cursor in the **Words** panel. |
+| Rhymes: word | The button that appears at a word you pick in the lyrics. Looks it up in **Words**. |
+| Look up | Looks up the word typed in the **Words** search box. |
 | Words | Word help: **Rhymes** (same sound from the last stressed vowel), **Close rhymes** (one sound different), **Meanings** with their synonyms. |
 | Folder | Where a song is filed. A song is in one folder or none. **All songs** shows every song. Deleting a folder keeps its songs. |
 | Import | Brings songs and their recordings in from a Master Writer export zip (**Choose the export zip**, then **Import N songs**). Songs already imported are skipped. |

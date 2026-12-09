@@ -10,6 +10,8 @@ import { seesHub } from "@/lib/hub";
  * Account (which remember the page you came from; each is left out on its own pages, where its letter leads). `tone="dark"` is for the navy launcher.
  * The quiet "warbag" link shows only to people who see warbag itself (`seesHub`):
  * someone who just uses Mosey or Gyfte sees only that app.
+ * `slim` is a shorter bar across the full width, for an app laid out in
+ * panes (Twang's workspace).
  */
 export async function AppHeader({
   email,
@@ -19,6 +21,7 @@ export async function AppHeader({
   tone = "light",
   letter,
   appHref,
+  slim = false,
 }: {
   email: string;
   app?: string;
@@ -29,6 +32,7 @@ export async function AppHeader({
   /** An app's own mark (e.g. "M"): shown instead of the W, linking to the app; warbag becomes a quiet link. */
   letter?: string;
   appHref?: string;
+  slim?: boolean;
 }) {
   const dark = tone === "dark";
   // Focus rings in cream on the navy field, where the accent blue wouldn't show.
@@ -38,8 +42,8 @@ export async function AppHeader({
   const hub = await seesHub();
   return (
     <header className={dark ? "" : "border-b border-line"}>
-      <div className={`mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 ${dark ? "md:max-w-5xl" : ""}`}>
-        <nav aria-label="Main" className="flex min-h-16 items-center gap-3">
+      <div className={`mx-auto flex items-center justify-between gap-4 px-4 ${slim ? "" : "max-w-2xl"} ${dark ? "md:max-w-5xl" : ""}`}>
+        <nav aria-label="Main" className={`flex items-center gap-3 ${slim ? "min-h-12" : "min-h-16"}`}>
           {own ? (
             <Link
               href={appHref!}

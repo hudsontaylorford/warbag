@@ -16,7 +16,7 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `src/lib/twang/master-writer.ts` | Reads a Master Writer export (its folders and RTF lyrics). Pure; runs in the browser and tests. |
 | `src/lib/twang/words.ts` | Server: word help (rhymes, syllables, meanings, synonyms) from the bundled word lists. |
 | `data/twang/` | The word lists (gzipped) and their licences. Built by `scripts/twang-words.mjs`. |
-| `src/app/twang/` | The pages: `/twang` (songs, or one folder's with `?folder=`), `/twang/new`, `/twang/[id]` (one song), `/twang/folders`, `/twang/trash`, `/twang/import`. |
+| `src/app/twang/` | The pages. `layout.tsx` puts Twang's own day and night colours on every Twang page. `(desk)/` is the workspace: `/twang` (songs, or one folder's with `?folder=`), `/twang/new` and `/twang/[id]` (one song) share `(desk)/layout.tsx` and `Workspace.tsx` (the panes, the song list and Words). `/twang/folders`, `/twang/trash` and `/twang/import` are pages of their own. |
 | `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql`, `0040_twang_import_key.sql` | `twang_songs`, `twang_folders`, `twang_recordings`, and the import key on songs. |
 | `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `e2e/twang.spec.ts` | Tests. |
 
@@ -33,14 +33,14 @@ Anyone Hudson turns it on for (People → a person → Apps → **Twang**); admi
 
 ## Sections and syllables
 
-- **Section buttons** above the lyrics (Intro, Verse, Pre-chorus, Chorus, Bridge, Outro) put a label like `[Chorus]` on its own line at the cursor. A label is plain text, so you can type your own (`[Verse 2]`, `[Hook]`): any line that is only `[something]` counts as a label.
+- **Section buttons** above the lyrics, short like Master Writer's and Song Writer's (Hudson 2026-12-09): **V1**, **V2**, **PRE**, **CH**, **BR**, **OUT** put `[V1]` and so on on its own line at the cursor (a screen reader hears "Add Verse 1 [V1]"). A label is plain text, so you can type your own (`[Chorus]`, `[Hook]`): any line that is only `[something]` counts as a label, so songs written with the longer labels still work.
 - **Syllables per line** sit quietly beside the lyrics, one per line, lined up with the line's first row when it wraps; blank lines and labels get none, and the total is under the box. They're estimated from spelling **on the device**: no word list is downloaded and lyrics are never sent anywhere for this. Expect it to be right for most words and off by one now and then (English spelling is irregular, and singing stretches words). Word help shows the exact count for one word from the pronunciation list; the per-line counts stay on the device.
 
 ## Word help
 
 Hudson chose bundled lists (2026-12-09): nothing leaves warbag, and lyrics are never sent anywhere.
 
-- **Using it:** put the cursor in a word (or select one) and tap **Look up "word"** under the section buttons. Only that word goes to warbag's server. The **Words** panel is below the lyrics on a phone (the page scrolls to it) and a column beside them on a wide screen.
+- **Using it:** the **Words** pane is always there, with a search box that works with nothing picked. Or pick a word in the lyrics (select it, or put the cursor in it by tapping, clicking or with the arrow keys) and a **Rhymes: word** button appears at the word: above it with a mouse, below it on a touch screen so the selection handles don't cover it. Tab reaches it, Escape puts it away, and typing hides it. Only the word goes to warbag's server. The last result stays until another replaces it, even while you move between songs. On a phone Words is under the song and the page scrolls to it.
 - **What it shows:** the word's syllables; **Rhymes** (the same sounds from the last stressed vowel on: heart, start, apart); **Close rhymes** (the same stressed vowel with one sound swapped after it: heart, dark, charm); **Meanings**, each with its synonyms. Rhymes are grouped by syllables, everyday words first, at most 60 rhymes and 40 close rhymes.
 - **Where the words come from:** the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (BSD-style licence) for sounds and syllables, and [Open English WordNet](https://en-word.net/) 2024 (CC BY 4.0, based on Princeton WordNet) for meanings and synonyms, trimmed to 6 meanings and 8 synonyms each. Credit is under the panel; full licences are in `data/twang/`. Rhymes only come from words in WordNet or a short list of everyday words, which keeps most names and odd spellings out. "Everyday" is judged by how many meanings WordNet gives a word.
 - **Size and speed:** about 7.4 MB of gzipped files, read once per server instance (under a second), then a look-up takes a few milliseconds. `next.config.ts` ships them with the `/twang` pages. To refresh them: `node scripts/twang-words.mjs`.
@@ -65,9 +65,18 @@ Asked for by Hudson 2026-12-09: imported songs go under **All songs** with no fo
 - **Re-importing:** each song remembers its Master Writer id (`import_key`, `mw:<id>`, unique per person). A song already imported is skipped and keeps any edits made in Twang; its missing recordings (by name) are added, unless it's in the Trash. A song deleted forever can be imported again.
 - **Checks:** the same as any song (app access, title and lyrics limits, 5,000 songs) plus a numeric id. Audited as `twang.song.import`.
 
+## The workspace
+
+Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will Win (plan: WRB-20261209-01 v2, Drive "Warbag — AI Handoffs"). The song pages are one workspace:
+
+- **From 80rem (desktop):** four panes side by side, each scrolling on its own: **Folders** (All songs and each folder with its count, **+ Folder** to add one in place, then Trash, Import, and Rename or delete folders), **Songs** (newest change first, the open song marked, **New song**), the song, and **Words**.
+- **From 64rem (tablet landscape):** Songs (with the folders as pills), the song and Words.
+- **Phone:** one screen at a time, as before: the songs, or one song with Words under it.
+- The shared warbag header is a slim full-width bar here. A song's row in the list updates as soon as the server confirms a save. Moving to another song sends any change still waiting first.
+
 ## Look
 
-"Cards and pills", shared with Gyfte (Hudson 2026-12-09): see Twang in `docs/DESIGN.md`. The classes come from `src/components/ui/look.ts`.
+"Cards and pills", shared with Gyfte (Hudson 2026-12-09), in Twang's own day and night colours that follow the device setting (Chirk's warm stone and slate blue): see Twang in `docs/DESIGN.md`, which also lists the warbag rules Twang breaks. The classes come from `src/components/ui/look.ts`; the colours are the `.twang` block in `src/app/globals.css`.
 
 ## Roadmap
 

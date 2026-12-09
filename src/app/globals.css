@@ -66,6 +66,53 @@
   }
 }
 
+/*
+  Twang's own day and night (Hudson 2026-12-09): Chirk's warm stone neutrals
+  and slate-blue links, following the device's light or dark setting the way
+  Chirk's emails do. Scoped to Twang's pages (the .twang wrapper), so every
+  other page keeps the tokens above. Contrast for every text pair is in
+  docs/DESIGN.md (all AA in both).
+*/
+.twang {
+  color-scheme: light;
+  --color-page: #fafaf9;
+  --color-field: #ffffff;
+  --color-wash: #f0eeec;
+  --color-line: #e2dfdc;
+  --color-ink: #1c1917;
+  --color-soft: #6b645f;
+  --color-accent: #3d5a99;
+  --color-ember: #b4461a;
+  --color-cream: #fde3b4;
+  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.08), 0 0 0 1px rgba(28, 25, 23, 0.06);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .twang {
+    color-scheme: dark;
+    --color-page: #1c1917;
+    --color-field: #262220;
+    --color-wash: #332e2b;
+    --color-line: #46403c;
+    --color-ink: #f5f3f0;
+    --color-soft: #a8a29e;
+    --color-accent: #a9bde8;
+    --color-ember: #f0a070;
+    --color-cream: #5c4a2e;
+    --shadow-card: 0 0 0 1px #3a3431;
+  }
+}
+/* The page behind Twang (overscroll on a phone) matches it. */
+body:has(.twang) {
+  background: #fafaf9;
+}
+@media (prefers-color-scheme: dark) {
+  body:has(.twang) {
+    background: #1c1917;
+  }
+}
+
 /* Page titles: the display serif, big and quiet. */
 @utility title {
   font-family: var(--font-display);
