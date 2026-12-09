@@ -11,6 +11,7 @@ import { useDesk } from "./Workspace";
 import { Recordings } from "./Recordings";
 import type { Recording } from "@/lib/twang/recordings";
 import { Lyrics } from "./Lyrics";
+import { WrittenField } from "./Written";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
 const select = `min-h-11 max-w-full rounded-pill border border-line bg-field px-4 text-[15px] font-bold ${focus}`;
@@ -126,8 +127,10 @@ export function Editor({
         </div>
       </div>
 
+      <WrittenField songId={id} initial={song?.written ?? { year: null, month: null }} onSaved={(w) => id && desk.written([id], w)} />
+
       <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
-      <Recordings songId={id} initial={recordings} />
+      <Recordings songId={id} initial={recordings} onCount={(n) => id && desk.recordings(id, n)} />
       {id && (
         <div className="border-t border-line pt-6">
           <TrashForm id={id} />

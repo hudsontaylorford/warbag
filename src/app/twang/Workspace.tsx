@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Fragment, useActionState, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { firstLine, MAX_FOLDER_NAME, songName, type Folder, type SongFields, type SongRow } from "@/lib/twang/song";
+import { firstLine, isSort, MAX_FOLDER_NAME, rowDate, songName, sortSongs, SORTS, type Folder, type Sort, type SongFields, type SongRow, type Written } from "@/lib/twang/song";
 import { choicePill, choicePillOn, focus, inkPill, sectionLabel, washPill } from "@/components/ui/look";
 import { Alert } from "@/components/ui/Alert";
 import { createFolderAction, lookupWordAction } from "./actions";
@@ -14,6 +14,10 @@ type Desk = {
   lookUp: (word: string) => void;
   /** A save the server confirmed, so the song's row shows it straight away. */
   saved: (id: string, fields: SongFields) => void;
+  /** Written dates the server confirmed, for one song or many. */
+  written: (ids: string[], written: Written) => void;
+  /** A song's recordings changed (added or deleted). */
+  recordings: (id: string, n: number) => void;
 };
 
 const DeskContext = createContext<Desk | null>(null);
@@ -25,7 +29,6 @@ export function useDesk(): Desk {
   return desk;
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** A pane on a wide screen: its own scroll, a hairline on the right. */
 const pane = "lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-line";
@@ -43,24 +46,36 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
   const open = pathname.replace(/^\/twang\/?/, "").split("/")[0] || null; // a song id, "new", or nothing
   const view = open ? "song" : "list";
 
-  // Saves the server confirmed since the list was last loaded: newest first, until the next load.
+  const sort: Sort = isSort(params.get("sort")) ? (params.get("sort") as Sort) : "edited";
+  const audioOnly = params.get("audio") === "1";
+
+  // Changes the server confirmed since the list was last loaded, laid over it until the next load.
   const [loaded, setLoaded] = useState(songs);
-  const [edits, setEdits] = useState<Record<string, SongRow>>({});
+  const [edits, setEdits] = useState<Record<string, Partial<SongRow>>>({});
   if (loaded !== songs) {
     setLoaded(songs);
     setEdits({});
   }
   const rows = useMemo(() => {
     const byId = new Map(songs.map((s) => [s.id, s]));
-    for (const e of Object.values(edits)) byId.set(e.id, e);
-    return [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const [id, e] of Object.entries(edits)) {
+      const was = byId.get(id);
+      if (was) byId.set(id, { ...was, ...e });
+      else if (e.title !== undefined) {
+        // A song made since the list was loaded.
+        const now = new Date().toISOString();
+        byId.set(id, { id, title: "", folderId: null, firstLine: "", written: { year: null, month: null }, recordings: 0, createdAt: now, updatedAt: now, trashedAt: null, ...e });
+      }
+    }
+    return [...byId.values()];
   }, [songs, edits]);
-  const saved = useCallback((id: string, f: SongFields) => {
-    setEdits((all) => ({
-      ...all,
-      [id]: { id, title: f.title, folderId: f.folderId, firstLine: firstLine(f.lyrics), updatedAt: new Date().toISOString(), trashedAt: null },
-    }));
-  }, []);
+  const patch = useCallback((id: string, p: Partial<SongRow>) => setEdits((all) => ({ ...all, [id]: { ...all[id], ...p } })), []);
+  const saved = useCallback(
+    (id: string, f: SongFields) => patch(id, { title: f.title, folderId: f.folderId, firstLine: firstLine(f.lyrics), updatedAt: new Date().toISOString() }),
+    [patch],
+  );
+  const written = useCallback((ids: string[], w: Written) => ids.forEach((id) => patch(id, { written: w })), [patch]);
+  const recordings = useCallback((id: string, n: number) => patch(id, { recordings: n }), [patch]);
 
   // New song always starts a blank one, even from a new song that has just been saved.
   const [fresh, setFresh] = useState(0);
@@ -86,18 +101,30 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
     }
     if (n !== asked.current) return; // A newer look-up took over.
     setWords(r.help ? { kind: "done", help: r.help } : { kind: "error", word: w, error: r.error ?? "Couldn't look that word up. Try again." });
-  }, []);
-  const desk = useMemo(() => ({ lookUp: (w: string) => void lookUp(w), saved }), [lookUp, saved]);
+  }, [setQuery]);
+  const desk = useMemo(() => ({ lookUp: (w: string) => void lookUp(w), saved, written, recordings }), [lookUp, saved, written, recordings]);
 
   const current = folderId ? folders.find((f) => f.id === folderId) : null;
-  const shown = current ? rows.filter((s) => s.folderId === current.id) : rows;
+  const shown = sortSongs(
+    rows.filter((s) => (!current || s.folderId === current.id) && (!audioOnly || s.recordings > 0)),
+    sort,
+  );
   const inFolder = (id: string) => rows.filter((s) => s.folderId === id).length;
-  const q = current ? `?folder=${current.id}` : "";
+  // Links keep the folder, order and audio filter you're on.
+  const linkQuery = (folder: string | null) => {
+    const p = new URLSearchParams();
+    if (folder) p.set("folder", folder);
+    if (sort !== "edited") p.set("sort", sort);
+    if (audioOnly) p.set("audio", "1");
+    const out = p.toString();
+    return out ? `?${out}` : "";
+  };
+  const q = linkQuery(current?.id ?? null);
 
   return (
     <DeskContext.Provider value={desk}>
       <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[17rem_minmax(0,1fr)_20rem] xl:grid-cols-[13rem_17rem_minmax(0,1fr)_22rem]">
-        <FoldersPane folders={folders} current={current?.id ?? null} all={rows.length} inFolder={inFolder} inTrash={inTrash} />
+        <FoldersPane folders={folders} current={current?.id ?? null} all={rows.length} inFolder={inFolder} inTrash={inTrash} query={linkQuery} />
         <SongsPane
           view={view}
           songs={shown}
@@ -108,6 +135,9 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
           inTrash={inTrash}
           trashed={params.get("trashed") === "1"}
           onNew={() => setFresh((n) => n + 1)}
+          sort={sort}
+          audioOnly={audioOnly}
+          query={linkQuery}
         />
         <main className={`${view === "list" ? "hidden" : ""} min-w-0 px-4 py-5 lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
           <Fragment key={fresh}>{children}</Fragment>
@@ -135,12 +165,14 @@ function FoldersPane({
   all,
   inFolder,
   inTrash,
+  query,
 }: {
   folders: Folder[];
   current: string | null;
   all: number;
   inFolder: (id: string) => number;
   inTrash: number;
+  query: (folder: string | null) => string;
 }) {
   const row = (on: boolean, href: string, name: string, n: number, key?: string) =>
     on ? (
@@ -162,8 +194,8 @@ function FoldersPane({
     <nav aria-label="Folders" className="hidden xl:flex xl:min-h-0 xl:flex-col xl:gap-4 xl:overflow-y-auto xl:border-r xl:border-line xl:px-3 xl:py-4">
       <h2 className={`${sectionLabel} mx-3`}>Folders</h2>
       <ul className="flex flex-col gap-0.5">
-        {row(current === null, "/twang", "All songs", all)}
-        {folders.map((f) => row(current === f.id, `/twang?folder=${f.id}`, f.name, inFolder(f.id), f.id))}
+        {row(current === null, `/twang${query(null)}`, "All songs", all)}
+        {folders.map((f) => row(current === f.id, `/twang${query(f.id)}`, f.name, inFolder(f.id), f.id))}
       </ul>
       <AddFolder />
       <ul className="mt-auto flex flex-col gap-0.5 border-t border-line pt-3">
@@ -176,6 +208,11 @@ function FoldersPane({
         <li>
           <Link href="/twang/import" className={folderRowOff}>
             Import
+          </Link>
+        </li>
+        <li>
+          <Link href="/twang/dates" className={folderRowOff}>
+            Written dates
           </Link>
         </li>
         <li>
@@ -254,6 +291,9 @@ function SongsPane({
   inTrash,
   trashed,
   onNew,
+  sort,
+  audioOnly,
+  query,
 }: {
   view: "list" | "song";
   songs: SongRow[];
@@ -264,7 +304,22 @@ function SongsPane({
   inTrash: number;
   trashed: boolean;
   onNew: () => void;
+  sort: Sort;
+  audioOnly: boolean;
+  query: (folder: string | null) => string;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // Order and the audio filter live in the address, so a reload or a shared tab keeps them.
+  const setParam = (key: string, value: string | null) => {
+    const p = new URLSearchParams(params);
+    if (value === null) p.delete(key);
+    else p.set(key, value);
+    p.delete("trashed");
+    const out = p.toString();
+    router.replace(`${pathname}${out ? `?${out}` : ""}`, { scroll: false });
+  };
   const Title = view === "list" ? "h1" : "h2";
   return (
     <section
@@ -302,7 +357,7 @@ function SongsPane({
               All songs
             </span>
           ) : (
-            <Link href="/twang" className={choicePill}>
+            <Link href={`/twang${query(null)}`} className={choicePill}>
               All songs
             </Link>
           )}
@@ -312,13 +367,39 @@ function SongsPane({
                 {f.name}
               </span>
             ) : (
-              <Link key={f.id} href={`/twang?folder=${f.id}`} className={`${choicePill} break-words`}>
+              <Link key={f.id} href={`/twang${query(f.id)}`} className={`${choicePill} break-words`}>
                 {f.name}
               </Link>
             ),
           )}
         </nav>
       )}
+
+      <div className="flex flex-wrap items-center gap-2 lg:px-1">
+        <label className="flex items-center gap-2">
+          <span className="text-[15px] font-semibold lg:text-sm">Sort</span>
+          <select
+            value={sort}
+            onChange={(e) => setParam("sort", e.target.value === "edited" ? null : e.target.value)}
+            className={`min-h-11 rounded-pill border border-line bg-field px-3 text-[15px] font-bold lg:text-sm ${focus}`}
+          >
+            {SORTS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          aria-pressed={audioOnly}
+          onClick={() => setParam("audio", audioOnly ? null : "1")}
+          className={`${audioOnly ? choicePillOn : choicePill} gap-1.5 lg:text-sm ${focus}`}
+        >
+          <AudioMark />
+          Has audio
+        </button>
+      </div>
 
       {songs.length > 0 ? (
         <ul className="flex flex-col gap-1 rounded-card bg-field p-1.5 shadow-card lg:bg-transparent lg:p-0 lg:shadow-none">
@@ -333,7 +414,16 @@ function SongsPane({
                 >
                   <span className={`text-[19px] leading-snug font-bold break-words lg:text-base ${s.title.trim() ? "" : "text-soft"}`}>{songName(s.title)}</span>
                   {s.firstLine && <span className="truncate text-[15px] text-soft lg:text-sm">{s.firstLine}</span>}
-                  <span className="text-sm text-soft lg:text-xs">Changed {day(s.updatedAt)}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 text-sm text-soft lg:text-xs">
+                    <span>{rowDate(s)}</span>
+                    {s.recordings > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <AudioMark />
+                        <span aria-hidden>{s.recordings}</span>
+                        <span className="sr-only">{s.recordings === 1 ? "1 recording" : `${s.recordings} recordings`}</span>
+                      </span>
+                    )}
+                  </span>
                 </Link>
               </li>
             );
@@ -341,7 +431,7 @@ function SongsPane({
         </ul>
       ) : (
         <p className="rounded-card bg-field p-card text-soft shadow-card lg:bg-transparent lg:p-1 lg:shadow-none">
-          {current ? "No songs in this folder yet." : "No songs yet. Tap New song to write one."}
+          {audioOnly ? "No songs with recordings here." : current ? "No songs in this folder yet." : "No songs yet. Tap New song to write one."}
         </p>
       )}
 
@@ -352,10 +442,22 @@ function SongsPane({
         <Link href="/twang/import" className={washPill}>
           Import
         </Link>
+        <Link href="/twang/dates" className={washPill}>
+          Written dates
+        </Link>
         <Link href="/twang/trash" className={washPill}>
           Trash{inTrash > 0 ? ` (${inTrash})` : ""}
         </Link>
       </nav>
     </section>
+  );
+}
+
+/** A small sound-wave mark for songs with recordings. Decorative: the count beside it is spoken. */
+function AudioMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" className="shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      <path d="M2 6.5v3M5 4v8M8 2v12M11 4.5v7M14 6.5v3" />
+    </svg>
   );
 }
