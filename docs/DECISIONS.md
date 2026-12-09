@@ -11,7 +11,7 @@ Hudson (multiple choice "Yes, Twang next"): Twang moves to look B, joining Gyfte
 Hudson lifted the after-trial hold ("start twang now, import second"). Three PRs: songs (PR 159), word help, voice memos; the Master Writer import is a later brief.
 
 - **Songs (PR 159):** private to the owner, checked on the server; folders; Trash that never empties itself, Restore, two-tap Delete forever. Sections are plain "[Label]" lines (any line that's only [something] counts). Syllables per line are a spelling estimate made on the device; lyrics never leave the page.
-- **Word help:** from bundled word lists (Hudson's pick, multiple choice): CMUdict for rhymes and syllables, Open English WordNet for synonyms and definitions, stored with warbag; nothing leaves warbag. Licences checked before building.
+- **Word help (PR 161):** from bundled word lists (Hudson's pick, multiple choice): the CMU Pronouncing Dictionary (BSD-style) for rhymes and syllables, Open English WordNet 2024 (CC BY 4.0, from Princeton WordNet) for synonyms and meanings; about 7.4 MB of server-only data in `data/twang/` with their licences and a credit line. Only the looked-up word reaches warbag's server; lyrics are never sent, nothing leaves warbag.
 
 ## 2026-12-09 · Gyfte: "I received this" (Hudson)
 
