@@ -97,3 +97,44 @@ test("look up a word from the lyrics: rhymes, meanings, synonyms", async ({ page
   await expect(page.getByRole("button", { name: "Look up “hand”" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("add a recording to a song, play it, rename it and delete it for good", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  await expect(page.getByText("Give the song a title or some lyrics, then add recordings here.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Title" }).fill(`Porch Light ${randomUUID().slice(0, 4)}`);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+
+  // A made-up WAV: a header and silence.
+  const audio = Buffer.concat([Buffer.from("RIFF\0\0\0\0WAVEfmt ", "ascii"), Buffer.alloc(2000)]);
+  await page.getByLabel("Add a recording").setInputFiles({ name: "porch take 1.wav", mimeType: "audio/wav", buffer: audio });
+  await expect(page.getByRole("status").filter({ hasText: "Added “porch take 1” ✓" })).toBeVisible();
+  const name = page.getByRole("textbox", { name: "Recording name" });
+  await expect(name).toHaveValue("porch take 1");
+  await expect(page.getByText("WAV · 2 KB", { exact: false })).toBeVisible();
+
+  // Served only through warbag, with byte ranges for Safari.
+  const src = await page.locator("audio").getAttribute("src");
+  const part = await page.request.get(src!, { headers: { Range: "bytes=0-3" } });
+  expect(part.status()).toBe(206);
+  expect(part.headers()["content-range"]).toBe(`bytes 0-3/${audio.length}`);
+  expect((await part.body()).toString("ascii")).toBe("RIFF");
+
+  // Not something else wearing an audio name.
+  await page.getByLabel("Add a recording").setInputFiles({ name: "fake.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("%PDF-1.7 not audio") });
+  await expect(page.getByText("Use an MP3, M4A or WAV file.")).toBeVisible();
+
+  await name.fill("Porch Light, slow");
+  await name.press("Enter");
+  await expect(page.getByText("· Saved ✓")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Recording name" })).toHaveValue("Porch Light, slow");
+
+  await page.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByText("“Porch Light, slow” will be deleted for good.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, delete forever" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Deleted “Porch Light, slow” for good ✓" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Recording name" })).toHaveCount(0);
+  expect((await page.request.get(src!)).status()).toBe(404);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

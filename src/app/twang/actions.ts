@@ -17,6 +17,7 @@ import {
   trashSong,
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
+import { addRecording, deleteRecording, MAX_RECORDING_BYTES, renameRecording, type Recording } from "@/lib/twang/recordings";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const GONE = "This song isn't available to you any more.";
@@ -55,6 +56,28 @@ export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?
 export async function lookupWordAction(word: string): Promise<{ help?: WordHelp; error?: string }> {
   const r = await quiet((actor) => lookupWord(actor, word), "Twang isn't available to you any more.", "Couldn't look that word up. Try again.");
   return r.ok ? { help: r.value } : { error: r.error };
+}
+
+const RECORDING_GONE = "This recording isn't available to you any more.";
+
+/** Adds an audio file to a song. Returns the new recording once it's stored. */
+export async function addRecordingAction(songId: string, form: FormData): Promise<{ recording?: Recording; error?: string }> {
+  const file = form.get("audio");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an audio file." };
+  if (file.size > MAX_RECORDING_BYTES) return { error: "That file is too big (4 MB max). Try a shorter clip, or save it as M4A or MP3." };
+  const audio = Buffer.from(await file.arrayBuffer());
+  const r = await quiet((actor) => addRecording(actor, songId, audio, file.name), GONE, "Something went wrong and the recording wasn't kept. Try again.");
+  return r.ok ? { recording: r.value } : { error: r.error };
+}
+
+export async function renameRecordingAction(id: string, name: string): Promise<{ name?: string; error?: string }> {
+  const r = await quiet((actor) => renameRecording(actor, id, name), RECORDING_GONE);
+  return r.ok ? { name: r.value } : { error: r.error };
+}
+
+export async function deleteRecordingAction(id: string): Promise<{ ok?: boolean; error?: string }> {
+  const r = await quiet((actor) => deleteRecording(actor, id), RECORDING_GONE, "Something went wrong and nothing was deleted. Try again.");
+  return r.ok ? { ok: true } : { error: r.error };
 }
 
 /** Moves a song to the Trash and goes back to the list. */
