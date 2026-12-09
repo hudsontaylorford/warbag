@@ -46,6 +46,7 @@ test("write a song with sections and syllables, file it, trash, restore and dele
   await page.getByRole("link", { name: "Open Trash" }).click();
   const row = page.getByRole("listitem").filter({ hasText: title });
   await row.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Restored “${title}” ✓` })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: title })).toHaveCount(0);
   await page.goto("/twang");
   await page.getByRole("link", { name: new RegExp(title) }).click();
@@ -55,6 +56,7 @@ test("write a song with sections and syllables, file it, trash, restore and dele
   await again.getByRole("button", { name: "Delete forever" }).click();
   await expect(again.getByText("will be deleted for good")).toBeVisible();
   await again.getByRole("button", { name: "Yes, delete forever" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Deleted “${title}” for good ✓` })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: title })).toHaveCount(0);
 });
 

@@ -31,6 +31,10 @@ Anyone Hudson turns it on for (People → a person → Apps → **Twang**); admi
 - **Section buttons** above the lyrics (Intro, Verse, Pre-chorus, Chorus, Bridge, Outro) put a label like `[Chorus]` on its own line at the cursor. A label is plain text, so you can type your own (`[Verse 2]`, `[Hook]`): any line that is only `[something]` counts as a label.
 - **Syllables per line** sit quietly beside the lyrics, one per line, lined up with the line's first row when it wraps; blank lines and labels get none, and the total is under the box. They're estimated from spelling **on the device**: no word list is downloaded and lyrics are never sent anywhere for this. Expect it to be right for most words and off by one now and then (English spelling is irregular, and singing stretches words). A pronunciation list (CMUdict) could make it exact; that's part of the word-help decision.
 
+## Look
+
+"Cards and pills", shared with Gyfte (Hudson 2026-12-09): see Twang in `docs/DESIGN.md`. The classes come from `src/components/ui/look.ts`.
+
 ## Roadmap
 
 1. **Word help** (next PR): rhymes, synonyms and a definition for a selected word. Where the words come from (an outside service that receives single words, never lyrics, or a list bundled with warbag) is Hudson's call before building.
