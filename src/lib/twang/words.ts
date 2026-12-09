@@ -5,26 +5,45 @@ import { gunzipSync } from "node:zlib";
 import { AccessDenied, type Actor } from "../access";
 import { InputError } from "../errors";
 import { canUseTwang } from "./songs";
+import { datamuse, defsOf, pronOf, type DatamuseWord } from "./datamuse";
 
 /**
- * Word help for Twang: rhymes, syllables, meanings and synonyms for one
- * word, from word lists bundled with warbag (data/twang/, built by
- * scripts/twang-words.mjs). Nothing is sent anywhere: the page sends one
- * word here, never lyrics, and the answer comes from these files.
+ * Word help for Twang: rhymes, near rhymes, synonyms, meanings and
+ * syllables for one word. Datamuse first (see datamuse.ts: only this one
+ * word is sent, from the server), then word lists bundled with warbag
+ * (data/twang/, built by scripts/twang-words.mjs) when Datamuse is slow,
+ * down or has nothing. Lyrics never leave warbag.
  *
  * - Rhymes and syllables: the CMU Pronouncing Dictionary.
  * - Meanings and synonyms: Open English WordNet (CC BY 4.0, from Princeton WordNet).
+ *
+ * A word neither knows gets rhymes another way, labelled: Datamuse's guess
+ * at its sound rhymed against the lists, then the end of a compound
+ * ("facetime" rhymes like "time"), then a guess from the spelling.
  */
 
-export type RhymeGroup = { syllables: number; words: string[] };
+/** A word in a result, with its syllables when known. */
+export type Found = { word: string; syllables: number | null };
 export type Meaning = { pos: string; definition: string; synonyms: string[] };
+/** Where the rhymes came from. Only a fallback or a guess is shown. */
+export type RhymeFrom =
+  | { kind: "datamuse" }
+  | { kind: "lists" }
+  | { kind: "sound" }
+  | { kind: "part"; part: string }
+  | { kind: "spelling" };
 export type WordHelp = {
   word: string;
-  /** From the pronouncing dictionary, or null if it doesn't know the word. */
+  /** Datamuse's count or the pronouncing dictionary's, or null if neither knows the word. */
   syllables: number | null;
-  perfect: RhymeGroup[];
-  close: RhymeGroup[];
+  rhymes: Found[];
+  near: Found[];
+  /** Null when no source had rhymes. */
+  rhymeFrom: RhymeFrom | null;
+  synonyms: Found[];
   meanings: Meaning[];
+  /** "lists" when synonyms and meanings came from warbag's lists instead of Datamuse. */
+  wordsFrom: "datamuse" | "lists" | null;
 };
 
 const DIR = path.join(process.cwd(), "data", "twang");
@@ -145,26 +164,86 @@ export function oneSwapped(a: string[], b: string[]): boolean {
   return diff === 1;
 }
 
+const MAX_SYNONYMS = 40;
+
+/** A word's syllables from the pronouncing dictionary; a phrase adds its words up. */
+function countSyllables(l: Lists, w: string): number | null {
+  let n = 0;
+  for (const part of w.split(/[\s-]+/)) {
+    const p = l.pron.get(part)?.[0];
+    if (!p) return null;
+    n += syllablesOf(p);
+  }
+  return n;
+}
+
 /**
  * At most `max` words, the most everyday first (more WordNet meanings is a
- * fair stand-in for a common word; names and rare words have one), grouped
- * by syllables, fewest first. Within a group the everyday words come first.
+ * fair stand-in for a common word; names and rare words have one).
  */
-function grouped(words: Iterable<string>, l: Lists, max: number): RhymeGroup[] {
-  const score = (w: string) =>
-    COMMON.has(w) ? 9 : (l.wordnet[w]?.length ?? 0);
-  const picked = [...new Set(words)]
-    .map((w) => ({ w, n: syllablesOf(l.pron.get(w)![0]), s: score(w) }))
-    .sort((x, y) => y.s - x.s || x.n - y.n || x.w.localeCompare(y.w))
+function everyday(words: Iterable<string>, l: Lists, max: number): Found[] {
+  const score = (w: string) => (COMMON.has(w) ? 9 : (l.wordnet[w]?.length ?? 0));
+  return [...new Set(words)]
+    .map((w) => ({ word: w, syllables: syllablesOf(l.pron.get(w)![0]), s: score(w) }))
+    .sort((x, y) => y.s - x.s || x.syllables - y.syllables || x.word.localeCompare(y.word))
     .slice(0, max)
-    .sort((x, y) => x.n - y.n || y.s - x.s || x.w.localeCompare(y.w));
-  const groups: RhymeGroup[] = [];
-  for (const { w, n } of picked) {
-    const last = groups.at(-1);
-    if (last && last.syllables === n) last.words.push(w);
-    else groups.push({ syllables: n, words: [w] });
+    .map(({ word, syllables }) => ({ word, syllables }));
+}
+
+/** Rhymes and near rhymes from the lists, for one or more pronunciations. */
+function rhymesFromLists(l: Lists, prons: string[][], not: string): { rhymes: Found[]; near: Found[] } {
+  const perfect = new Set<string>();
+  const close = new Set<string>();
+  for (const phones of prons) {
+    const end = rhymeEnding(phones);
+    if (!end.length) continue;
+    for (const w of l.byEnding.get(end.join(" ")) ?? []) if (w !== not) perfect.add(w);
+    for (const [w, tail] of l.byVowel.get(end[0]) ?? []) if (w !== not && oneSwapped(tail, end.slice(1))) close.add(w);
   }
-  return groups;
+  for (const w of perfect) close.delete(w);
+  return { rhymes: everyday(perfect, l, MAX_PERFECT), near: everyday(close, l, MAX_CLOSE) };
+}
+
+const realWord = (l: Lists, w: string) => l.pron.has(w) && (COMMON.has(w) || Object.hasOwn(l.wordnet, w));
+
+/** "facetime" ends in "time": the longest real word at the end of a compound, after a real word. */
+export function compoundEnd(word: string, isWord: (w: string) => boolean): string | null {
+  for (let i = 2; i <= word.length - 3; i++) {
+    const head = word.slice(0, i).replace(/-$/, "");
+    const tail = word.slice(i).replace(/^-/, "");
+    if (tail.length >= 3 && isWord(head) && isWord(tail)) return tail;
+  }
+  return null;
+}
+
+/** A guess from the spelling: the rhyme sound most words ending in the same letters share. */
+function spellingGuess(l: Lists, word: string): string[] | null {
+  for (let k = Math.min(word.length - 1, 6); k >= 3; k--) {
+    const end = word.slice(-k);
+    const tally = new Map<string, number>();
+    for (const [w, prons] of l.pron) {
+      if (w === word || !w.endsWith(end) || !realWord(l, w)) continue;
+      const key = rhymeEnding(prons[0]).join(" ");
+      if (key) tally.set(key, (tally.get(key) ?? 0) + 1);
+    }
+    const best = [...tally].sort((a, b) => b[1] - a[1])[0];
+    if (best && best[1] >= 2) return best[0].split(" ").map((p, i) => (i === 0 ? `${p}1` : p));
+  }
+  return null;
+}
+
+/** Datamuse's single-word answers, the word itself left out. */
+function fromDatamuse(list: DatamuseWord[] | null, not: string, max: number): Found[] {
+  const out: Found[] = [];
+  const seen = new Set<string>([not]);
+  for (const x of list ?? []) {
+    const w = x.word.toLowerCase();
+    if (seen.has(w) || !/^[a-z][a-z'-]*$/.test(w)) continue;
+    seen.add(w);
+    out.push({ word: w, syllables: typeof x.numSyllables === "number" ? x.numSyllables : null });
+    if (out.length === max) break;
+  }
+  return out;
 }
 
 /** The one word to look up, tidied, or InputError. */
@@ -179,37 +258,57 @@ export function cleanWord(raw: unknown): string {
   return w;
 }
 
-/** Rhymes, syllables, meanings and synonyms for one word. Needs Twang access. */
-export async function lookupWord(
-  actor: Actor,
-  raw: unknown,
-): Promise<WordHelp> {
+/** Rhymes, near rhymes, synonyms, meanings and syllables for one word. Needs Twang access. */
+export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> {
   if (!(await canUseTwang(actor))) throw new AccessDenied();
   const word = cleanWord(raw);
-  const l = await lists();
-  const { pron, byEnding, byVowel, wordnet } = l;
-  const mine = pron.get(word) ?? [];
-  const perfect = new Set<string>();
-  const close = new Set<string>();
-  for (const phones of mine) {
-    const end = rhymeEnding(phones);
-    if (!end.length) continue;
-    for (const w of byEnding.get(end.join(" ")) ?? [])
-      if (w !== word) perfect.add(w);
-    for (const [w, tail] of byVowel.get(end[0]) ?? [])
-      if (w !== word && oneSwapped(tail, end.slice(1))) close.add(w);
-  }
-  for (const w of perfect) close.delete(w);
-  const meanings = (wordnet[word] ?? []).map(([pos, definition, synonyms]) => ({
-    pos: POS[pos] ?? pos,
-    definition,
-    synonyms,
-  }));
-  return {
-    word,
-    syllables: mine.length ? syllablesOf(mine[0]) : null,
-    perfect: grouped(perfect, l, MAX_PERFECT),
-    close: grouped(close, l, MAX_CLOSE),
-    meanings,
+  // Datamuse and the lists at the same time; Datamuse waits 2.5 seconds at most.
+  const [l, about, rhy, nry, syn, ml] = await Promise.all([
+    lists(),
+    datamuse({ sp: word, qe: "sp", md: "rsd", max: "1" }),
+    datamuse({ rel_rhy: word, md: "s", max: "100" }), // Not on Datamuse's page any more: used if it answers.
+    datamuse({ rel_nry: word, md: "s", max: "60" }),
+    datamuse({ rel_syn: word, md: "s", max: "40" }),
+    datamuse({ ml: word, md: "s", max: "40" }),
+  ]);
+  const me = about?.find((x) => x.word.toLowerCase() === word) ?? about?.[0];
+  const mine = l.pron.get(word) ?? [];
+  const sound = pronOf(me);
+
+  // Rhymes: Datamuse, then the lists, then guesses (each labelled).
+  let rhymes = fromDatamuse(rhy, word, MAX_PERFECT);
+  let near = fromDatamuse(nry, word, MAX_CLOSE);
+  let rhymeFrom: RhymeFrom | null = rhymes.length ? { kind: "datamuse" } : null;
+  const fallback = (prons: string[][], from: RhymeFrom) => {
+    if (rhymeFrom) return;
+    const local = rhymesFromLists(l, prons, word);
+    if (!local.rhymes.length && !local.near.length) return;
+    rhymes = local.rhymes;
+    if (!near.length) near = local.near;
+    rhymeFrom = from;
   };
+  if (mine.length) fallback(mine, { kind: "lists" });
+  if (sound) fallback([sound], { kind: "sound" });
+  const part = compoundEnd(word, (w) => realWord(l, w));
+  if (part) fallback(l.pron.get(part)!, { kind: "part", part });
+  const guess = rhymeFrom ? null : spellingGuess(l, word);
+  if (guess) fallback([guess], { kind: "spelling" });
+  if (!rhymeFrom) rhymes = [];
+  if (!near.length && mine.length) near = rhymesFromLists(l, mine, word).near;
+
+  // Datamuse's count first (a known word, or one it could sound out), then the lists'.
+  const syllables = typeof me?.numSyllables === "number" && (sound || mine.length) ? me.numSyllables : mine.length ? syllablesOf(mine[0]) : null;
+
+  // Synonyms and meanings: Datamuse, else WordNet.
+  let synonyms = fromDatamuse(syn, word, MAX_SYNONYMS);
+  if (synonyms.length < 8) synonyms = fromDatamuse([...(syn ?? []), ...(ml ?? [])], word, MAX_SYNONYMS);
+  let meanings: Meaning[] = defsOf(me).map((d) => ({ ...d, synonyms: [] }));
+  let wordsFrom: WordHelp["wordsFrom"] = synonyms.length || meanings.length ? "datamuse" : null;
+  if (!wordsFrom) {
+    meanings = (l.wordnet[word] ?? []).map(([pos, definition, syns]) => ({ pos: POS[pos] ?? pos, definition, synonyms: syns }));
+    const all = [...new Set(meanings.flatMap((m) => m.synonyms))].filter((w) => w !== word).slice(0, MAX_SYNONYMS);
+    synonyms = all.map((w) => ({ word: w, syllables: countSyllables(l, w) }));
+    if (meanings.length) wordsFrom = "lists";
+  }
+  return { word, syllables, rhymes, near, rhymeFrom, synonyms, meanings, wordsFrom };
 }

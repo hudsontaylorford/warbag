@@ -33,6 +33,8 @@ export default defineConfig({
       TWANG_STORE_DIR: path.join(path.dirname(OUTBOX), "twang"),
       ANTHROPIC_API_KEY: "",
       AUTH_RATE_LIMIT: "off",
+      // Word help from warbag's own lists only: no test calls Datamuse.
+      TWANG_DATAMUSE: "off",
     },
   },
 });

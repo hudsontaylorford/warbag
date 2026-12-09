@@ -160,33 +160,45 @@ describeDb("Twang", () => {
     expect((await songsFor(writer)).map((s) => s.id).sort()).toEqual([a, b].sort());
   });
 
-  it("looks up one word: rhymes, syllables, meanings; only with app access", async () => {
+  it("looks up one word from warbag's own lists when Datamuse is off: rhymes, syllables, meanings; only with app access", async () => {
     const { writer } = await people();
     const nobody = await makeUser();
     await expect(lookupWord(nobody, "heart")).rejects.toBeInstanceOf(AccessDenied);
     await expect(lookupWord(writer, "two words")).rejects.toBeInstanceOf(InputError);
+    const words = (f: { word: string }[]) => f.map((x) => x.word);
 
     const heart = await lookupWord(writer, "Heart");
     expect(heart.word).toBe("heart");
     expect(heart.syllables).toBe(1);
-    const perfect = heart.perfect.flatMap((g) => g.words);
-    expect(perfect).toEqual(expect.arrayContaining(["part", "start", "apart"]));
-    expect(perfect).not.toContain("heart");
-    expect(heart.perfect.map((g) => g.syllables)).toEqual([...heart.perfect.map((g) => g.syllables)].sort((a, b) => a - b));
-    expect(heart.close.flatMap((g) => g.words)).toContain("dark");
-    expect(heart.meanings.length).toBeGreaterThan(0);
+    expect(heart.rhymeFrom).toEqual({ kind: "lists" });
+    expect(words(heart.rhymes)).toEqual(expect.arrayContaining(["part", "start", "apart"]));
+    expect(words(heart.rhymes)).not.toContain("heart");
+    expect(heart.rhymes.find((f) => f.word === "apart")?.syllables).toBe(2);
+    expect(words(heart.near)).toContain("dark");
+    expect(heart.wordsFrom).toBe("lists");
     expect(heart.meanings[0]).toEqual({ pos: "noun", definition: expect.any(String), synonyms: expect.any(Array) });
 
     const love = await lookupWord(writer, "love");
-    expect(love.perfect.flatMap((g) => g.words)).toEqual(expect.arrayContaining(["dove", "glove", "above"]));
-    expect(love.close.flatMap((g) => g.words)).toEqual(expect.arrayContaining(["blood", "bluff"]));
-    expect(love.close.flatMap((g) => g.words)).not.toContain("a");
+    expect(words(love.rhymes)).toEqual(expect.arrayContaining(["dove", "glove", "above"]));
+    expect(words(love.near)).toEqual(expect.arrayContaining(["blood", "bluff"]));
+    expect(words(love.near)).not.toContain("a");
 
     const ranch = await lookupWord(writer, "ranch");
-    expect(ranch.meanings.flatMap((m) => m.synonyms)).toContain("spread");
+    expect(words(ranch.synonyms)).toContain("spread");
+
+    // Not in the lists: a compound rhymes like its last word, labelled.
+    const facetime = await lookupWord(writer, "facetime");
+    expect(facetime.rhymeFrom).toEqual({ kind: "part", part: "time" });
+    expect(words(facetime.rhymes)).toEqual(expect.arrayContaining(["rhyme", "climb"]));
+    expect(facetime.syllables).toBeNull();
+
+    // Then a guess from the spelling.
+    const guessed = await lookupWord(writer, "glorpation");
+    expect(guessed.rhymeFrom).toEqual({ kind: "spelling" });
+    expect(words(guessed.rhymes)).toContain("station");
 
     const unknown = await lookupWord(writer, "zzqxv");
-    expect(unknown).toEqual({ word: "zzqxv", syllables: null, perfect: [], close: [], meanings: [] });
+    expect(unknown).toEqual({ word: "zzqxv", syllables: null, rhymes: [], near: [], rhymeFrom: null, synonyms: [], meanings: [], wordsFrom: null });
   });
 
   it("imports a Master Writer song once: no folder, and a second import skips it", async () => {

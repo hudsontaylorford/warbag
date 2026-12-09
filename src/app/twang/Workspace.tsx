@@ -11,7 +11,7 @@ import { Words, type WordsState } from "./Words";
 
 type Desk = {
   /** Looks a word up in the Words pane (and shows the pane on a phone). */
-  lookUp: (word: string) => void;
+  lookUp: (word: string, line?: number | null) => void;
   /** A save the server confirmed, so the song's row shows it straight away. */
   saved: (id: string, fields: SongFields) => void;
   /** Written dates the server confirmed, for one song or many. */
@@ -88,12 +88,12 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
   const [query, setQuery] = useState("");
   const asked = useRef(0);
   const wordsPane = useRef<HTMLElement>(null);
-  const lookUp = useCallback(async (raw: string) => {
+  const lookUp = useCallback(async (raw: string, line: number | null = null) => {
     const w = raw.trim();
     if (!w) return;
     setQuery(w);
     const n = ++asked.current;
-    setWords({ kind: "loading", word: w });
+    setWords({ kind: "loading", word: w, line });
     // On a phone, Words is under the song: bring it into view.
     if (!window.matchMedia("(min-width: 64rem)").matches) wordsPane.current?.scrollIntoView({ block: "start" });
     let r: Awaited<ReturnType<typeof lookupWordAction>>;
@@ -103,9 +103,9 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
       r = { error: "Couldn't reach warbag. Check your connection and try again." };
     }
     if (n !== asked.current) return; // A newer look-up took over.
-    setWords(r.help ? { kind: "done", help: r.help } : { kind: "error", word: w, error: r.error ?? "Couldn't look that word up. Try again." });
+    setWords(r.help ? { kind: "done", help: r.help, line } : { kind: "error", word: w, line, error: r.error ?? "Couldn't look that word up. Try again." });
   }, [setQuery]);
-  const desk = useMemo(() => ({ lookUp: (w: string) => void lookUp(w), saved, written, recordings }), [lookUp, saved, written, recordings]);
+  const desk = useMemo(() => ({ lookUp: (w: string, line?: number | null) => void lookUp(w, line), saved, written, recordings }), [lookUp, saved, written, recordings]);
 
   const current = folderId ? folders.find((f) => f.id === folderId) : null;
   const shown = sortSongs(
@@ -150,7 +150,7 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
           aria-label="Words"
           className={`${view === "list" ? "hidden" : ""} scroll-mt-2 border-t border-line px-4 py-5 lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
         >
-          <Words state={words} query={query} onQuery={setQuery} lookUp={(w) => void lookUp(w)} />
+          <Words state={words} query={query} onQuery={setQuery} lookUp={(w, line) => void lookUp(w, line)} />
         </aside>
       </div>
     </DeskContext.Provider>

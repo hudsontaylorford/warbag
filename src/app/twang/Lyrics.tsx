@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SECTIONS, insertSection, MAX_LYRICS, wordAt } from "@/lib/twang/song";
-import { songSyllables } from "@/lib/twang/syllables";
+import { lineSyllables, songSyllables } from "@/lib/twang/syllables";
 import { focus } from "@/components/ui/look";
 
 // The textarea and its hidden copies must lay text out identically.
@@ -40,7 +40,8 @@ export function Lyrics({
   onBlur: () => void;
   autoFocus?: boolean;
   /** Looks the picked word up in the Words pane. */
-  onLookUp: (word: string) => void;
+  /** The picked word, and the syllables in its line (for "This line: N"). */
+  onLookUp: (word: string, line: number | null) => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const copy = useRef<HTMLDivElement>(null);
@@ -176,7 +177,12 @@ export function Lyrics({
               type="button"
               // Keep the selection where it is in the lyrics.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onLookUp(pop.word)}
+              onClick={() => {
+                const at = box.current?.selectionStart ?? 0;
+                const from = value.lastIndexOf("\n", at - 1) + 1;
+                const to = value.indexOf("\n", at);
+                onLookUp(pop.word, lineSyllables(value.slice(from, to < 0 ? undefined : to)));
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setPop(null);
