@@ -175,5 +175,5 @@ Member-experience plan: `docs/GYFTE-UX-PLAN.md`. All of it is live (L3, "Send si
 ## Waiting on
 
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
-- **Twang (songwriting):** live for Hudson at /twang (PR 159, 2026-12-09): songs, folders, Trash with Delete forever, section buttons and syllables per line. Next: word help (bundled word lists), then voice memos; the Master Writer import after that. Docs: docs/TWANG.md.
+- **Twang (songwriting):** live for Hudson at /twang (PR 159, 2026-12-09): songs, folders, Trash with Delete forever, section buttons and syllables per line. Uses Gyfte's "cards and pills" look (PR 162). Next: word help (bundled word lists), then voice memos; the Master Writer import after that. Docs: docs/TWANG.md.
 - **Reviews by a person:** PRs 66 to 99 haven't been read by hand.

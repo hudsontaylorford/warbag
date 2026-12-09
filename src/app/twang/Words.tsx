@@ -2,6 +2,7 @@
 
 import type { WordHelp, RhymeGroup } from "@/lib/twang/words";
 import { Alert } from "@/components/ui/Alert";
+import { sectionLabel } from "@/components/ui/look";
 
 export type WordsState =
   | { kind: "idle" }
@@ -60,7 +61,7 @@ export function Words({
     >
       <h2
         id="words-title"
-        className="text-sm font-semibold tracking-wide text-soft uppercase"
+        className={`${sectionLabel} mx-0`}
       >
         Words
       </h2>

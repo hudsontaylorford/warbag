@@ -6,14 +6,12 @@ import { foldersFor, songsFor, trashCount } from "@/lib/twang/songs";
 import { isId, songName } from "@/lib/twang/song";
 import { AccessDenied } from "@/lib/access";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { bigTitle, choicePill, choicePillOn, focus, groupCard, groupRows, mainPill, washPill } from "@/components/ui/look";
 
 export const metadata: Metadata = { title: "Twang", robots: { index: false, follow: false } };
 
-const rowLink =
-  "flex min-h-14 flex-col justify-center gap-0.5 py-3 hover:bg-wash " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-const quietLink = "min-h-11 content-center text-accent underline-offset-4 hover:underline";
-const chip = "inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+// A song row: the whole row is one link. The row reaches the card's edges so the hover fills it.
+const rowLink = `-mx-card flex min-h-19 items-center justify-between gap-3 px-card py-3 hover:bg-wash ${focus}`;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -39,65 +37,79 @@ export default async function TwangPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <AppHeader email={user.email} app="Twang" letter="T" appHref="/twang" isAdmin={actor.isAdmin} people={actor.peopleManager} />
-      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="title break-words">{current ? current.name : "Songs"}</h1>
-          <Link href={newHref} className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-ink px-5 font-semibold text-page hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto">
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-5">
+          <h1 className={`${bigTitle} min-w-0`}>{current ? current.name : "Songs"}</h1>
+          <Link href={newHref} className={mainPill}>
             New song
           </Link>
         </div>
 
         {trashed && (
-          <p role="status" className="text-sm text-soft">
-            Moved to the Trash ✓{" "}
-            <Link href="/twang/trash" className="text-accent underline underline-offset-4">
+          <div className="flex flex-wrap items-center gap-x-3 rounded-card border border-line bg-wash px-card py-2">
+            <p role="status" className="text-[15px]">
+              Moved to the Trash ✓
+            </p>
+            <Link href="/twang/trash" className="min-h-11 content-center text-[15px] text-accent underline underline-offset-4">
               Open Trash
             </Link>
-          </p>
+          </div>
         )}
 
         {folders.length > 0 && (
           <nav aria-label="Folders" className="flex flex-wrap gap-2">
-            <Link href="/twang" aria-current={!current ? "page" : undefined} className={`${chip} ${!current ? "border-ink bg-ink text-page" : "border-ink/40 hover:border-ink"}`}>
-              All songs
-            </Link>
-            {folders.map((f) => (
-              <Link
-                key={f.id}
-                href={`/twang?folder=${f.id}`}
-                aria-current={current?.id === f.id ? "page" : undefined}
-                className={`${chip} ${current?.id === f.id ? "border-ink bg-ink text-page" : "border-ink/40 hover:border-ink"}`}
-              >
-                {f.name}
+            {!current ? (
+              <span aria-current="page" className={choicePillOn}>
+                All songs
+              </span>
+            ) : (
+              <Link href="/twang" className={choicePill}>
+                All songs
               </Link>
-            ))}
+            )}
+            {folders.map((f) =>
+              current?.id === f.id ? (
+                <span key={f.id} aria-current="page" className={`${choicePillOn} break-words`}>
+                  {f.name}
+                </span>
+              ) : (
+                <Link key={f.id} href={`/twang?folder=${f.id}`} className={`${choicePill} break-words`}>
+                  {f.name}
+                </Link>
+              ),
+            )}
           </nav>
         )}
 
         {songs.length > 0 ? (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className={`${groupCard} ${groupRows} overflow-hidden`}>
             {songs.map((s) => (
               <li key={s.id}>
                 <Link href={`/twang/${s.id}`} className={rowLink}>
-                  <span className={`text-lg font-semibold ${s.title.trim() ? "" : "text-soft"}`}>{songName(s.title)}</span>
-                  {s.firstLine && <span className="truncate text-sm text-soft">{s.firstLine}</span>}
-                  <span className="text-xs text-soft">Changed {day(s.updatedAt)}</span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className={`text-[19px] leading-snug font-bold break-words ${s.title.trim() ? "" : "text-soft"}`}>{songName(s.title)}</span>
+                    {s.firstLine && <span className="truncate text-[15px] text-soft">{s.firstLine}</span>}
+                    <span className="text-sm text-soft">Changed {day(s.updatedAt)}</span>
+                  </span>
+                  <span aria-hidden className="shrink-0 text-xl text-soft">
+                    ›
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-soft">{current ? "No songs in this folder yet." : "No songs yet. Tap New song to write one."}</p>
+          <p className="rounded-card bg-field p-card text-soft shadow-card">{current ? "No songs in this folder yet." : "No songs yet. Tap New song to write one."}</p>
         )}
 
-        <div className="flex flex-col">
-          <Link href="/twang/folders" className={`${quietLink} self-start`}>
+        <nav aria-label="More" className="flex flex-wrap gap-2">
+          <Link href="/twang/folders" className={washPill}>
             Folders
           </Link>
-          <Link href="/twang/trash" className={`${quietLink} self-start`}>
+          <Link href="/twang/trash" className={washPill}>
             Trash{inTrash > 0 ? ` (${inTrash})` : ""}
           </Link>
-        </div>
+        </nav>
       </main>
     </>
   );

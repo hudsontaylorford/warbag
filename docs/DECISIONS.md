@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Twang uses "cards and pills" (Hudson)
+
+Hudson (multiple choice "Yes, Twang next"): Twang moves to look B, joining Gyfte; still not warbag-wide (Mosey, Jot, Room Tuner and the launcher keep Editorial OS). Built in PR 162. The shared card and pill classes live in `src/components/ui/look.ts` (Gyfte re-exports them); `--text-gyfte-title` is renamed `--text-big-title` (same value). Twang also follows the Gyfte rounds' rules: one primary per screen, statuses outside links, announced saves and restores.
+
 ## 2026-12-09 · Twang: first version started, import second (Hudson)
 
 Hudson lifted the after-trial hold ("start twang now, import second"). Three PRs: songs (PR 159), word help, voice memos; the Master Writer import is a later brief.

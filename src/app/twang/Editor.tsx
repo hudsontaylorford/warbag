@@ -4,15 +4,14 @@ import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_TITLE, type Folder, type Song, type SongFields } from "@/lib/twang/song";
-import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
+import { focus, washPill } from "@/components/ui/look";
 import { lookupWordAction, trashSongAction } from "./actions";
 import { Words, type WordsState } from "./Words";
 import { Lyrics } from "./Lyrics";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
-const control =
-  "min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+const select = `min-h-11 max-w-full rounded-pill border border-line bg-field px-4 text-[15px] font-bold ${focus}`;
 
 function Status({ state, isNew, retry }: { state: SaveState; isNew: boolean; retry: () => void }) {
   if (state.kind === "error") {
@@ -38,11 +37,9 @@ function TrashForm({ id }: { id: string }) {
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={id} />
-      <div className="max-w-xs">
-        <Button type="submit" variant="quiet" disabled={pending}>
-          {pending ? "Moving…" : "Move to Trash"}
-        </Button>
-      </div>
+      <button type="submit" disabled={pending} className={`${washPill} self-start`}>
+        {pending ? "Moving…" : "Move to Trash"}
+      </button>
       <p className="text-sm text-soft">It stays in the Trash until you restore it or delete it for good.</p>
       {!pending && state.error && <Alert>{state.error}</Alert>}
     </form>
@@ -89,12 +86,12 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
           // Keep the cursor where it is in the lyrics.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void lookUp(word)}
-          className="min-h-11 rounded-[var(--radius-control)] px-1 text-sm font-semibold text-accent hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          className={washPill}
         >
           Look up “{word}”
         </button>
       ) : (
-        <span className="px-1 text-sm text-soft">Put the cursor in a word to look it up.</span>
+        <span className="text-[15px] text-soft">Put the cursor in a word to look it up.</span>
       )}
     </div>
   );
@@ -125,13 +122,13 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
           placeholder="Title"
           enterKeyHint="next"
           autoFocus={!song}
-          className="title min-h-12 w-full border-b border-line bg-transparent pb-1 placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="min-h-16 w-full border-b border-line bg-transparent pb-1 font-display text-big-title font-normal tracking-[-0.01em] placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         />
 
         {folders.length > 0 && (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">Folder</span>
-            <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={control}>
+          <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="text-[15px] font-semibold">Folder</span>
+            <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
               <option value="">No folder (All songs)</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -148,7 +145,7 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
       {/* Phone: below the lyrics. Wide screen: a column beside them that stays in view. */}
       <div
         ref={panel}
-        className="scroll-mt-4 border-t border-line pt-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:border-t-0 lg:pt-0"
+        className="scroll-mt-4 rounded-card bg-field p-card shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
       >
         <Words state={words} retry={() => words.kind === "error" && void lookUp(words.word)} />
       </div>

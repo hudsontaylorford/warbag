@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SECTIONS, insertSection, MAX_LYRICS, wordAt } from "@/lib/twang/song";
 import { songSyllables } from "@/lib/twang/syllables";
+import { washPill } from "@/components/ui/look";
 
 // The textarea and its hidden copy must lay text out identically.
 const TEXT = "p-4 text-[1.0625rem] leading-7 whitespace-pre-wrap break-words";
@@ -77,8 +78,8 @@ export function Lyrics({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div role="group" aria-label="Add a section" className="-mx-1 flex flex-wrap gap-x-1 gap-y-0">
+    <div className="flex flex-col gap-3">
+      <div role="group" aria-label="Add a section" className="flex flex-wrap gap-2">
         {SECTIONS.map((s) => (
           <button
             key={s}
@@ -86,7 +87,7 @@ export function Lyrics({
             // Keep the cursor where it is in the lyrics.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => addSection(s)}
-            className="min-h-11 rounded-[var(--radius-control)] px-2 text-sm font-semibold text-accent hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            className={washPill}
           >
             + {s}
           </button>
@@ -107,7 +108,7 @@ export function Lyrics({
             placeholder="Write your lyrics…"
             spellCheck
             style={{ height: height === null ? undefined : Math.max(height, 0) }}
-            className={`block min-h-[45vh] w-full resize-none overflow-hidden rounded-[var(--radius-control)] border border-line bg-field ${TEXT} text-ink placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent`}
+            className={`block min-h-[45vh] w-full resize-none overflow-hidden rounded-card border border-line bg-field shadow-card ${TEXT} text-ink placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent`}
           />
           {/* An invisible copy of the text, one block per line, to find where each line starts. */}
           <div ref={copy} aria-hidden className={`pointer-events-none invisible absolute inset-x-0 top-0 border border-transparent ${TEXT}`}>

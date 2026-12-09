@@ -42,6 +42,10 @@ Hudson chose bundled lists (2026-12-09): nothing leaves warbag, and lyrics are n
 - **Where the words come from:** the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (BSD-style licence) for sounds and syllables, and [Open English WordNet](https://en-word.net/) 2024 (CC BY 4.0, based on Princeton WordNet) for meanings and synonyms, trimmed to 6 meanings and 8 synonyms each. Credit is under the panel; full licences are in `data/twang/`. Rhymes only come from words in WordNet or a short list of everyday words, which keeps most names and odd spellings out. "Everyday" is judged by how many meanings WordNet gives a word.
 - **Size and speed:** about 7.4 MB of gzipped files, read once per server instance (under a second), then a look-up takes a few milliseconds. `next.config.ts` ships them with the `/twang` pages. To refresh them: `node scripts/twang-words.mjs`.
 
+## Look
+
+"Cards and pills", shared with Gyfte (Hudson 2026-12-09): see Twang in `docs/DESIGN.md`. The classes come from `src/components/ui/look.ts`.
+
 ## Roadmap
 
 1. **Voice memos** (next PR): per song, Recordings (upload, play, rename, delete for good), MP3, M4A or WAV up to 4 MB, in the private Blob store, served only after an owner check.
