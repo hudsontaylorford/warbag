@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { OWNER } from "../playwright.config";
 import { signIn } from "./helpers";
+import JSZip from "jszip";
+import { fakeMp3, mwRtf } from "../tests/support/master-writer";
 
 test("write a song with sections and syllables, file it, trash, restore and delete it for good", async ({ page }) => {
   const title = `Dust Road ${randomUUID().slice(0, 4)}`;
@@ -136,5 +138,45 @@ test("add a recording to a song, play it, rename it and delete it for good", asy
   await expect(page.getByRole("status").filter({ hasText: "Deleted “Porch Light, slow” for good ✓" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Recording name" })).toHaveCount(0);
   expect((await page.request.get(src!)).status()).toBe(404);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("import a Master Writer export: songs with no folder, recordings, and a second import skips them", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  // A made-up export: two songs, one with a recording, plus Mac clutter.
+  const zip = new JSZip();
+  zip.file(`Gravel Road ${tag}_9101/Lyrics/Gravel Road ${tag}_Version1.rtf`, mwRtf(`Gravel Road ${tag}`, ["[Verse]", "Down the gravel road", "Don\\'92t look back"]));
+  zip.file(`Gravel Road ${tag}_9101/Audio/New Recording 3.mp3`, fakeMp3());
+  zip.file(`Porch Light ${tag}_9102/Lyrics/Porch Light ${tag}_Version1.rtf`, mwRtf(`Porch Light ${tag}`, ["Leave the light on"]));
+  zip.file(`__MACOSX/._junk`, "x");
+  const buffer = await zip.generateAsync({ type: "nodebuffer" });
+
+  await signIn(page, OWNER);
+  await page.goto("/twang");
+  await page.getByRole("link", { name: "Import" }).click();
+  await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
+
+  await page.getByLabel("Choose the export zip").setInputFiles({ name: "photos.zip", mimeType: "application/zip", buffer: Buffer.from("not a zip") });
+  await expect(page.getByText("This file couldn't be opened as a zip.", { exact: false })).toBeVisible();
+
+  await page.getByLabel("Choose the export zip").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
+  await expect(page.getByText("2 songs and 1 recording in this export")).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 songs" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 2 songs and 1 recording ✓" })).toBeVisible();
+  await expect(page.getByText("didn't come in")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "See your songs" }).click();
+  await page.getByRole("link", { name: new RegExp(`Gravel Road ${tag}`) }).click();
+  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("[Verse]\nDown the gravel road\nDon’t look back");
+  await expect(page.getByRole("textbox", { name: "Recording name" })).toHaveValue("New Recording 3");
+
+  // The same export again: both skipped, nothing doubled.
+  await page.goto("/twang/import");
+  await page.getByLabel("Choose the export zip").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
+  await page.getByRole("button", { name: "Import 2 songs" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 0 songs and 0 recordings ✓" })).toBeVisible();
+  await expect(page.getByText("2 songs were already here from an earlier import")).toBeVisible();
+  await page.goto("/twang");
+  await expect(page.getByRole("link", { name: new RegExp(`Gravel Road ${tag}`) })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

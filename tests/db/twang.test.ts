@@ -13,6 +13,7 @@ import {
   foldersFor,
   getFolder,
   getSong,
+  importSong,
   renameFolder,
   restoreSong,
   saveSong,
@@ -185,5 +186,34 @@ describeDb("Twang", () => {
 
     const unknown = await lookupWord(writer, "zzqxv");
     expect(unknown).toEqual({ word: "zzqxv", syllables: null, perfect: [], close: [], meanings: [] });
+  });
+
+  it("imports a Master Writer song once: no folder, and a second import skips it", async () => {
+    const { writer, other } = await people();
+    const nobody = await makeUser();
+    await expect(importSong(nobody, { key: "12", title: "Gravel Road", lyrics: "la" })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(importSong(writer, { key: "../12", title: "x", lyrics: "" })).rejects.toBeInstanceOf(InputError);
+
+    const first = await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "[Verse]\nDown the gravel road" });
+    expect(first).toMatchObject({ created: true, inTrash: false, recordings: [] });
+    expect(await getSong(writer, first.id)).toMatchObject({ title: "Gravel Road", lyrics: "[Verse]\nDown the gravel road", folderId: null });
+
+    // Edited in Twang, then imported again: skipped, the edit stays.
+    await saveSong(writer, first.id, song("Gravel Road (new)", "edited"));
+    const again = await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "old" });
+    expect(again).toMatchObject({ id: first.id, created: false, inTrash: false });
+    expect((await getSong(writer, first.id)).lyrics).toBe("edited");
+
+    // Someone else importing the same export gets their own song.
+    const theirs = await importSong(other, { key: "12", title: "Gravel Road", lyrics: "" });
+    expect(theirs.created).toBe(true);
+    expect(theirs.id).not.toBe(first.id);
+
+    // In the Trash: still skipped, and flagged so nothing is added to it.
+    await trashSong(writer, first.id);
+    expect(await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "" })).toMatchObject({ created: false, inTrash: true });
+    // Deleted for good: a later import brings it back.
+    await deleteSongForever(writer, first.id);
+    expect((await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "" })).created).toBe(true);
   });
 });

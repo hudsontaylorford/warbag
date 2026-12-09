@@ -115,3 +115,10 @@ export function wordAt(text: string, start: number, end: number): string | null 
   }
   return ONE_WORD.test(word) ? word : null;
 }
+
+/** A file name made into a recording name: no folder, no extension, tidy spaces. */
+export function nameFromFile(fileName: string): string {
+  const base = fileName.split(/[\\/]/).pop() ?? "";
+  const name = base.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+  return name.slice(0, 120) || "Recording";
+}

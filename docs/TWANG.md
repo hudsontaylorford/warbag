@@ -1,8 +1,8 @@
 # Twang
 
-Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, and keep voice memos with each song. Deleted songs wait in the Trash until you restore them or delete them for good.
+Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, keep voice memos with each song, and import songs from Master Writer. Deleted songs wait in the Trash until you restore them or delete them for good.
 
-Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer.zip` in Drive "Warbag — Project Archive"). Named by Hudson on 2026-12-01; the first version was approved 2026-12-09, in three PRs: songs, word help, voice memos. The Master Writer import is a later brief. This file is Twang's README and roadmap; warbag's ROADMAP.md only points here.
+Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer.zip` in Drive "Warbag — Project Archive"). Named by Hudson on 2026-12-01; the first version was approved 2026-12-09, in three PRs: songs, word help, voice memos. The Master Writer import followed the same day, at Hudson's request. This file is Twang's README and roadmap; warbag's ROADMAP.md only points here.
 
 ## Where the code is
 
@@ -13,11 +13,12 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `src/lib/twang/songs.ts` | Server: who may see, write, file, trash, restore and delete songs and folders. |
 | `src/lib/twang/recordings.ts`, `src/lib/twang/range.ts` | Server: voice memos (add, list, rename, delete, open) and the byte ranges Safari asks for. |
 | `src/app/twang/recordings/[id]/route.ts` | Plays a recording, for its owner only. |
+| `src/lib/twang/master-writer.ts` | Reads a Master Writer export (its folders and RTF lyrics). Pure; runs in the browser and tests. |
 | `src/lib/twang/words.ts` | Server: word help (rhymes, syllables, meanings, synonyms) from the bundled word lists. |
 | `data/twang/` | The word lists (gzipped) and their licences. Built by `scripts/twang-words.mjs`. |
-| `src/app/twang/` | The pages: `/twang` (songs, or one folder's with `?folder=`), `/twang/new`, `/twang/[id]` (one song), `/twang/folders`, `/twang/trash`. |
-| `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql` | `twang_songs`, `twang_folders`, `twang_recordings`. |
-| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `e2e/twang.spec.ts` | Tests. |
+| `src/app/twang/` | The pages: `/twang` (songs, or one folder's with `?folder=`), `/twang/new`, `/twang/[id]` (one song), `/twang/folders`, `/twang/trash`, `/twang/import`. |
+| `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql`, `0040_twang_import_key.sql` | `twang_songs`, `twang_folders`, `twang_recordings`, and the import key on songs. |
+| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `e2e/twang.spec.ts` | Tests. |
 
 ## Who can use it
 
@@ -52,7 +53,17 @@ Approved by Hudson 2026-12-09 (4 MB each). Under the lyrics on a song's page: **
 - **Storage:** the private Vercel Blob store (the same one as Mosey receipts, `BLOB_READ_WRITE_TOKEN`), at `twang/<owner id>/<recording id>.<ext>`. No Blob address reaches a browser: `/twang/recordings/[id]` checks app access and ownership on every request, says "Not found" to anyone else, sends `no-store` and `nosniff`, and answers byte ranges (Safari won't play audio without them). Development and tests use a folder instead (`TWANG_STORE_DIR`, refused in production).
 - **Privacy:** like songs, only the owner; admins don't hear other people's recordings. Losing app access ends playback on the next request.
 - **Trash:** a song's recordings stay with it in the Trash (none can be added there) and come back when it's restored. **Delete forever** on the song deletes its recordings and their files too.
-- **Later:** recording in the browser, and importing Master Writer's voice memos.
+- **Later:** recording in the browser.
+
+## Import from Master Writer
+
+Asked for by Hudson 2026-12-09: imported songs go under **All songs** with no folder, and importing the same export again skips songs already here.
+
+- **Using it:** Songs → **Import** → **Choose the export zip**. The page lists what it found (each song with its recordings, or "Lyrics"), then **Import N songs**. It ends with what came in, what was skipped and any problems, and **See your songs**.
+- **How it works:** the zip is opened **on the device** (exports are bigger than Vercel's 4.5 MB request limit), then each song is sent on its own, and each recording goes through the same checks as **Add a recording**. Keep the page open until it's done; leaving asks first.
+- **What it reads:** one folder per song, named `<title>_<Master Writer id>`, with `Lyrics/<title>_Version<n>.rtf` (the highest version is used) and any `Audio/` files (MP3, M4A, WAV). The RTF's first line is the title; a "Version n" line under it is dropped; bold and fonts are dropped, text and line breaks kept. Recordings over 4 MB are left out with a note.
+- **Re-importing:** each song remembers its Master Writer id (`import_key`, `mw:<id>`, unique per person). A song already imported is skipped and keeps any edits made in Twang; its missing recordings (by name) are added, unless it's in the Trash. A song deleted forever can be imported again.
+- **Checks:** the same as any song (app access, title and lyrics limits, 5,000 songs) plus a numeric id. Audited as `twang.song.import`.
 
 ## Look
 
@@ -60,5 +71,4 @@ Approved by Hudson 2026-12-09 (4 MB each). Under the lyrics on a song's page: **
 
 ## Roadmap
 
-1. **Import from Master Writer** (a later brief): songs and voice memos from its export zip.
-2. Later, each needing Hudson's go: version history, sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), starred words, recording in the browser.
+1. Later, each needing Hudson's go: version history, sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), starred words, recording in the browser.

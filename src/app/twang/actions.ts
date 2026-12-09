@@ -11,10 +11,12 @@ import {
   createSong,
   deleteFolder,
   deleteSongForever,
+  importSong,
   renameFolder,
   restoreSong,
   saveSong,
   trashSong,
+  type ImportedSong,
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
 import { addRecording, deleteRecording, MAX_RECORDING_BYTES, renameRecording, type Recording } from "@/lib/twang/recordings";
@@ -78,6 +80,12 @@ export async function renameRecordingAction(id: string, name: string): Promise<{
 export async function deleteRecordingAction(id: string): Promise<{ ok?: boolean; error?: string }> {
   const r = await quiet((actor) => deleteRecording(actor, id), RECORDING_GONE, "Something went wrong and nothing was deleted. Try again.");
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** Brings in one song from a Master Writer export (no folder; skipped if it was imported before). */
+export async function importSongAction(song: { key: string; title: string; lyrics: string }): Promise<{ song?: ImportedSong; error?: string }> {
+  const r = await quiet((actor) => importSong(actor, song), "Twang isn't available to you any more.", "Something went wrong and this song wasn't imported. Try again.");
+  return r.ok ? { song: r.value } : { error: r.error };
 }
 
 /** Moves a song to the Trash and goes back to the list. */
