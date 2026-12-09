@@ -8,6 +8,8 @@ import { Alert } from "@/components/ui/Alert";
 import { focus, washPill } from "@/components/ui/look";
 import { lookupWordAction, trashSongAction } from "./actions";
 import { Words, type WordsState } from "./Words";
+import { Recordings } from "./Recordings";
+import type { Recording } from "@/lib/twang/recordings";
 import { Lyrics } from "./Lyrics";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
@@ -52,7 +54,17 @@ function TrashForm({ id }: { id: string }) {
  * Everything saves by itself. `song` is null for a new
  * song, which starts in `folderId` when it was opened from a folder.
  */
-export function Editor({ song, folders, folderId = null }: { song: Song | null; folders: Folder[]; folderId?: string | null }) {
+export function Editor({
+  song,
+  folders,
+  folderId = null,
+  recordings = [],
+}: {
+  song: Song | null;
+  folders: Folder[];
+  folderId?: string | null;
+  recordings?: Recording[];
+}) {
   const router = useRouter();
   const initial: SongFields = song ? { title: song.title, lyrics: song.lyrics, folderId: song.folderId } : { title: "", lyrics: "", folderId };
   const { id, fields, update, state, retry, flush } = useSongSaver(song?.id ?? null, initial);
@@ -141,6 +153,7 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
 
         <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onWord={setWord} tools={lookup} />
         <Status state={state} isNew={isNew} retry={retry} />
+        <Recordings songId={id} initial={recordings} />
       </div>
       {/* Phone: below the lyrics. Wide screen: a column beside them that stays in view. */}
       <div

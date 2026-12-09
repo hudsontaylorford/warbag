@@ -1,6 +1,6 @@
 # Twang
 
-Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, and look up rhymes, meanings and synonyms for a word. Deleted songs wait in the Trash until you restore them or delete them for good.
+Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, and keep voice memos with each song. Deleted songs wait in the Trash until you restore them or delete them for good.
 
 Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer.zip` in Drive "Warbag — Project Archive"). Named by Hudson on 2026-12-01; the first version was approved 2026-12-09, in three PRs: songs, word help, voice memos. The Master Writer import is a later brief. This file is Twang's README and roadmap; warbag's ROADMAP.md only points here.
 
@@ -11,11 +11,13 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `src/lib/twang/song.ts` | Shapes, `cleanFields` (the server's check on every save), section labels, folder names. Pure; runs in the browser and tests. |
 | `src/lib/twang/syllables.ts` | The syllable estimate. Pure; runs in the browser only. |
 | `src/lib/twang/songs.ts` | Server: who may see, write, file, trash, restore and delete songs and folders. |
+| `src/lib/twang/recordings.ts`, `src/lib/twang/range.ts` | Server: voice memos (add, list, rename, delete, open) and the byte ranges Safari asks for. |
+| `src/app/twang/recordings/[id]/route.ts` | Plays a recording, for its owner only. |
 | `src/lib/twang/words.ts` | Server: word help (rhymes, syllables, meanings, synonyms) from the bundled word lists. |
 | `data/twang/` | The word lists (gzipped) and their licences. Built by `scripts/twang-words.mjs`. |
 | `src/app/twang/` | The pages: `/twang` (songs, or one folder's with `?folder=`), `/twang/new`, `/twang/[id]` (one song), `/twang/folders`, `/twang/trash`. |
-| `db/migrations/0038_twang_songs.sql` | `twang_songs`, `twang_folders`. |
-| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/db/twang.test.ts`, `e2e/twang.spec.ts` | Tests. |
+| `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql` | `twang_songs`, `twang_folders`, `twang_recordings`. |
+| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `e2e/twang.spec.ts` | Tests. |
 
 ## Who can use it
 
@@ -42,12 +44,21 @@ Hudson chose bundled lists (2026-12-09): nothing leaves warbag, and lyrics are n
 - **Where the words come from:** the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (BSD-style licence) for sounds and syllables, and [Open English WordNet](https://en-word.net/) 2024 (CC BY 4.0, based on Princeton WordNet) for meanings and synonyms, trimmed to 6 meanings and 8 synonyms each. Credit is under the panel; full licences are in `data/twang/`. Rhymes only come from words in WordNet or a short list of everyday words, which keeps most names and odd spellings out. "Everyday" is judged by how many meanings WordNet gives a word.
 - **Size and speed:** about 7.4 MB of gzipped files, read once per server instance (under a second), then a look-up takes a few milliseconds. `next.config.ts` ships them with the `/twang` pages. To refresh them: `node scripts/twang-words.mjs`.
 
+## Recordings (voice memos)
+
+Approved by Hudson 2026-12-09 (4 MB each). Under the lyrics on a song's page: **Add a recording** takes an MP3, M4A or WAV file from the phone or computer; each recording is a card with its name (tap to rename, saves on Enter or leaving the field), a player, its kind, size and date, and **Delete forever** (two taps). Nothing shows as added, renamed or deleted until the server confirms, and each of those is announced.
+
+- **Checks:** the type comes from the file's first bytes, not its name or what the browser says (WAV `RIFF…WAVE`, M4A an MP4 `ftyp` with an audio brand, MP3 `ID3` or an MPEG audio frame). 4 MB at most (Vercel takes 4.5 MB per request); up to 50 per song and 2,000 per person. The name starts as the file name without its extension (up to 120 characters).
+- **Storage:** the private Vercel Blob store (the same one as Mosey receipts, `BLOB_READ_WRITE_TOKEN`), at `twang/<owner id>/<recording id>.<ext>`. No Blob address reaches a browser: `/twang/recordings/[id]` checks app access and ownership on every request, says "Not found" to anyone else, sends `no-store` and `nosniff`, and answers byte ranges (Safari won't play audio without them). Development and tests use a folder instead (`TWANG_STORE_DIR`, refused in production).
+- **Privacy:** like songs, only the owner; admins don't hear other people's recordings. Losing app access ends playback on the next request.
+- **Trash:** a song's recordings stay with it in the Trash (none can be added there) and come back when it's restored. **Delete forever** on the song deletes its recordings and their files too.
+- **Later:** recording in the browser, and importing Master Writer's voice memos.
+
 ## Look
 
 "Cards and pills", shared with Gyfte (Hudson 2026-12-09): see Twang in `docs/DESIGN.md`. The classes come from `src/components/ui/look.ts`.
 
 ## Roadmap
 
-1. **Voice memos** (next PR): per song, Recordings (upload, play, rename, delete for good), MP3, M4A or WAV up to 4 MB, in the private Blob store, served only after an owner check.
-2. **Import from Master Writer** (a later brief): songs and voice memos from its export zip.
-3. Later, each needing Hudson's go: version history, sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), starred words, recording in the browser.
+1. **Import from Master Writer** (a later brief): songs and voice memos from its export zip.
+2. Later, each needing Hudson's go: version history, sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), starred words, recording in the browser.

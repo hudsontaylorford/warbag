@@ -30,6 +30,7 @@ export default defineConfig({
       BETTER_AUTH_URL: `http://localhost:${PORT}`,
       EMAIL_OUTBOX_FILE: OUTBOX,
       RECEIPT_STORE_DIR: path.join(path.dirname(OUTBOX), "receipts"),
+      TWANG_STORE_DIR: path.join(path.dirname(OUTBOX), "twang"),
       ANTHROPIC_API_KEY: "",
       AUTH_RATE_LIMIT: "off",
     },

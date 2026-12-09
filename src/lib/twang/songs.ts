@@ -166,8 +166,14 @@ export async function restoreSong(actor: Actor, id: string): Promise<void> {
 export async function deleteSongForever(actor: Actor, id: string): Promise<void> {
   const r = await own(actor, id);
   if (!r.trashed_at) throw new InputError("Move the song to the Trash first.");
+  // Its recordings go too: note their files, delete the rows (cascade), then the files.
+  const { rows: files } = await pool.query<{ blob_path: string }>("select blob_path from twang_recordings where song_id = $1", [r.id]);
   await pool.query("delete from twang_songs where id = $1 and owner_id = $2", [r.id, actor.id]);
   await audit(pool, actor.id, "twang.song.delete", `${APP}/song/${r.id}`);
+  if (files.length) {
+    const { removeRecordingFiles } = await import("./recordings");
+    await removeRecordingFiles(files.map((f) => f.blob_path));
+  }
 }
 
 /** This person's Trash, most recently trashed first. Nothing in it expires. */
