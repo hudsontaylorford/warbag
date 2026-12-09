@@ -2,6 +2,13 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Twang: first version started, import second (Hudson)
+
+Hudson lifted the after-trial hold ("start twang now, import second"). Three PRs: songs (PR 159), word help, voice memos; the Master Writer import is a later brief.
+
+- **Songs (PR 159):** private to the owner, checked on the server; folders; Trash that never empties itself, Restore, two-tap Delete forever. Sections are plain "[Label]" lines (any line that's only [something] counts). Syllables per line are a spelling estimate made on the device; lyrics never leave the page.
+- **Word help:** from bundled word lists (Hudson's pick, multiple choice): CMUdict for rhymes and syllables, Open English WordNet for synonyms and definitions, stored with warbag; nothing leaves warbag. Licences checked before building.
+
 ## 2026-12-09 · Gyfte: "I received this" (Hudson)
 
 Molly's own list showed a gift in "Got it"; nothing a shopper does moves a gift there, so she most likely tapped Got it reading it as "OK". Hudson: "do all three". Built in PR 157.

@@ -175,5 +175,5 @@ Member-experience plan: `docs/GYFTE-UX-PLAN.md`. All of it is live (L3, "Send si
 ## Waiting on
 
 - App packages kept somewhere permanent (Hudson); old app data exports when each app is rebuilt.
-- **Twang (songwriting):** named 2026-12-01; a first version is proposed but not approved or built, and waits until after the Mosey trial (2026-11-30). Voice memos are in it (up to 4 MB each).
+- **Twang (songwriting):** live for Hudson at /twang (PR 159, 2026-12-09): songs, folders, Trash with Delete forever, section buttons and syllables per line. Next: word help (bundled word lists), then voice memos; the Master Writer import after that. Docs: docs/TWANG.md.
 - **Reviews by a person:** PRs 66 to 99 haven't been read by hand.
