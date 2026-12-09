@@ -31,7 +31,10 @@ export function useDesk(): Desk {
 
 
 /** A pane on a wide screen: its own scroll, a hairline on the right. */
-const pane = "lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-line";
+// Each pane is also a positioning box (relative), so hidden absolutely placed
+// pieces inside it (like the file input behind Add a recording) scroll with it
+// instead of stretching the page.
+const pane = "lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-line";
 
 /**
  * Folders | Songs | the song | Words. A phone shows the songs, or one song
@@ -123,7 +126,7 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
 
   return (
     <DeskContext.Provider value={desk}>
-      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[17rem_minmax(0,1fr)_20rem] xl:grid-cols-[13rem_17rem_minmax(0,1fr)_22rem]">
+      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)_20rem] xl:grid-cols-[13rem_17rem_minmax(0,1fr)_22rem]">
         <FoldersPane folders={folders} current={current?.id ?? null} all={rows.length} inFolder={inFolder} inTrash={inTrash} query={linkQuery} />
         <SongsPane
           view={view}
@@ -139,13 +142,13 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
           audioOnly={audioOnly}
           query={linkQuery}
         />
-        <main className={`${view === "list" ? "hidden" : ""} min-w-0 px-4 py-5 lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
+        <main className={`${view === "list" ? "hidden" : ""} min-w-0 px-4 py-5 lg:relative lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
           <Fragment key={fresh}>{children}</Fragment>
         </main>
         <aside
           ref={wordsPane}
           aria-label="Words"
-          className={`${view === "list" ? "hidden" : ""} scroll-mt-2 border-t border-line px-4 py-5 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
+          className={`${view === "list" ? "hidden" : ""} scroll-mt-2 border-t border-line px-4 py-5 lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
         >
           <Words state={words} query={query} onQuery={setQuery} lookUp={(w) => void lookUp(w)} />
         </aside>
@@ -191,7 +194,7 @@ function FoldersPane({
       </li>
     );
   return (
-    <nav aria-label="Folders" className="hidden xl:flex xl:min-h-0 xl:flex-col xl:gap-4 xl:overflow-y-auto xl:border-r xl:border-line xl:px-3 xl:py-4">
+    <nav aria-label="Folders" className="hidden xl:relative xl:flex xl:min-h-0 xl:flex-col xl:gap-4 xl:overflow-y-auto xl:border-r xl:border-line xl:px-3 xl:py-4">
       <h2 className={`${sectionLabel} mx-3`}>Folders</h2>
       <ul className="flex flex-col gap-0.5">
         {row(current === null, `/twang${query(null)}`, "All songs", all)}
