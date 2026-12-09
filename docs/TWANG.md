@@ -72,6 +72,7 @@ Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will
 - **From 80rem (desktop):** four panes side by side, each scrolling on its own: **Folders** (All songs and each folder with its count, **+ Folder** to add one in place, then Trash, Import, and Rename or delete folders), **Songs** (newest change first, the open song marked, **New song**), the song, and **Words**.
 - **From 64rem (tablet landscape):** Songs (with the folders as pills), the song and Words.
 - **Phone:** one screen at a time, as before: the songs, or one song with Words under it.
+- From 64rem the workspace fills the window exactly: the page never scrolls and the header stays put; each pane scrolls on its own. (Each pane is a positioning box, so hidden pieces inside it, like the file input behind Add a recording, can't stretch the page. Fixed 2026-12-09 after Hudson saw the page scroll past the panes.) A phone scrolls the page as usual.
 - The shared warbag header is a slim full-width bar here. A song's row in the list updates as soon as the server confirms a save. Moving to another song sends any change still waiting first.
 
 ## Look

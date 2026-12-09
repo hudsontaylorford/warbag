@@ -241,3 +241,31 @@ test("import a Master Writer export: songs with no folder, recordings, and a sec
   await expect(page.getByRole("link", { name: new RegExp(`Gravel Road ${tag}`) })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("on a wide screen the workspace fills the window and each pane scrolls on its own; a phone scrolls the page", async ({ page, browser }) => {
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  await page.getByRole("textbox", { name: "Title" }).fill(`Long Haul ${randomUUID().slice(0, 4)}`);
+  await page.getByRole("textbox", { name: "Lyrics" }).fill(Array.from({ length: 90 }, (_, n) => `mile ${n} of the long haul`).join("\n"));
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const url = new URL(page.url()).pathname;
+  // A phone: one long page.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+
+  const wide = await browser.newContext({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 900 } });
+  await wide.addCookies(await page.context().cookies());
+  const desk = await wide.newPage();
+  for (const [width, height] of [[1100, 800], [1440, 900], [1900, 1000], [1440, 1600]]) {
+    await desk.setViewportSize({ width, height });
+    await desk.goto(url);
+    await expect(desk.getByRole("textbox", { name: "Lyrics" })).toBeVisible();
+    const sizes = await desk.evaluate(() => ({ page: document.documentElement.scrollHeight, window: window.innerHeight, song: document.querySelector("main")!.scrollHeight > document.querySelector("main")!.clientHeight }));
+    expect([width, height, sizes]).toEqual([width, height, { page: height, window: height, song: true }]);
+  }
+  // Scrolling the song moves the song, not the page or the header.
+  await desk.mouse.move(700, 500);
+  await desk.mouse.wheel(0, 2000);
+  await expect.poll(() => desk.evaluate(() => document.querySelector("main")!.scrollTop)).toBeGreaterThan(0);
+  expect(await desk.evaluate(() => window.scrollY)).toBe(0);
+  await wide.close();
+});
