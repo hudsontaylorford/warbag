@@ -94,8 +94,21 @@ test("look up a word: from the lyrics with its Rhymes button, or typed in the Wo
   await lyrics.press("ArrowLeft");
   await page.getByRole("button", { name: "Rhymes: ranch" }).click();
   await expect(words.getByText("· 1 syllable")).toBeVisible();
+  await expect(words.getByText("This line: 4 syllables")).toBeVisible();
+  await expect(words.getByText("From warbag’s own word lists.")).toBeVisible(); // Datamuse is off in tests
   await expect(words.getByText(/branch/)).toBeVisible();
-  await expect(words.getByText(/cattle farm/)).toBeVisible();
+  // The syllable filter, then the tabs (arrow keys move between them).
+  await words.getByRole("button", { name: "2", exact: true }).click();
+  await expect(words.getByRole("button", { name: "2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(words.getByText(/\bbranch\b/)).toHaveCount(0);
+  await words.getByRole("button", { name: "Any" }).click();
+  await words.getByRole("tab", { name: "Synonyms" }).click();
+  await expect(words.getByRole("tabpanel", { name: "Synonyms" })).toContainText("spread");
+  await page.keyboard.press("ArrowRight");
+  await expect(words.getByRole("tab", { name: "Definition" })).toBeFocused();
+  await expect(words.getByRole("tab", { name: "Definition" })).toHaveAttribute("aria-selected", "true");
+  await expect(words.getByRole("tabpanel", { name: "Definition" })).toContainText("cattle farm");
+  await words.getByRole("tab", { name: "Rhymes" }).click();
   await expect(words.getByRole("searchbox", { name: "Word to look up" })).toHaveValue("ranch");
   // The cursor stays in the lyrics: typing carries on where it was.
   await lyrics.press("End");

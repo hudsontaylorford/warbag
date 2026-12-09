@@ -1,0 +1,101 @@
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { admin, describeDb, makeUser } from "../support/db";
+import { pool } from "@/lib/db";
+import { grantApp } from "@/lib/access";
+import { lookupWord } from "@/lib/twang/words";
+
+// Made-up Datamuse answers: no test calls Datamuse for real.
+type Answer = { status?: number; body?: unknown };
+let answers: (q: URLSearchParams) => Answer;
+const asked: URL[] = [];
+
+describeDb("Twang word help with Datamuse", () => {
+  beforeEach(() => {
+    asked.length = 0;
+    vi.stubEnv("TWANG_DATAMUSE", "on");
+    vi.stubEnv("DATAMUSE_API_KEY", "made-up-key"); // so the test still runs after 2027-02-01
+    vi.stubGlobal("fetch", async (input: URL | string) => {
+      const url = new URL(String(input));
+      asked.push(url);
+      const a = answers(url.searchParams);
+      return new Response(JSON.stringify(a.body ?? []), { status: a.status ?? 200, headers: { "content-type": "application/json" } });
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  afterAll(async () => {
+    await pool.end();
+    await admin.end();
+  });
+
+  async function writer() {
+    const hudson = await makeUser({ isAdmin: true });
+    const w = await makeUser();
+    await grantApp(hudson, "twang", { userId: w.id });
+    return w;
+  }
+  const words = (f: { word: string }[]) => f.map((x) => x.word);
+
+  it("uses Datamuse first, sending only the one word, and keeps single words", async () => {
+    answers = (q) => {
+      if (q.get("sp")) return { body: [{ word: "ember", numSyllables: 2, tags: ["query", "pron:EH1 M B ER0 "], defs: ["n\tA glowing piece of coal. ", "n\tA glowing piece of coal. "] }] };
+      if (q.get("rel_rhy")) return { body: [{ word: "december", numSyllables: 3 }, { word: "in november", numSyllables: 4 }, { word: "ember" }, { word: "member", numSyllables: 2 }] };
+      if (q.get("rel_nry")) return { body: [{ word: "timber", numSyllables: 2 }] };
+      if (q.get("rel_syn")) return { body: [{ word: "coal", numSyllables: 1 }, { word: "cinder", numSyllables: 2 }] };
+      return { body: [{ word: "spark", numSyllables: 1 }] };
+    };
+    const help = await lookupWord(await writer(), "Ember");
+    expect(help).toEqual({
+      word: "ember",
+      syllables: 2,
+      rhymes: [
+        { word: "december", syllables: 3 },
+        { word: "member", syllables: 2 },
+      ],
+      near: [{ word: "timber", syllables: 2 }],
+      rhymeFrom: { kind: "datamuse" },
+      synonyms: [
+        { word: "coal", syllables: 1 },
+        { word: "cinder", syllables: 2 },
+        { word: "spark", syllables: 1 },
+      ],
+      meanings: [{ pos: "noun", definition: "A glowing piece of coal.", synonyms: [] }],
+      wordsFrom: "datamuse",
+    });
+    // Only Datamuse, and only the word (the other values are Datamuse's own switches).
+    expect(asked.length).toBe(5);
+    for (const url of asked) {
+      expect(url.origin + url.pathname).toBe("https://api.datamuse.com/words");
+      const values = [...url.searchParams].filter(([k]) => !["md", "max", "qe"].includes(k)).map(([, v]) => v);
+      expect(values).toEqual(["ember"]);
+    }
+  });
+
+  it("falls back to warbag's own lists, quietly, when Datamuse refuses or fails", async () => {
+    const w = await writer();
+    answers = () => ({ status: 429 });
+    const heart = await lookupWord(w, "heart");
+    expect(heart.rhymeFrom).toEqual({ kind: "lists" });
+    expect(words(heart.rhymes)).toContain("part");
+    expect(heart.wordsFrom).toBe("lists");
+
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("network down");
+    });
+    expect((await lookupWord(w, "heart")).rhymeFrom).toEqual({ kind: "lists" });
+
+    answers = () => ({ body: { not: "a list" } });
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
+    expect((await lookupWord(w, "heart")).rhymeFrom).toEqual({ kind: "lists" });
+  });
+
+  it("rhymes a word nobody knows from the sound Datamuse guesses, labelled", async () => {
+    answers = (q) => (q.get("sp") ? { body: [{ word: "zzkite", numSyllables: 1, tags: ["query", "pron:Z K AY1 T "] }] } : { body: [] });
+    const help = await lookupWord(await writer(), "zzkite");
+    expect(help.rhymeFrom).toEqual({ kind: "sound" });
+    expect(words(help.rhymes)).toEqual(expect.arrayContaining(["kite", "night"]));
+    expect(help.syllables).toBe(1);
+  });
+});

@@ -1,0 +1,75 @@
+import "server-only";
+
+/**
+ * Datamuse (https://www.datamuse.com/api/), Twang's first source for word
+ * help (Hudson 2026-12-09). Only the one looked-up word is sent, from the
+ * server, never lyrics; answers are used for that look-up and never stored.
+ * Datamuse keeps a temporary query log that it discards at the end of the
+ * day. Any failure (slow, down, refused, odd answer) returns null and Twang
+ * falls back to its own word lists, quietly.
+ *
+ * Free with no key up to 100,000 requests a day until 2027-02-01; from then
+ * on Datamuse wants a key on every request (DATAMUSE_API_KEY, server-only).
+ */
+
+const BASE = "https://api.datamuse.com/words";
+const TIMEOUT_MS = 2500;
+/** From this day Datamuse needs a key; without one, Twang uses its own lists. */
+const KEY_NEEDED_FROM = Date.parse("2027-02-01T00:00:00Z");
+
+export type DatamuseWord = {
+  word: string;
+  numSyllables?: number;
+  tags?: string[];
+  defs?: string[];
+};
+
+/** Off in tests (TWANG_DATAMUSE=off), so no test ever calls Datamuse for real. */
+export function datamuseOn(now = Date.now()): boolean {
+  if (process.env.TWANG_DATAMUSE === "off") return false;
+  if (now >= KEY_NEEDED_FROM && !process.env.DATAMUSE_API_KEY) return false;
+  return true;
+}
+
+/** One Datamuse query, or null if it can't be had in time. */
+export async function datamuse(params: Record<string, string>): Promise<DatamuseWord[] | null> {
+  if (!datamuseOn()) return null;
+  const url = new URL(BASE);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  // TODO(Datamuse key): once Datamuse says how a key is sent, add
+  // process.env.DATAMUSE_API_KEY to the request here. Until then none is sent.
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store", headers: { accept: "application/json" } });
+    if (!res.ok) return null; // 401, 403 and 429 included: fall back quietly.
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return null;
+    return body.filter((x): x is DatamuseWord => !!x && typeof x === "object" && typeof (x as DatamuseWord).word === "string");
+  } catch {
+    return null;
+  }
+}
+
+/** Datamuse's pronunciation of the word (from its "pron:" tag), as phones. */
+export function pronOf(w: DatamuseWord | undefined): string[] | null {
+  const tag = w?.tags?.find((t) => t.startsWith("pron:"));
+  const phones = tag?.slice(5).trim().split(/\s+/).filter(Boolean) ?? [];
+  return phones.some((p) => /\d$/.test(p)) ? phones : null;
+}
+
+const POS: Record<string, string> = { n: "noun", v: "verb", adj: "adjective", adv: "adverb", u: "" };
+
+/** Datamuse's definitions ("v\tTo …"), tidied, at most `max`. */
+export function defsOf(w: DatamuseWord | undefined, max = 8): { pos: string; definition: string }[] {
+  const out: { pos: string; definition: string }[] = [];
+  const seen = new Set<string>();
+  for (const d of w?.defs ?? []) {
+    const [pos, ...rest] = d.split("\t");
+    const definition = rest.join(" ").replace(/\s+/g, " ").trim();
+    const key = definition.toLowerCase();
+    if (!definition || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ pos: POS[pos] ?? pos, definition });
+    if (out.length === max) break;
+  }
+  return out;
+}
