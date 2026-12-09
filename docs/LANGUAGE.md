@@ -111,6 +111,17 @@
 | Trash | Where a note goes when you move it there. Kept 30 days; Restore puts it back on top. **Empty trash** deletes everything in it for good. |
 | Import from Stickies | Adds notes from the old Stickies app's notes.json or trash.json, as new notes. |
 
+## Twang words
+
+| Label | Means |
+|---|---|
+| Song | One song: a title and its lyrics. A song with no title shows as **Untitled**. |
+| Lyrics | The song's words. Saved as you type. |
+| Section | A label on its own line, like [Chorus]. The buttons are **+ Intro**, **+ Verse**, **+ Pre-chorus**, **+ Chorus**, **+ Bridge**, **+ Outro**. |
+| Syllables | The quiet numbers beside each line: an estimate, worked out on your device. |
+| Folder | Where a song is filed. A song is in one folder or none. **All songs** shows every song. Deleting a folder keeps its songs. |
+| Trash | Where a song goes when you move it there. Kept until you **Restore** it or **Delete forever** (two taps). Nothing in Twang's Trash is deleted by itself (unlike Jot's 30 days). |
+
 ## Getting around
 
 | Label | Means |
