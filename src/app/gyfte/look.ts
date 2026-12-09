@@ -24,7 +24,7 @@ export const groupRows = "divide-y divide-line";
 /** A family row: tall enough for a name and a count. */
 export const familyRow = "flex min-h-19 items-center justify-between gap-3 py-3";
 
-/** The "Got it" tray: a rounded wash card. */
+/** The "Received" tray: a rounded wash card. */
 export const tray = "rounded-card border border-line bg-wash px-card";
 export const traySummary = "min-h-12 cursor-pointer content-center text-[17px] font-semibold";
 

@@ -13,7 +13,7 @@ import { card, giftMeta, giftName, washPill } from "../look";
 /**
  * One gift on its card: name (opens its link), the quiet line under it
  * (Most wanted, price chip, details, store), then Most wanted and More for
- * the list's editors, and the claim pill for shoppers. In the Got it tray
+ * the list's editors, and the claim pill for shoppers. In the Received tray
  * (flat) it's a plain row instead of a card.
  */
 export function ItemRow({
@@ -25,6 +25,7 @@ export function ItemRow({
   readOnly = false,
   picture = false,
   flat = false,
+  canMarkReceived = true,
 }: {
   item: Item;
   store: string;
@@ -35,8 +36,10 @@ export function ItemRow({
   history?: boolean;
   /** "Show pictures from links" is on: a small picture from the gift's link, when the shop has one. */
   picture?: boolean;
-  /** Inside the Got it tray: a plain row, not a card. */
+  /** Inside the Received tray: a plain row, not a card. */
   flat?: boolean;
+  /** "I received this" is offered from the list's day on; undo always. */
+  canMarkReceived?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Mounted from the first More on, so closing the sheet keeps a half-typed edit.
@@ -104,6 +107,12 @@ export function ItemRow({
               {store && <span>{store} ↗</span>}
             </span>
           )}
+          {/* Who marked it, for the list's managers (older marks don't say). */}
+          {received && item.receivedBy && (
+            <span className="mt-1.5 text-sm text-soft">
+              Marked received by {item.receivedBy}, {receivedDay(item.receivedAt!)}
+            </span>
+          )}
           {item.notes && <span className="mt-1.5 text-[15px] break-words whitespace-pre-line">{item.notes}</span>}
         </div>
       </div>
@@ -143,6 +152,7 @@ export function ItemRow({
           <EditItem
             item={item}
             received={received}
+            canMarkReceived={canMarkReceived}
             history={history}
             onSaved={() => {
               setOpen(false);
@@ -168,16 +178,18 @@ export function ItemRow({
 function EditItem({
   item,
   received,
+  canMarkReceived,
   history,
   onSaved,
   onDone,
 }: {
   item: Item;
   received: boolean;
+  canMarkReceived: boolean;
   history: boolean;
   /** After the server confirms a save: the sheet closes. */
   onSaved: () => void;
-  /** After Got it or Undo Got it is confirmed. */
+  /** After I received this or Undo received is confirmed. */
   onDone: () => void;
 }) {
   const [saveState, saveAction, saving] = useActionState(async (prev: Parameters<typeof updateItemAction>[0], form: FormData) => {
@@ -246,15 +258,17 @@ function EditItem({
       </form>
 
       <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-        <form action={gotAction} className="flex-1">
-          <input type="hidden" name="id" value={item.id} />
+        {/* Only from the list's day on: before it a gift can't have arrived (and it read as "OK"). */}
+        {(received || canMarkReceived) && (
+          <form action={gotAction} className="flex-1">
+            <input type="hidden" name="id" value={item.id} />
             {history && <input type="hidden" name="history" value="1" />}
-
-          <input type="hidden" name="received" value={String(!received)} />
-          <Button type="submit" variant="quiet" disabled={gotPending}>
-            {received ? "Undo Got it" : "Got it"}
-          </Button>
-        </form>
+            <input type="hidden" name="received" value={String(!received)} />
+            <Button type="submit" variant="quiet" disabled={gotPending}>
+              {received ? "Undo received" : "I received this"}
+            </Button>
+          </form>
+        )}
         {!confirmDelete ? (
           <div className="flex-1">
             <Button variant="quiet" onClick={() => setConfirmDelete(true)}>
@@ -284,12 +298,17 @@ function EditItem({
   );
 }
 
-/** The berry check on a received gift (in the Got it tray). */
+/** "Dec 9" (Eastern time, the same on the server and in the browser). */
+function receivedDay(at: Date | string): string {
+  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+}
+
+/** The berry check on a received gift (in the Received tray). */
 function GotMark() {
   return (
     <>
       <span aria-hidden className="mr-1.5 text-gyfte">✓</span>
-      <span className="sr-only">Got it: </span>
+      <span className="sr-only">Received: </span>
     </>
   );
 }

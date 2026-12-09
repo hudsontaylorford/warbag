@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { admin, describeDb, makeUser } from "../support/db";
 import { AccessDenied, addToGroup, type Actor } from "@/lib/access";
-import { addItem, createList, InputError, setReceived } from "@/lib/gyfte/data";
+import { addItem, createList, InputError } from "@/lib/gyfte/data";
 import { claimItem } from "@/lib/gyfte/claims";
 import { setMyName } from "@/lib/account";
 import {
@@ -84,7 +84,7 @@ describeDb("family links and This is me", () => {
     const list = await startMyGroupList(molly, groupId, (await groupPage(molly, groupId)).year);
     const scarf = await addItem(molly, list, "Wool scarf");
     const got = await addItem(molly, list, "Old mug");
-    await setReceived(molly, got, true);
+    await admin.query("update gyfte_items set received_at = now() where id = $1", [got]); // received
     await claimItem(aunt, scarf);
 
     const page = (await publicGroupPage(token))!;

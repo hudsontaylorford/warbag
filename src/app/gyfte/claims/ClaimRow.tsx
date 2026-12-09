@@ -31,7 +31,7 @@ export function ClaimRow({ claim }: { claim: MyClaim }) {
             ) : (
               claim.listTitle
             )}
-            {claim.received && " · They marked it Got it"}
+            {claim.received && " · Marked received"}
           </span>
           {claim.removed && <span className="text-sm">Removed from the list. You may not need to get it.</span>}
           {claim.lostAccess && <span className="text-sm">This list isn&apos;t shared with you anymore.</span>}

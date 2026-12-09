@@ -4,7 +4,7 @@ import pg from "pg";
 import { OWNER } from "../playwright.config";
 import { signIn } from "./helpers";
 
-// "Quiet shop": the three claim states, price chips and the Got it tray, as a shopper sees them.
+// "Quiet shop": the three claim states, price chips and the Received tray, as a shopper sees them.
 test("a shopper sees claim states as pills, prices as chips, and received gifts in a tray", async ({ page, browser }) => {
   const tag = randomUUID().slice(0, 6);
   const shopper = `look-${tag}@example.test`;
@@ -68,6 +68,6 @@ test("a shopper sees claim states as pills, prices as chips, and received gifts 
   expect((await first.getByRole("button", { name: "Undo" }).boundingBox())!.height).toBeGreaterThanOrEqual(52);
   await expect(theirs.getByText(/^Claimed/)).toBeVisible();
   await expect(theirs.getByText("$45", { exact: true })).toBeVisible();
-  await theirs.locator("summary", { hasText: "Got it (2)" }).click();
+  await theirs.locator("summary", { hasText: "Received (2)" }).click();
   if (process.env.SHOT_DIR) await theirs.screenshot({ path: `${process.env.SHOT_DIR}/quiet-shop-phone.png`, fullPage: true });
 });

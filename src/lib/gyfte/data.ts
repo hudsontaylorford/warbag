@@ -3,6 +3,7 @@ import { pool } from "../db";
 import { atLeast } from "../access/roles";
 import {
   AccessDenied,
+  audit,
   canUseApp,
   forgetItem,
   hasItemGrants,
@@ -88,6 +89,8 @@ export type Item = {
   links: string[];
   starred: boolean;
   receivedAt: Date | null;
+  /** Who marked it received, for the list's managers only (null for older marks). */
+  receivedBy?: string | null;
   claim?: ItemClaim;
 };
 
@@ -107,6 +110,8 @@ export type ListDetail = {
   groupName: string | null;
   /** Whether this viewer sees claims, and may claim. False for the recipient. */
   claims: { visible: boolean; canClaim: boolean };
+  /** "I received this" is offered from the list's day on (before it, gifts can't have arrived). */
+  canMarkReceived: boolean;
   items: Item[];
 };
 
@@ -292,10 +297,12 @@ export async function getList(actor: Actor, listId: string): Promise<ListDetail>
   const { list, role } = await listWithRole(actor, listId, "view");
   const past = isPast(list.occasion_date, today());
   const { rows } = await pool.query<Item>(
-    `select id, name, notes, size, color, price, links, starred, received_at as "receivedAt"
-     from gyfte_items where list_id = $1
-     order by (received_at is not null), starred desc, position asc`,
-    [list.id],
+    `select i.id, i.name, i.notes, i.size, i.color, i.price, i.links, i.starred, i.received_at as "receivedAt",
+            case when $2 then coalesce(nullif(trim(u.name), ''), split_part(u.email, '@', 1)) end as "receivedBy"
+     from gyfte_items i left join "user" u on u.id = i.received_by
+     where i.list_id = $1
+     order by (i.received_at is not null), i.starred desc, i.position asc`,
+    [list.id, atLeast(role, "manage")],
   );
 
   const visible = claimsVisibleTo(actor, list);
@@ -342,6 +349,7 @@ export async function getList(actor: Actor, listId: string): Promise<ListDetail>
         ).rows[0]?.name ?? null)
       : null,
     claims: { visible, canClaim: visible && !past && atLeast(role, "contribute") },
+    canMarkReceived: receivedAllowed(list.occasion_date),
     items: rows,
   };
 }
@@ -473,7 +481,7 @@ export async function reuseSources(actor: Actor, listId: string): Promise<ReuseS
 
 /**
  * Adds the chosen gifts from an earlier list (one of reuseSources) to this
- * one, above what's there. Never copies claims or Got it; skips gifts
+ * one, above what's there. Never copies claims or received marks; skips gifts
  * already here by name. Not into a past list.
  */
 export async function addFromEarlier(actor: Actor, listId: string, fromListId: string, itemIds: string[]): Promise<number> {
@@ -698,14 +706,32 @@ export async function setStarred(actor: Actor, itemId: string, starred: boolean,
   await touch(list.id);
 }
 
-/** "Got it": received items move below the rest and stay as history. */
+/**
+ * "I received this" is for the day of the occasion and after: before it, a
+ * gift can't have arrived, and the button was being read as "OK" (Hudson,
+ * 2026-12-09). Undo is always allowed.
+ */
+export function receivedAllowed(occasionDate: string, day = today()): boolean {
+  return occasionDate <= day;
+}
+
+/**
+ * "I received this": received gifts move into the Received tray and stay as
+ * history. Records who marked it and when (shown to the list's managers),
+ * and audits both ways. Refused before the list's day; undo always works.
+ */
 export async function setReceived(actor: Actor, itemId: string, received: boolean, opts: EditOpts = {}): Promise<void> {
   const { list } = await itemWithRole(actor, itemId, "manage");
   assertEditable(list, opts);
+  if (received && !receivedAllowed(list.occasion_date)) {
+    throw new InputError("Gifts can be marked received from the day itself.");
+  }
   await pool.query(
-    "update gyfte_items set received_at = case when $2 then now() else null end, updated_at = now() where id = $1",
-    [itemId, received],
+    `update gyfte_items set received_at = case when $2 then now() else null end,
+       received_by = case when $2 then $3 else null end, updated_at = now() where id = $1`,
+    [itemId, received, actor.id],
   );
+  await audit(pool, actor.id, received ? "gyfte.item.received" : "gyfte.item.unreceived", `gyfte/item/${itemId}`, { listId: list.id });
   await touch(list.id);
 }
 

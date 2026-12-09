@@ -41,7 +41,7 @@ describeDb("gyfte spreadsheet import", () => {
     await expect(createImportDraft(molly, "x.xlsx", new ArrayBuffer(0))).rejects.toBeInstanceOf(InputError);
   });
 
-  it("creates the ticked gifts as private Christmas lists in History, received ones as Got it", async () => {
+  it("creates the ticked gifts as private Christmas lists in History, received ones as received", async () => {
     const id = await createImportDraft(molly, "family.xlsx", await giftSheetBuffer());
     const keep = (await allKeys(molly, id)).filter((k) => k !== "Avery|8"); // untick Hiking socks
     const result = await applyImportDraft(molly, id, { keep, me: "Sam" });

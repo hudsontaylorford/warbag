@@ -9,7 +9,6 @@ import {
   deleteItem,
   getList,
   InputError,
-  setReceived,
   updateList,
 } from "@/lib/gyfte/data";
 import { claimItem, dismissClaim, myClaims, unclaimItem } from "@/lib/gyfte/claims";
@@ -127,7 +126,7 @@ describeDb("gyfte claims and sharing", () => {
     await expect(claimItem(stranger, item)).rejects.toBeInstanceOf(AccessDenied);
     expect((await getList(stranger, id)).claims.canClaim).toBe(false);
 
-    await setReceived(molly, item, true);
+    await admin.query("update gyfte_items set received_at = now() where id = $1", [item]); // received
     await expect(claimItem(dad, item)).rejects.toBeInstanceOf(InputError);
 
     const old = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: "2023-12-25" });
@@ -168,7 +167,7 @@ describeDb("gyfte claims and sharing", () => {
   it("shows link visitors the wanted gifts and nothing about claims", async () => {
     const { id, item } = await mollysList();
     const got = await addItem(molly, id, "Already have");
-    await setReceived(molly, got, true);
+    await admin.query("update gyfte_items set received_at = now() where id = $1", [got]); // received
     await claimItem(dad, item);
     await createListLink(molly, id);
     const { links } = await sharingFor(molly, id);

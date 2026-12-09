@@ -132,7 +132,7 @@ export default async function ListPage({
           <ul className={cards}>
             {wanted.map((item) => (
               <li key={item.id}>
-                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
+                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
               </li>
             ))}
           </ul>
@@ -142,11 +142,11 @@ export default async function ListPage({
 
         {received.length > 0 && (
           <details className={tray}>
-            <summary className={traySummary}>Got it ({received.length})</summary>
+            <summary className={traySummary}>Received ({received.length})</summary>
             <ul className="divide-y divide-line border-t border-line">
               {received.map((item) => (
                 <li key={item.id}>
-                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} flat />
+                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} flat />
                 </li>
               ))}
             </ul>
@@ -180,7 +180,7 @@ export default async function ListPage({
                     action={copyForwardAction}
                     id={list.id}
                     legend="Gifts to add"
-                    options={list.items.map((i) => ({ value: i.id, label: i.receivedAt ? `${i.name} (got it)` : i.name }))}
+                    options={list.items.map((i) => ({ value: i.id, label: i.receivedAt ? `${i.name} (received)` : i.name }))}
                     selected={list.items.filter((i) => !i.receivedAt).map((i) => i.id)}
                     submitLabel={`Add to ${copyYear}`}
                   />

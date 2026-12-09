@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { OWNER } from "../playwright.config";
 import { signIn } from "./helpers";
 
-test("make a Christmas list, add gifts fast, edit one, star, got it, delete", async ({ page }) => {
+test("make a Christmas list, add gifts fast, edit one, star, mark received on the day, delete", async ({ page }) => {
   await signIn(page, OWNER);
   await page.getByRole("link", { name: /Gyfte/ }).click();
   await page.getByRole("link", { name: "New list" }).click();
@@ -73,20 +73,34 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
   await expect(socks.getByRole("button", { name: "Most wanted" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("listitem").first()).toContainText("Wool socks");
 
-  // Got it moves the shaver under "Got it (1)".
+  // Before the list's day, "I received this" isn't offered (it used to read as "OK").
   const shaverRow = page.getByRole("listitem").filter({ hasText: "Wool Throw Blanket" });
   await shaverRow.getByRole("button", { name: "More" }).click();
-  await shaverRow.getByRole("button", { name: "Got it" }).click();
-  await expect(page.getByText("Got it (1)")).toBeVisible();
-  // Undo Got it puts it back on the list.
-  await page.getByText("Got it (1)").click();
-  const got = page.getByRole("listitem").filter({ hasText: "Wool Throw Blanket" });
-  await got.getByRole("button", { name: "More" }).click();
-  await got.getByRole("button", { name: "Undo Got it" }).click();
-  await expect(page.getByText("Got it (1)")).toHaveCount(0);
+  await expect(shaverRow.getByRole("button", { name: "Delete" })).toBeVisible();
+  await expect(shaverRow.getByRole("button", { name: "I received this" })).toHaveCount(0);
+  await shaverRow.getByRole("button", { name: "Close" }).first().click();
+
+  // On the day itself (the list's date moved to today), it is.
+  const today = new Date().toLocaleDateString("en-CA");
+  await page.locator("summary", { hasText: "Manage list" }).click();
+  await page.getByLabel("Date").fill(today);
+  await page.locator("section", { has: page.getByRole("heading", { name: "Who it's for and date" }) }).getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved ✓").first()).toBeVisible();
+  await page.reload();
   await shaverRow.getByRole("button", { name: "More" }).click();
-  await shaverRow.getByRole("button", { name: "Got it" }).click();
-  await expect(page.getByText("Got it (1)")).toBeVisible();
+  await shaverRow.getByRole("button", { name: "I received this" }).click();
+  await expect(page.getByText("Received (1)")).toBeVisible();
+  // The tray says who marked it, for the list's managers.
+  await page.getByText("Received (1)").click();
+  const got = page.getByRole("listitem").filter({ hasText: "Wool Throw Blanket" });
+  await expect(got).toContainText(/Marked received by .+, [A-Z][a-z]{2} \d{1,2}/);
+  // Undo received puts it back on the list.
+  await got.getByRole("button", { name: "More" }).click();
+  await got.getByRole("button", { name: "Undo received" }).click();
+  await expect(page.getByText("Received (1)")).toHaveCount(0);
+  await shaverRow.getByRole("button", { name: "More" }).click();
+  await shaverRow.getByRole("button", { name: "I received this" }).click();
+  await expect(page.getByText("Received (1)")).toBeVisible();
 
   // Delete the socks in two taps.
   await socks.getByRole("button", { name: "More" }).click();
@@ -96,7 +110,7 @@ test("make a Christmas list, add gifts fast, edit one, star, got it, delete", as
 
   // The list counts every gift and how many are received, so the numbers add up.
   await page.getByRole("link", { name: "‹ My list" }).click();
-  await expect(page.getByRole("link", { name: /Tester · Christmas/ })).toContainText("1 gift · 1 got it");
+  await expect(page.getByRole("link", { name: /Tester · Christmas/ })).toContainText("1 gift · 1 received");
 });
 
 test("someone without Gyfte gets not found", async ({ page }) => {
