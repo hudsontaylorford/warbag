@@ -50,6 +50,19 @@
   --spacing-cards: 0.75rem; /* between cards */
   --text-gyfte-title: 3.5rem; /* the person's name on a list, on a phone too */
   --text-gyfte-title--line-height: 0.98;
+
+  /* Sheets (src/components/ui/Sheet.tsx): a short slide up, only when motion is welcome. */
+  --animate-sheet-in: sheet-in 0.2s ease-out;
+  @keyframes sheet-in {
+    from {
+      transform: translateY(1.5rem);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
 }
 
 /* Page titles: the display serif, big and quiet. */
