@@ -39,8 +39,19 @@ export type Folder = { id: string; name: string; songs: number };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isId = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 
-/** Section buttons, in song order. Each puts "[Label]" on its own line. */
-export const SECTIONS = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Outro"] as const;
+/**
+ * Section buttons, in song order, short like Master Writer's and Song
+ * Writer's (Hudson 2026-12-09). Each puts "[V1]" and so on on its own line;
+ * `name` is what a screen reader says.
+ */
+export const SECTIONS = [
+  { label: "V1", name: "Verse 1" },
+  { label: "V2", name: "Verse 2" },
+  { label: "PRE", name: "Pre-chorus" },
+  { label: "CH", name: "Chorus" },
+  { label: "BR", name: "Bridge" },
+  { label: "OUT", name: "Outro" },
+] as const;
 
 /** A line that is only a section label, like "[Chorus]" or "[Verse 2]". */
 export const isSectionLine = (line: string) => /^\s*\[[^\]\n]{1,40}\]\s*$/.test(line);

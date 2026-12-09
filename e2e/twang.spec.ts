@@ -19,12 +19,12 @@ test("write a song with sections and syllables, file it, trash, restore and dele
   await page.getByRole("link", { name: "New song" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toBeFocused();
   await page.getByRole("textbox", { name: "Title" }).fill(title);
-  await page.getByLabel("Folder").selectOption({ label: folder });
+  await page.getByRole("combobox", { name: "Folder" }).selectOption({ label: folder });
   const lyrics = page.getByRole("textbox", { name: "Lyrics" });
   await lyrics.click();
-  await page.getByRole("button", { name: "+ Verse" }).click();
+  await page.getByRole("button", { name: "Add Verse 1 [V1]" }).click();
   await lyrics.pressSequentially("I'm pacing your block");
-  await expect(lyrics).toHaveValue("[Verse]\nI'm pacing your block");
+  await expect(lyrics).toHaveValue("[V1]\nI'm pacing your block");
   await expect(page.getByText("5 syllables in all.", { exact: false })).toBeVisible();
   await expect(page.getByText("Saved ✓")).toBeVisible();
   await expect(page).toHaveURL(/\/twang\/[0-9a-f-]{36}$/);
@@ -33,7 +33,7 @@ test("write a song with sections and syllables, file it, trash, restore and dele
   // As saved: reload and it's all there.
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
-  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("[Verse]\nI'm pacing your block");
+  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("[V1]\nI'm pacing your block");
 
   // In its folder, and under All songs.
   await page.getByRole("link", { name: "‹ Songs" }).click();
@@ -65,12 +65,12 @@ test("write a song with sections and syllables, file it, trash, restore and dele
 test("a new song left empty saves nothing", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto("/twang");
-  const before = await page.getByRole("main").getByRole("listitem").count();
+  const before = await page.getByRole("region", { name: "Songs" }).getByRole("listitem").count();
   await page.getByRole("link", { name: "New song" }).click();
   await expect(page.getByText("Saved to your songs once you start writing.")).toBeVisible();
   await page.getByRole("link", { name: "‹ Songs" }).click();
   await expect(page.getByRole("heading", { name: "Songs" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(before);
+  await expect(page.getByRole("region", { name: "Songs" }).getByRole("listitem")).toHaveCount(before);
 });
 
 test("a song that isn't yours, or doesn't exist, is not found", async ({ page }) => {
@@ -81,23 +81,84 @@ test("a song that isn't yours, or doesn't exist, is not found", async ({ page })
   expect(bad?.status()).toBe(404);
 });
 
-test("look up a word from the lyrics: rhymes, meanings, synonyms", async ({ page }) => {
+test("look up a word: from the lyrics with its Rhymes button, or typed in the Words search", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto("/twang/new");
-  await expect(page.getByText("Put the cursor in a word to look it up.")).toBeVisible();
+  const words = page.getByRole("region", { name: "Words" });
+  await expect(words.getByText("Type a word, or pick one in your lyrics", { exact: false })).toBeVisible();
   const lyrics = page.getByRole("textbox", { name: "Lyrics" });
   await lyrics.click();
   await lyrics.pressSequentially("Out on the ranch");
-  await page.getByRole("button", { name: "Look up “ranch”" }).click();
-  const words = page.getByRole("region", { name: "Words" });
+  // Typing doesn't bring the button up; moving the cursor into a word does.
+  await expect(page.getByRole("button", { name: /^Rhymes:/ })).toHaveCount(0);
+  await lyrics.press("ArrowLeft");
+  await page.getByRole("button", { name: "Rhymes: ranch" }).click();
   await expect(words.getByText("· 1 syllable")).toBeVisible();
   await expect(words.getByText(/branch/)).toBeVisible();
   await expect(words.getByText(/cattle farm/)).toBeVisible();
-  // The cursor stays put: typing carries on at the end of the line.
+  await expect(words.getByRole("searchbox", { name: "Word to look up" })).toHaveValue("ranch");
+  // The cursor stays in the lyrics: typing carries on where it was.
+  await lyrics.press("End");
   await lyrics.pressSequentially(" hand");
   await expect(lyrics).toHaveValue("Out on the ranch hand");
-  await expect(page.getByRole("button", { name: "Look up “hand”" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Rhymes:/ })).toHaveCount(0);
+
+  // The search works with nothing picked, and Escape puts the button away.
+  await words.getByRole("searchbox", { name: "Word to look up" }).fill("night");
+  await words.getByRole("searchbox", { name: "Word to look up" }).press("Enter");
+  await expect(words.getByText(/\blight\b/)).toBeVisible();
+  await lyrics.press("ArrowLeft");
+  await expect(page.getByRole("button", { name: "Rhymes: hand" })).toBeVisible();
+  await lyrics.press("Escape");
+  await expect(page.getByRole("button", { name: /^Rhymes:/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("on a wide screen: folders, songs, the song and Words side by side; Words keeps its result between songs", async ({ browser }) => {
+  const tag = randomUUID().slice(0, 4);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  const page = await context.newPage();
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  await page.getByRole("textbox", { name: "Title" }).fill(`Wide One ${tag}`);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  // The list shows the new song straight away, marked as the open one.
+  const songs = page.getByRole("region", { name: "Songs" });
+  await expect(songs.getByRole("link", { name: new RegExp(`Wide One ${tag}`) })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Folders" }).getByText("All songs")).toBeVisible();
+
+  // A second song: typing, then switching away at once still saves it.
+  await songs.getByRole("link", { name: "New song" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("");
+  await page.getByRole("textbox", { name: "Title" }).fill(`Wide Two ${tag}`);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  await lyrics.click();
+  await lyrics.pressSequentially("the long way home");
+  await page.getByRole("searchbox", { name: "Word to look up" }).fill("home");
+  await page.getByRole("searchbox", { name: "Word to look up" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Words" }).getByText(/roam/)).toBeVisible();
+  await songs.getByRole("link", { name: new RegExp(`Wide One ${tag}`) }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Wide One ${tag}`);
+  // Words still shows the last look-up.
+  await expect(page.getByRole("region", { name: "Words" }).getByText(/roam/)).toBeVisible();
+  await expect(songs.getByRole("link", { name: new RegExp(`Wide Two ${tag}`) })).toContainText("the long way home");
+  await page.reload();
+  await songs.getByRole("link", { name: new RegExp(`Wide Two ${tag}`) }).click();
+  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("the long way home");
+
+  // The Rhymes button sits above the picked word on a mouse-and-keyboard screen, and Tab reaches it.
+  await page.getByRole("textbox", { name: "Lyrics" }).click();
+  await page.getByRole("textbox", { name: "Lyrics" }).press("End");
+  await page.getByRole("textbox", { name: "Lyrics" }).press("ArrowLeft");
+  const button = page.getByRole("button", { name: "Rhymes: home" });
+  const [b, l] = await Promise.all([button.boundingBox(), page.getByRole("textbox", { name: "Lyrics" }).boundingBox()]);
+  expect(b!.y).toBeLessThan(l!.y + 16 + 4);
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("searchbox", { name: "Word to look up" })).toHaveValue("home");
+  await context.close();
 });
 
 test("add a recording to a song, play it, rename it and delete it for good", async ({ page }) => {

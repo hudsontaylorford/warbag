@@ -16,7 +16,11 @@ export type SaveState = { kind: "saved" | "saving" | "unsaved" | "error"; error?
  * "Saved" shows only once the server confirms; a failed save keeps the
  * change on the page with Try again.
  */
-export function useSongSaver(initialId: string | null, initial: SongFields, { onCreated }: { onCreated?: (id: string) => void } = {}) {
+export function useSongSaver(
+  initialId: string | null,
+  initial: SongFields,
+  { onCreated, onSaved }: { onCreated?: (id: string, onScreen: boolean) => void; onSaved?: (id: string, fields: SongFields) => void } = {},
+) {
   const [fields, setFields] = useState(initial);
   const [id, setId] = useState(initialId);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
@@ -26,9 +30,18 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { on
   const busy = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const onCreatedRef = useRef(onCreated);
+  const onSavedRef = useRef(onSaved);
+  const onScreen = useRef(true);
   useEffect(() => {
     onCreatedRef.current = onCreated;
+    onSavedRef.current = onSaved;
   });
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
 
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
@@ -38,20 +51,22 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { on
       // A new song waits for its first words.
       if (!idRef.current && !hasWords(latest.current)) break;
       dirty.current = false;
+      const sent = latest.current;
       setState({ kind: "saving" });
       let error: string | undefined;
       try {
         if (idRef.current) {
-          error = (await saveSongAction(idRef.current, latest.current)).error;
+          error = (await saveSongAction(idRef.current, sent)).error;
         } else {
-          const r = await createSongAction(latest.current);
+          const r = await createSongAction(sent);
           error = r.error;
           if (r.id) {
             idRef.current = r.id;
             setId(r.id);
-            // The song gets its address, so reloading or going back finds it.
-            if (onCreatedRef.current) onCreatedRef.current(r.id);
-            else window.history.replaceState(null, "", `/twang/${r.id}`);
+            // The song gets its address, so reloading or going back finds it
+            // (unless Twang has already moved on to another song).
+            if (onCreatedRef.current) onCreatedRef.current(r.id, onScreen.current);
+            else if (onScreen.current) window.history.replaceState(null, "", `/twang/${r.id}`);
           }
         }
       } catch {
@@ -63,6 +78,7 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { on
         setState({ kind: "error", error });
         return;
       }
+      if (idRef.current) onSavedRef.current?.(idRef.current, sent);
     }
     busy.current = false;
     setState(dirty.current ? { kind: "unsaved" } : { kind: "saved" });
@@ -78,6 +94,15 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { on
       window.clearTimeout(timer.current);
       if (now) void flush();
       else timer.current = window.setTimeout(() => void flush(), 600);
+    },
+    [flush],
+  );
+
+  // Switching songs inside Twang unmounts the editor without leaving the
+  // page: send what's waiting. The save carries on after the switch.
+  useEffect(
+    () => () => {
+      if (dirty.current) void flush();
     },
     [flush],
   );

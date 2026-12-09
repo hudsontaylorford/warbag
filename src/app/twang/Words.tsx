@@ -2,7 +2,7 @@
 
 import type { WordHelp, RhymeGroup } from "@/lib/twang/words";
 import { Alert } from "@/components/ui/Alert";
-import { sectionLabel } from "@/components/ui/look";
+import { focus, sectionLabel, washPill } from "@/components/ui/look";
 
 export type WordsState =
   | { kind: "idle" }
@@ -43,33 +43,54 @@ function Section({
 }
 
 /**
- * Word help: rhymes, close rhymes, meanings and synonyms for the word that
- * was looked up. Plain text, so a word can be selected and copied.
+ * Word help, always there: type a word, or pick one in the lyrics and tap
+ * its Rhymes button. Rhymes, close rhymes, meanings and synonyms for it, in
+ * plain text so a word can be selected and copied. The last result stays
+ * until another replaces it.
  */
 export function Words({
   state,
-  retry,
+  query,
+  onQuery,
+  lookUp,
 }: {
   state: WordsState;
-  retry: () => void;
+  query: string;
+  onQuery: (q: string) => void;
+  lookUp: (word: string) => void;
 }) {
   return (
-    <section
-      aria-labelledby="words-title"
-      aria-busy={state.kind === "loading"}
-      className="flex flex-col gap-3"
-    >
-      <h2
-        id="words-title"
-        className={`${sectionLabel} mx-0`}
-      >
+    <section aria-labelledby="words-title" aria-busy={state.kind === "loading"} className="flex flex-col gap-3">
+      <h2 id="words-title" className={`${sectionLabel} mx-0`}>
         Words
       </h2>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          lookUp(query);
+        }}
+        className="flex gap-2"
+      >
+        <input
+          type="search"
+          aria-label="Word to look up"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder="Type a word"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          maxLength={40}
+          className={`min-h-11 min-w-0 flex-1 rounded-pill border border-line bg-field px-4 text-base text-ink placeholder:text-soft ${focus}`}
+        />
+        <button type="submit" className={washPill}>
+          Look up
+        </button>
+      </form>
       {state.kind === "idle" && (
-        <p className="text-sm text-soft">
-          Put the cursor in a word or select one, then tap Look up for rhymes,
-          meanings and synonyms.
-        </p>
+        <p className="text-sm text-soft">Type a word, or pick one in your lyrics and tap its Rhymes button, for rhymes, meanings and synonyms.</p>
       )}
       {state.kind === "loading" && (
         <p role="status" className="text-sm text-soft">
@@ -79,19 +100,14 @@ export function Words({
       {state.kind === "error" && (
         <div className="flex flex-col items-start gap-1">
           <Alert>{state.error}</Alert>
-          <button
-            type="button"
-            onClick={retry}
-            className="min-h-11 text-sm text-button"
-          >
+          <button type="button" onClick={() => lookUp(state.word)} className="min-h-11 text-sm text-button">
             Try again
           </button>
         </div>
       )}
       {state.kind === "done" && <Result help={state.help} />}
       <p className="text-xs text-soft">
-        From the CMU Pronouncing Dictionary and Open English WordNet (CC BY 4.0,
-        based on Princeton WordNet), kept on warbag. Your lyrics aren’t sent
+        From the CMU Pronouncing Dictionary and Open English WordNet (CC BY 4.0, based on Princeton WordNet), kept on warbag. Your lyrics aren’t sent
         anywhere.
       </p>
     </section>
