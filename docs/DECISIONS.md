@@ -2,6 +2,18 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Gyfte: "I received this" (Hudson)
+
+Molly's own list showed a gift in "Got it"; nothing a shopper does moves a gift there, so she most likely tapped Got it reading it as "OK". Hudson: "do all three". Built in PR 157.
+
+- **Words:** on the list's own side, "I received this" / "Undo received"; the tray is "Received (N)" for everyone; counts read "N received". Supersedes the 2026-12-03 "Got it / Undo Got it" entry.
+- **Timing:** offered and allowed only from the list's day (the day itself included: Christmas morning), refused on the server before it. Undo always works.
+- **Who and when:** recorded (`gyfte_items.received_by`, audit `gyfte.item.received` / `unreceived`) and shown to the list's managers ("Marked received by Molly, Dec 9"); shoppers see only that it's received. Older marks have no line.
+
+## 2026-12-08 · Gyfte: edit a gift in a sheet (Hudson)
+
+From ChatGPT's Dec 2 audit (concept C); Hudson: "do the gift edit sheet". Built in PR 156. More opens an "Edit gift" sheet (bottom sheet on phones, centered from tablet up) instead of growing the card; Save pinned at the bottom, closes only after the server confirms; drafts kept if it's closed. **New shared Sheet primitive** (`src/components/ui/Sheet.tsx`, native `<dialog>`), first used by Gyfte. This changes the 2026-12-03 view that a sheet was a warbag-wide decision: Hudson approved it for Gyfte.
+
 ## 2026-12-08 · Gyfte: tell shoppers the person can't see claims (Hudson)
 
 Option A of three, approved in the Gyfte chat ("yes build A"); built in PR 153. On someone else's current list, one quiet line under the name, before the gifts: "Sam can't see what's claimed or by whom." Shown only to people who can see claims (never to the list's person, never on past lists or signed-out pages). Not chosen: a note after claiming, or both.
