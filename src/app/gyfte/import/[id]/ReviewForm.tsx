@@ -289,7 +289,7 @@ export function ReviewForm({
                           <div className="flex flex-col divide-y divide-line">
                             {list.items.map((item) => {
                               const detail = [
-                                item.received ? "Got it" : "",
+                                item.received ? "Received" : "",
                                 item.size,
                                 item.color,
                                 item.price,

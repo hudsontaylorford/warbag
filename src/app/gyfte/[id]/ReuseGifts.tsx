@@ -38,7 +38,7 @@ export function ReuseGifts({ listId, sources }: { listId: string; sources: Reuse
         id={listId}
         hidden={{ from: from.id }}
         legend={`Gifts from ${from.label}`}
-        options={from.items.map((i) => ({ value: i.id, label: i.received ? `${i.name} (got it)` : i.name }))}
+        options={from.items.map((i) => ({ value: i.id, label: i.received ? `${i.name} (received)` : i.name }))}
         selected={from.items.filter((i) => !i.received).map((i) => i.id)}
         submitLabel="Add to this list"
       />

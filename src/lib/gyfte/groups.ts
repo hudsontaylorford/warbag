@@ -95,7 +95,7 @@ export type GroupRowView = {
   name: string;
   userId: string | null;
   isYou: boolean;
-  /** gifts: still wanted; got: marked Got it. */
+  /** gifts: still wanted; got: marked received. */
   list: { id: string; title: string; gifts: number; got: number } | null;
   /** No list this year: their most recent earlier Christmas list, so the name still opens something. */
   latest?: { id: string; year: string } | null;
@@ -463,7 +463,7 @@ export async function createSampleFamily(actor: Actor): Promise<string> {
     for (const [i, gift] of gifts.entries()) {
       const r = await pool.query<{ id: string }>(
         `insert into gyfte_items (list_id, name, position, received_at, created_by) values ($1, $2, $3, $4, $5) returning id`,
-        // Last year's first gift was received, so history shows a Got it.
+        // Last year's first gift was received, so history shows one received.
         [rows[0].id, gift, i, year < thisYear && i === 0 ? `${year}-12-25T12:00:00Z` : null, ownerId],
       );
       made.push(r.rows[0].id);

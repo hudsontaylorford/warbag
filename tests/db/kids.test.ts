@@ -256,7 +256,7 @@ describeDb("kids", () => {
     expect(gone.rowCount).toBe(0);
   });
 
-  it("keeps a joint row on Family when only an earlier joint list exists, and counts Got it", async () => {
+  it("keeps a joint row on Family when only an earlier joint list exists, and counts received gifts", async () => {
     const a = await addKid(mom, groupId, "Eleanor");
     const b = await addKid(mom, groupId, "Genevieve");
     const access = (await groupPage(hudson, groupId)).accessGroupId;

@@ -107,9 +107,40 @@ describeDb("gyfte lists and items", () => {
     const b = await addItem(molly, id, "B");
     await addItem(molly, id, "C");
     await setStarred(molly, a, true);
-    await setReceived(molly, b, true);
+    await admin.query("update gyfte_items set received_at = now() where id = $1", [b]); // received (the day rule is tested below)
     expect((await getList(molly, id)).items.map((i) => i.name)).toEqual(["A", "C", "B"]);
     expect((await listsFor(molly)).current[0].itemCount).toBe(2);
+  });
+
+  it("I received this: only from the list's day, records who and when, undo clears it", async () => {
+    const id = await christmas(molly, "Molly"); // this year's Christmas, still ahead
+    const gift = await addItem(molly, id, "Scarf");
+    expect((await getList(molly, id)).canMarkReceived).toBe(false);
+    await expect(setReceived(molly, gift, true)).rejects.toBeInstanceOf(InputError);
+
+    // On the day itself.
+    const today = new Date().toISOString().slice(0, 10);
+    await admin.query("update gyfte_lists set occasion_date = $2 where id = $1", [id, today]);
+    expect((await getList(molly, id)).canMarkReceived).toBe(true);
+    await setReceived(molly, gift, true);
+    const row = await admin.query<{ received_by: string; received_at: Date }>("select received_by, received_at from gyfte_items where id = $1", [gift]);
+    expect(row.rows[0].received_by).toBe(molly.id);
+    expect(row.rows[0].received_at).not.toBeNull();
+    // Managers see who marked it.
+    await admin.query(`update "user" set name = 'Molly' where id = $1`, [molly.id]);
+    expect((await getList(molly, id)).items[0].receivedBy).toBe("Molly");
+
+    await setReceived(molly, gift, false);
+    const undone = await admin.query("select received_by, received_at from gyfte_items where id = $1", [gift]);
+    expect(undone.rows[0]).toEqual({ received_by: null, received_at: null });
+    const audits = await admin.query("select action from audit_events where actor_id = $1 and action like 'gyfte.item.%' order by id", [molly.id]);
+    expect(audits.rows.map((r) => r.action)).toEqual(["gyfte.item.received", "gyfte.item.unreceived"]);
+
+    // Undo works before the day too (an old mark made by mistake).
+    await admin.query("update gyfte_lists set occasion_date = $2 where id = $1", [id, `${Number(today.slice(0, 4)) + 1}-12-25`]);
+    await admin.query("update gyfte_items set received_at = now() where id = $1", [gift]);
+    await setReceived(molly, gift, false);
+    expect((await getList(molly, id)).items[0].receivedAt).toBeNull();
   });
 
   it("adds gifts from the same person's earlier lists only, got-it ones included but not ticked, never twice", async () => {

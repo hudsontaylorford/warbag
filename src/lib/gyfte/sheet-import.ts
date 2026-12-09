@@ -232,7 +232,7 @@ export function readGiftSheet(wb: ExcelJS.Workbook): SheetImport {
       const secondHasText = Boolean(cells[1]?.text);
       if (MARKER_X.test(first) && secondHasText) {
         received = true;
-        flags.push("Marked X: read as Got it");
+        flags.push("Marked X: read as received");
         cells = [...cells.slice(1), cellOf(undefined, 0)];
       } else if (first === "?" && secondHasText) {
         flags.push("Marked ?");
@@ -288,7 +288,7 @@ export function readGiftSheet(wb: ExcelJS.Workbook): SheetImport {
       if (size.flag) flags.push(size.flag);
       if (cells.some((c) => c.strike)) {
         received = true;
-        flags.push("Struck through: read as Got it");
+        flags.push("Struck through: read as received");
       }
       const onlyName = !rest.some((c) => c && (c.text || c.links.length || c.date)) && allLinks.length === 0;
       const heading = onlyName && looksLikeHeading(name) && !received;
