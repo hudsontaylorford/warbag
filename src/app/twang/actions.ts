@@ -15,10 +15,12 @@ import {
   renameFolder,
   restoreSong,
   saveSong,
+  setWritten,
   trashSong,
   type ImportedSong,
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
+import type { Written } from "@/lib/twang/song";
 import { addRecording, deleteRecording, MAX_RECORDING_BYTES, renameRecording, type Recording } from "@/lib/twang/recordings";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -86,6 +88,12 @@ export async function deleteRecordingAction(id: string): Promise<{ ok?: boolean;
 export async function importSongAction(song: { key: string; title: string; lyrics: string }): Promise<{ song?: ImportedSong; error?: string }> {
   const r = await quiet((actor) => importSong(actor, song), "Twang isn't available to you any more.", "Something went wrong and this song wasn't imported. Try again.");
   return r.ok ? { song: r.value } : { error: r.error };
+}
+
+/** Sets when one song, or many, was written. No page refresh: the page updates its own list once the server confirms. */
+export async function setWrittenAction(ids: string[], written: { year: number | null; month: number | null }): Promise<{ written?: Written; error?: string }> {
+  const r = await quiet((actor) => setWritten(actor, ids, written), "One of these songs isn't available to you any more. Reload and try again.");
+  return r.ok ? { written: r.value } : { error: r.error };
 }
 
 /** Moves a song to the Trash and goes back to the list. */

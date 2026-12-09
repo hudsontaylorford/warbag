@@ -17,6 +17,7 @@ import {
   renameFolder,
   restoreSong,
   saveSong,
+  setWritten,
   songsFor,
   trashCount,
   trashFor,
@@ -215,5 +216,42 @@ describeDb("Twang", () => {
     // Deleted for good: a later import brings it back.
     await deleteSongForever(writer, first.id);
     expect((await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "" })).created).toBe(true);
+  });
+  it("sets when songs were written, one or many, only on your own songs, without changing their edited time", async () => {
+    const { writer, other } = await people();
+    const a = await createSong(writer, song("Gravel Lot"));
+    const b = await createSong(writer, song("Tin Roof"));
+    const before = (await songsFor(writer)).map((s) => [s.id, s.updatedAt]);
+    expect(await setWritten(writer, [a, b, a], { year: 2021, month: 7 })).toEqual({ year: 2021, month: 7 });
+    const rows = await songsFor(writer);
+    expect(rows.map((s) => s.written)).toEqual([{ year: 2021, month: 7 }, { year: 2021, month: 7 }]);
+    expect(rows.map((s) => [s.id, s.updatedAt])).toEqual(before);
+    expect((await getSong(writer, a)).written).toEqual({ year: 2021, month: 7 });
+    await setWritten(writer, [a], { year: null, month: null });
+    expect((await getSong(writer, a)).written).toEqual({ year: null, month: null });
+
+    await expect(setWritten(writer, [], { year: 2020, month: null })).rejects.toBeInstanceOf(InputError);
+    await expect(setWritten(writer, [a], { year: null, month: 3 })).rejects.toBeInstanceOf(InputError);
+    // Another person's song, a made-up id, or one in the Trash: nothing changes.
+    const theirs = await createSong(other, song("Not Yours"));
+    await expect(setWritten(writer, [a, theirs], { year: 2019, month: null })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(setWritten(writer, [randomUUID()], { year: 2019, month: null })).rejects.toBeInstanceOf(AccessDenied);
+    await trashSong(writer, b);
+    await expect(setWritten(writer, [a, b], { year: 2019, month: null })).rejects.toBeInstanceOf(AccessDenied);
+    expect((await getSong(writer, a)).written).toEqual({ year: null, month: null });
+    expect((await getSong(other, theirs)).written).toEqual({ year: null, month: null });
+  });
+
+  it("counts each song's recordings in the list", async () => {
+    const { writer } = await people();
+    const a = await createSong(writer, song("Two Takes"));
+    const b = await createSong(writer, song("No Takes"));
+    for (const n of ["one", "two"])
+      await admin.query(
+        "insert into twang_recordings (id, owner_id, song_id, name, content_type, size_bytes, blob_path) values ($1, $2, $3, $4, 'audio/wav', 10, $5)",
+        [randomUUID(), writer.id, a, n, `twang/${writer.id}/${n}.wav`],
+      );
+    const counts = Object.fromEntries((await songsFor(writer)).map((s) => [s.id, s.recordings]));
+    expect(counts).toEqual({ [a]: 2, [b]: 0 });
   });
 });

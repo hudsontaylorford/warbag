@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Recording } from "@/lib/twang/recordings";
 import { Alert } from "@/components/ui/Alert";
 import { card, cards, dangerPill, focus, sectionLabel, washPill } from "@/components/ui/look";
@@ -16,8 +16,15 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
  * for good (two taps). Nothing shows as added, renamed or deleted until the
  * server says so. `songId` is null until the song has been saved once.
  */
-export function Recordings({ songId, initial }: { songId: string | null; initial: Recording[] }) {
+export function Recordings({ songId, initial, onCount }: { songId: string | null; initial: Recording[]; onCount?: (n: number) => void }) {
   const [list, setList] = useState(initial);
+  // Tell the song list when the count changes (after the server confirmed an add or delete).
+  const counted = useRef(initial.length);
+  useEffect(() => {
+    if (list.length === counted.current) return;
+    counted.current = list.length;
+    onCount?.(list.length);
+  }, [list.length, onCount]);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [error, setError] = useState<string | null>(null);
