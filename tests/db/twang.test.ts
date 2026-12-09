@@ -198,7 +198,27 @@ describeDb("Twang", () => {
     expect(words(guessed.rhymes)).toContain("station");
 
     const unknown = await lookupWord(writer, "zzqxv");
-    expect(unknown).toEqual({ word: "zzqxv", syllables: null, rhymes: [], near: [], rhymeFrom: null, synonyms: [], meanings: [], wordsFrom: null });
+    expect(unknown).toEqual({
+      word: "zzqxv",
+      syllables: null,
+      rhymes: [],
+      near: [],
+      rhymeFrom: null,
+      synonyms: [],
+      meanings: [],
+      wordsFrom: null,
+      soundsLike: [],
+      phrases: [],
+      rhymingPhrases: [],
+      family: [],
+      familyFrom: null,
+    });
+
+    // Without Datamuse, the spelling family comes from the lists.
+    const loveFamily = await lookupWord(writer, "love");
+    expect(loveFamily.familyFrom).toBe("lists");
+    expect(words(loveFamily.family)).toEqual(expect.arrayContaining(["lovely", "lover"]));
+    expect(loveFamily.phrases).toEqual([]);
   });
 
   it("imports a Master Writer song once: no folder, and a second import skips it", async () => {

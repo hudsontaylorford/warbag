@@ -44,6 +44,15 @@ export type WordHelp = {
   meanings: Meaning[];
   /** "lists" when synonyms and meanings came from warbag's lists instead of Datamuse. */
   wordsFrom: "datamuse" | "lists" | null;
+  /** Wider still: words that sound like it (Datamuse only), not already rhymes. */
+  soundsLike: Found[];
+  /** Phrases that start with the word ("love song"), Datamuse only. */
+  phrases: Found[];
+  /** Phrases that rhyme with it ("in time"), Datamuse only. */
+  rhymingPhrases: Found[];
+  /** Words spelled the same way at the start ("loved", "lovely"): a spelling family, not true roots. */
+  family: Found[];
+  familyFrom: "datamuse" | "lists" | null;
 };
 
 const DIR = path.join(process.cwd(), "data", "twang");
@@ -246,6 +255,23 @@ function fromDatamuse(list: DatamuseWord[] | null, not: string, max: number): Fo
   return out;
 }
 
+const MAX_PHRASES = 40;
+const MAX_FAMILY = 40;
+
+/** Datamuse's answers of two or more words, at most `max`. */
+function phrasesFrom(list: DatamuseWord[] | null, max: number, keep: (p: string) => boolean = () => true): Found[] {
+  const out: Found[] = [];
+  const seen = new Set<string>();
+  for (const x of list ?? []) {
+    const p = x.word.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(p) || !p.includes(" ") || !/^[a-z][a-z' -]*$/.test(p) || !keep(p)) continue;
+    seen.add(p);
+    out.push({ word: p, syllables: typeof x.numSyllables === "number" ? x.numSyllables : null });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
 /** The one word to look up, tidied, or InputError. */
 export function cleanWord(raw: unknown): string {
   const w = String(raw ?? "")
@@ -263,13 +289,16 @@ export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> 
   if (!(await canUseTwang(actor))) throw new AccessDenied();
   const word = cleanWord(raw);
   // Datamuse and the lists at the same time; Datamuse waits 2.5 seconds at most.
-  const [l, about, rhy, nry, syn, ml] = await Promise.all([
+  const [l, about, rhy, nry, syn, ml, sl, phr, fam] = await Promise.all([
     lists(),
     datamuse({ sp: word, qe: "sp", md: "rsd", max: "1" }),
-    datamuse({ rel_rhy: word, md: "s", max: "100" }), // Not on Datamuse's page any more: used if it answers.
+    datamuse({ rel_rhy: word, md: "s", max: "150" }), // Not on Datamuse's page any more: used if it answers.
     datamuse({ rel_nry: word, md: "s", max: "60" }),
     datamuse({ rel_syn: word, md: "s", max: "40" }),
     datamuse({ ml: word, md: "s", max: "40" }),
+    datamuse({ sl: word, md: "s", max: "80" }),
+    datamuse({ sp: `${word} *`, md: "s", max: "60" }),
+    datamuse({ sp: `${word}*`, md: "s", max: "80" }),
   ]);
   const me = about?.find((x) => x.word.toLowerCase() === word) ?? about?.[0];
   const mine = l.pron.get(word) ?? [];
@@ -310,5 +339,23 @@ export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> 
     synonyms = all.map((w) => ({ word: w, syllables: countSyllables(l, w) }));
     if (meanings.length) wordsFrom = "lists";
   }
-  return { word, syllables, rhymes, near, rhymeFrom, synonyms, meanings, wordsFrom };
+  // Wider still, phrases and the spelling family: Datamuse only, except the
+  // family, which the lists can make too.
+  const taken = new Set([word, ...rhymes.map((f) => f.word), ...near.map((f) => f.word)]);
+  // Sound-alikes include odd spellings and names ("haart"): only real words from the lists.
+  const soundsLike = fromDatamuse(sl, word, 80)
+    .filter((f) => !taken.has(f.word) && realWord(l, f.word))
+    .slice(0, MAX_CLOSE);
+  const phrases = phrasesFrom(phr, MAX_PHRASES, (p) => p.startsWith(`${word} `));
+  const rhymingPhrases = phrasesFrom(rhy, MAX_PHRASES);
+  let family = fromDatamuse(fam, word, 80)
+    .filter((f) => f.word.startsWith(word))
+    .slice(0, MAX_FAMILY);
+  let familyFrom: WordHelp["familyFrom"] = family.length ? "datamuse" : null;
+  if (!family.length) {
+    const local = [...l.pron.keys()].filter((w) => w !== word && w.startsWith(word) && realWord(l, w));
+    family = everyday(local, l, MAX_FAMILY);
+    if (family.length) familyFrom = "lists";
+  }
+  return { word, syllables, rhymes, near, rhymeFrom, synonyms, meanings, wordsFrom, soundsLike, phrases, rhymingPhrases, family, familyFrom };
 }
