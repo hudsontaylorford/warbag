@@ -42,7 +42,20 @@ const pane = "lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:b
  * side; from 80rem Folders gets its own column too. Each pane scrolls on its
  * own there, like Hudson's Song Writer.
  */
-export function Workspace({ folders, songs, inTrash, children }: { folders: Folder[]; songs: SongRow[]; inTrash: number; children: React.ReactNode }) {
+export function Workspace({
+  folders,
+  songs,
+  inTrash,
+  starred,
+  children,
+}: {
+  folders: Folder[];
+  songs: SongRow[];
+  inTrash: number;
+  /** This person's starred words, as last loaded. */
+  starred: string[];
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const params = useSearchParams();
   const folderId = params.get("folder");
@@ -150,7 +163,7 @@ export function Workspace({ folders, songs, inTrash, children }: { folders: Fold
           aria-label="Words"
           className={`${view === "list" ? "hidden" : ""} scroll-mt-2 border-t border-line px-4 py-5 lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
         >
-          <Words state={words} query={query} onQuery={setQuery} lookUp={(w, line) => void lookUp(w, line)} />
+          <Words state={words} query={query} onQuery={setQuery} lookUp={(w, line) => void lookUp(w, line)} starred={starred} />
         </aside>
       </div>
     </DeskContext.Provider>

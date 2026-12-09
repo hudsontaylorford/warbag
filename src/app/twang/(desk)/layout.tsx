@@ -1,5 +1,6 @@
 import { requireTwang } from "@/lib/twang/page";
 import { foldersFor, songsFor, trashCount } from "@/lib/twang/songs";
+import { starredFor } from "@/lib/twang/starred";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { Workspace } from "../Workspace";
 
@@ -11,11 +12,11 @@ import { Workspace } from "../Workspace";
  */
 export default async function DeskLayout({ children }: { children: React.ReactNode }) {
   const { user, actor } = await requireTwang("/twang");
-  const [folders, songs, inTrash] = await Promise.all([foldersFor(actor), songsFor(actor), trashCount(actor)]);
+  const [folders, songs, inTrash, starred] = await Promise.all([foldersFor(actor), songsFor(actor), trashCount(actor), starredFor(actor)]);
   return (
     <div className="flex flex-col lg:h-dvh">
       <AppHeader slim email={user.email} app="Twang" letter="T" appHref="/twang" isAdmin={actor.isAdmin} people={actor.peopleManager} />
-      <Workspace folders={folders} songs={songs} inTrash={inTrash}>
+      <Workspace folders={folders} songs={songs} inTrash={inTrash} starred={starred}>
         {children}
       </Workspace>
     </div>

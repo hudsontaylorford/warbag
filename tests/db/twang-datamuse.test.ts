@@ -40,7 +40,10 @@ describeDb("Twang word help with Datamuse", () => {
 
   it("uses Datamuse first, sending only the one word, and keeps single words", async () => {
     answers = (q) => {
+      if (q.get("sp") === "ember *") return { body: [{ word: "ember days", numSyllables: 3 }, { word: "emberdays" }, { word: "other thing" }] };
+      if (q.get("sp") === "ember*") return { body: [{ word: "ember" }, { word: "embers", numSyllables: 2 }, { word: "ember days" }, { word: "september" }] };
       if (q.get("sp")) return { body: [{ word: "ember", numSyllables: 2, tags: ["query", "pron:EH1 M B ER0 "], defs: ["n\tA glowing piece of coal. ", "n\tA glowing piece of coal. "] }] };
+      if (q.get("sl")) return { body: [{ word: "ember" }, { word: "member", numSyllables: 2 }, { word: "amber", numSyllables: 2 }, { word: "zzembr", numSyllables: 2 }] };
       if (q.get("rel_rhy")) return { body: [{ word: "december", numSyllables: 3 }, { word: "in november", numSyllables: 4 }, { word: "ember" }, { word: "member", numSyllables: 2 }] };
       if (q.get("rel_nry")) return { body: [{ word: "timber", numSyllables: 2 }] };
       if (q.get("rel_syn")) return { body: [{ word: "coal", numSyllables: 1 }, { word: "cinder", numSyllables: 2 }] };
@@ -63,13 +66,20 @@ describeDb("Twang word help with Datamuse", () => {
       ],
       meanings: [{ pos: "noun", definition: "A glowing piece of coal.", synonyms: [] }],
       wordsFrom: "datamuse",
+      // Already a rhyme, the word itself and a made-up spelling are left out.
+      soundsLike: [{ word: "amber", syllables: 2 }],
+      phrases: [{ word: "ember days", syllables: 3 }],
+      rhymingPhrases: [{ word: "in november", syllables: 4 }],
+      family: [{ word: "embers", syllables: 2 }],
+      familyFrom: "datamuse",
     });
     // Only Datamuse, and only the word (the other values are Datamuse's own switches).
-    expect(asked.length).toBe(5);
+    expect(asked.length).toBe(8);
     for (const url of asked) {
       expect(url.origin + url.pathname).toBe("https://api.datamuse.com/words");
       const values = [...url.searchParams].filter(([k]) => !["md", "max", "qe"].includes(k)).map(([, v]) => v);
-      expect(values).toEqual(["ember"]);
+      expect(values).toHaveLength(1);
+      expect(["ember", "ember *", "ember*"]).toContain(values[0]); // the word, or Datamuse's "starts with" pattern for it
     }
   });
 

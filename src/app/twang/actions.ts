@@ -20,6 +20,7 @@ import {
   type ImportedSong,
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
+import { setStarred } from "@/lib/twang/starred";
 import type { Written } from "@/lib/twang/song";
 import { addRecording, deleteRecording, MAX_RECORDING_BYTES, renameRecording, type Recording } from "@/lib/twang/recordings";
 
@@ -60,6 +61,12 @@ export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?
 export async function lookupWordAction(word: string): Promise<{ help?: WordHelp; error?: string }> {
   const r = await quiet((actor) => lookupWord(actor, word), "Twang isn't available to you any more.", "Couldn't look that word up. Try again.");
   return r.ok ? { help: r.value } : { error: r.error };
+}
+
+/** Stars or unstars a word. Returns the person's starred words once the server has saved the change. */
+export async function setStarredAction(word: string, on: boolean): Promise<{ starred?: string[]; error?: string }> {
+  const r = await quiet((actor) => setStarred(actor, word, on), "Twang isn't available to you any more.", on ? "Couldn't star that word. Try again." : "Couldn't unstar that word. Try again.");
+  return r.ok ? { starred: r.value } : { error: r.error };
 }
 
 const RECORDING_GONE = "This recording isn't available to you any more.";

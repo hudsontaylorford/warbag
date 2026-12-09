@@ -333,3 +333,44 @@ test("written dates: on a song, many at once, shown on rows; sort by title and f
   await expect(page).toHaveURL(/audio=1/);
   await expect(songs.getByRole("link", { name: new RegExp(tag) })).toHaveCount(0);
 });
+
+test("star words, see them in results, filter to starred, and reach wider; phrases and the word family", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  const words = page.getByRole("region", { name: "Words" });
+  const search = words.getByRole("searchbox", { name: "Word to look up" });
+  await search.fill("glove");
+  await search.press("Enter");
+  await words.getByRole("button", { name: "Star", exact: true }).click();
+  await expect(words.getByRole("button", { name: "Starred", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(words.getByText("Starred words (1)")).toBeVisible();
+
+  await search.fill("love");
+  await search.press("Enter");
+  const panel = words.getByRole("tabpanel");
+  await expect(panel).toContainText("glove ★ (starred)");
+  await expect(panel).toContainText("dove");
+  await words.getByRole("button", { name: "★ Starred only" }).click();
+  await expect(panel).toContainText("glove");
+  await expect(panel).not.toContainText("dove");
+  await words.getByRole("button", { name: "★ Starred only" }).click();
+  // Rhymes only, then wider (near rhymes), then widest (sounds like).
+  await words.getByRole("button", { name: "Rhymes", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: "Near rhymes" })).toHaveCount(0);
+  await words.getByRole("button", { name: "Widest" }).click();
+  await expect(panel.getByRole("heading", { name: "Near rhymes" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Sounds like" })).toBeVisible();
+  // Phrases come from Datamuse (off in tests); the word family falls back to warbag's lists.
+  await words.getByRole("tab", { name: "Phrases" }).click();
+  await expect(panel).toContainText("No phrases.");
+  await expect(panel).toContainText("lovely");
+
+  // Saved: still starred after a reload, and unstarring takes it off the list.
+  await page.reload();
+  await words.getByText("Starred words (1)").click();
+  await words.getByRole("button", { name: "glove" }).click();
+  await words.getByRole("button", { name: "Starred", exact: true }).click();
+  await expect(words.getByRole("button", { name: "Star", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(words.getByText(/Starred words/)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
