@@ -5,6 +5,7 @@ import type { FormState } from "./form-state";
 import { Button } from "./Button";
 import { Field } from "./Field";
 import { Alert } from "./Alert";
+import { dangerPill, washPill } from "./look";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
@@ -205,6 +206,7 @@ export function ConfirmForm({
   consequence,
   confirm,
   hidden = {},
+  pill = false,
 }: {
   action: Action;
   id: string;
@@ -214,9 +216,38 @@ export function ConfirmForm({
   confirm?: string;
   /** Extra hidden form fields. */
   hidden?: Record<string, string>;
+  /** Draw the buttons as pills ("cards and pills" look: Gyfte and Twang). */
+  pill?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [asking, setAsking] = useState(false);
+  if (pill) {
+    if (!asking) {
+      return (
+        <button type="button" onClick={() => setAsking(true)} className={`${washPill} self-start`}>
+          {label}
+        </button>
+      );
+    }
+    return (
+      <form action={formAction} className="flex w-full flex-col gap-3">
+        <input type="hidden" name="id" value={id} />
+        {Object.entries(hidden).map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
+        <p className="text-[15px]">{consequence}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" disabled={pending} className={dangerPill}>
+            {pending ? "Working…" : (confirm ?? `Yes, ${label.toLowerCase()}`)}
+          </button>
+          <button type="button" disabled={pending} onClick={() => setAsking(false)} className={washPill}>
+            Cancel
+          </button>
+        </div>
+        <Result state={state} pending={pending} />
+      </form>
+    );
+  }
   if (!asking) {
     return (
       <div className="max-w-xs">

@@ -4,14 +4,13 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_TITLE, type Folder, type Song, type SongFields } from "@/lib/twang/song";
-import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
+import { focus, washPill } from "@/components/ui/look";
 import { trashSongAction } from "./actions";
 import { Lyrics } from "./Lyrics";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
-const control =
-  "min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+const select = `min-h-11 max-w-full rounded-pill border border-line bg-field px-4 text-[15px] font-bold ${focus}`;
 
 function Status({ state, isNew, retry }: { state: SaveState; isNew: boolean; retry: () => void }) {
   if (state.kind === "error") {
@@ -37,11 +36,9 @@ function TrashForm({ id }: { id: string }) {
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={id} />
-      <div className="max-w-xs">
-        <Button type="submit" variant="quiet" disabled={pending}>
-          {pending ? "Moving…" : "Move to Trash"}
-        </Button>
-      </div>
+      <button type="submit" disabled={pending} className={`${washPill} self-start`}>
+        {pending ? "Moving…" : "Move to Trash"}
+      </button>
       <p className="text-sm text-soft">It stays in the Trash until you restore it or delete it for good.</p>
       {!pending && state.error && <Alert>{state.error}</Alert>}
     </form>
@@ -85,13 +82,13 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
         placeholder="Title"
         enterKeyHint="next"
         autoFocus={!song}
-        className="title min-h-12 w-full border-b border-line bg-transparent pb-1 placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="min-h-16 w-full border-b border-line bg-transparent pb-1 font-display text-big-title font-normal tracking-[-0.01em] placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       />
 
       {folders.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Folder</span>
-          <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={control}>
+        <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-[15px] font-semibold">Folder</span>
+          <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
             <option value="">No folder (All songs)</option>
             {folders.map((f) => (
               <option key={f.id} value={f.id}>

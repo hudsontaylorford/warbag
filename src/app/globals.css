@@ -41,15 +41,16 @@
 
   --radius-control: 0.375rem;
 
-  /* Gyfte "cards and pills" (look B, Hudson 2026-12-04). Gyfte pages only for now:
-     gifts and family rows on rounded cards, actions as pills. */
+  /* "Cards and pills" (look B): Gyfte (Hudson 2026-12-04) and Twang (2026-12-09)
+     only for now. Rows on rounded cards, actions as pills. Classes in
+     src/components/ui/look.ts. */
   --radius-card: 1rem;
   --radius-pill: 9999px;
   --shadow-card: 0 1px 2px rgba(20, 41, 58, 0.08), 0 0 0 1px rgba(20, 41, 58, 0.05);
   --spacing-card: 1.25rem; /* padding inside a card */
   --spacing-cards: 0.75rem; /* between cards */
-  --text-gyfte-title: 3.5rem; /* the person's name on a list, on a phone too */
-  --text-gyfte-title--line-height: 0.98;
+  --text-big-title: 3.5rem; /* page titles in this look, on a phone too */
+  --text-big-title--line-height: 0.98;
 
   /* Sheets (src/components/ui/Sheet.tsx): a short slide up, only when motion is welcome. */
   --animate-sheet-in: sheet-in 0.2s ease-out;
