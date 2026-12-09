@@ -45,10 +45,12 @@ test("the owner invites someone, gives them Gyfte through a group, then takes it
 
   // Taking the app away from the group applies on their next page load.
   await apps.getByRole("checkbox", { name: /Gyfte/ }).uncheck();
-  await expect(apps.getByText("Saving…")).toHaveCount(0);
-  await expect(apps.getByText("Saved ✓")).toBeVisible();
-  await theirs.goto("/home");
-  await expect(theirs.getByText("Nothing here yet.")).toBeVisible();
+  // "Saved ✓" is still showing from the check above, so it can't tell us this save landed;
+  // load their page until it has (each load is a fresh check on the server).
+  await expect(async () => {
+    await theirs.goto("/home");
+    await expect(theirs.getByText("Nothing here yet.")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
   // Removing them signs them out.
   await page.goto("/admin");

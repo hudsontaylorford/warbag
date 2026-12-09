@@ -9,6 +9,7 @@ test("make a Christmas list, add gifts fast, edit one, star, mark received on th
   await page.getByLabel("Your name").fill("Tester");
   await page.getByRole("button", { name: "Create list" }).click();
   await expect(page.getByRole("heading", { name: /^Tester · Christmas \d{4}$/ })).toBeVisible();
+  const listPath = new URL(page.url()).pathname;
 
   const add = page.getByLabel("Add a gift");
   await add.fill("Wool socks");
@@ -81,11 +82,15 @@ test("make a Christmas list, add gifts fast, edit one, star, mark received on th
   await shaverRow.getByRole("button", { name: "Close" }).first().click();
 
   // On the day itself (the list's date moved to today), it is.
-  const today = new Date().toLocaleDateString("en-CA");
+  // "Today" as the server counts it (UTC), so the two can't disagree near midnight.
+  const today = new Date().toISOString().slice(0, 10);
   await page.locator("summary", { hasText: "Manage list" }).click();
   await page.getByLabel("Date").fill(today);
-  await page.locator("section", { has: page.getByRole("heading", { name: "Who it's for and date" }) }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved ✓").first()).toBeVisible();
+  const dateSection = page.locator("section", { has: page.getByRole("heading", { name: "Who it's for and date" }) });
+  await dateSection.getByRole("button", { name: "Save" }).click();
+  // Wait for this save's own "Saved ✓": the socks card still shows one from the edit above,
+  // and reloading before the date is saved leaves "I received this" hidden (the CI flake).
+  await expect(dateSection.getByText("Saved ✓")).toBeVisible();
   await page.reload();
   await shaverRow.getByRole("button", { name: "More" }).click();
   await shaverRow.getByRole("button", { name: "I received this" }).click();
@@ -110,7 +115,8 @@ test("make a Christmas list, add gifts fast, edit one, star, mark received on th
 
   // The list counts every gift and how many are received, so the numbers add up.
   await page.getByRole("link", { name: "‹ My list" }).click();
-  await expect(page.getByRole("link", { name: /Tester · Christmas/ })).toContainText("1 gift · 1 received");
+  // This run's list by its address (earlier runs against the same database leave other "Tester" lists).
+  await expect(page.locator(`a[href="${listPath}"]`)).toContainText("1 gift · 1 received");
 });
 
 test("someone without Gyfte gets not found", async ({ page }) => {
