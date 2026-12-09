@@ -21,6 +21,7 @@ import {
   trashFor,
   trashSong,
 } from "@/lib/twang/songs";
+import { lookupWord } from "@/lib/twang/words";
 
 const song = (title: string, lyrics = "", folderId: string | null = null) => ({ title, lyrics, folderId });
 
@@ -155,5 +156,34 @@ describeDb("Twang", () => {
     expect((await getSong(writer, a)).folderId).toBeNull();
     await restoreSong(writer, a);
     expect((await songsFor(writer)).map((s) => s.id).sort()).toEqual([a, b].sort());
+  });
+
+  it("looks up one word: rhymes, syllables, meanings; only with app access", async () => {
+    const { writer } = await people();
+    const nobody = await makeUser();
+    await expect(lookupWord(nobody, "heart")).rejects.toBeInstanceOf(AccessDenied);
+    await expect(lookupWord(writer, "two words")).rejects.toBeInstanceOf(InputError);
+
+    const heart = await lookupWord(writer, "Heart");
+    expect(heart.word).toBe("heart");
+    expect(heart.syllables).toBe(1);
+    const perfect = heart.perfect.flatMap((g) => g.words);
+    expect(perfect).toEqual(expect.arrayContaining(["part", "start", "apart"]));
+    expect(perfect).not.toContain("heart");
+    expect(heart.perfect.map((g) => g.syllables)).toEqual([...heart.perfect.map((g) => g.syllables)].sort((a, b) => a - b));
+    expect(heart.close.flatMap((g) => g.words)).toContain("dark");
+    expect(heart.meanings.length).toBeGreaterThan(0);
+    expect(heart.meanings[0]).toEqual({ pos: "noun", definition: expect.any(String), synonyms: expect.any(Array) });
+
+    const love = await lookupWord(writer, "love");
+    expect(love.perfect.flatMap((g) => g.words)).toEqual(expect.arrayContaining(["dove", "glove", "above"]));
+    expect(love.close.flatMap((g) => g.words)).toEqual(expect.arrayContaining(["blood", "bluff"]));
+    expect(love.close.flatMap((g) => g.words)).not.toContain("a");
+
+    const ranch = await lookupWord(writer, "ranch");
+    expect(ranch.meanings.flatMap((m) => m.synonyms)).toContain("spread");
+
+    const unknown = await lookupWord(writer, "zzqxv");
+    expect(unknown).toEqual({ word: "zzqxv", syllables: null, perfect: [], close: [], meanings: [] });
   });
 });

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_TITLE, type Folder, type Song, type SongFields } from "@/lib/twang/song";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
-import { trashSongAction } from "./actions";
+import { lookupWordAction, trashSongAction } from "./actions";
+import { Words, type WordsState } from "./Words";
 import { Lyrics } from "./Lyrics";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
@@ -50,7 +51,8 @@ function TrashForm({ id }: { id: string }) {
 
 /**
  * Writing a song: title, folder, then the lyrics with section buttons and
- * syllables per line. Everything saves by itself. `song` is null for a new
+ * syllables per line, and word help beside them (below them on a phone).
+ * Everything saves by itself. `song` is null for a new
  * song, which starts in `folderId` when it was opened from a folder.
  */
 export function Editor({ song, folders, folderId = null }: { song: Song | null; folders: Folder[]; folderId?: string | null }) {
@@ -59,54 +61,99 @@ export function Editor({ song, folders, folderId = null }: { song: Song | null; 
   const { id, fields, update, state, retry, flush } = useSongSaver(song?.id ?? null, initial);
   const isNew = !id && !hasWords(fields);
   const back = fields.folderId ? `/twang?folder=${fields.folderId}` : "/twang";
+  const [word, setWord] = useState<string | null>(null);
+  const [words, setWords] = useState<WordsState>({ kind: "idle" });
+  const panel = useRef<HTMLDivElement>(null);
+  const asked = useRef(0);
+
+  async function lookUp(w: string) {
+    const n = ++asked.current;
+    setWords({ kind: "loading", word: w });
+    // On a phone the word help is below the lyrics: bring it into view.
+    if (!window.matchMedia("(min-width: 64rem)").matches) panel.current?.scrollIntoView({ block: "start" });
+    let r: Awaited<ReturnType<typeof lookupWordAction>>;
+    try {
+      r = await lookupWordAction(w);
+    } catch {
+      r = { error: "Couldn't reach warbag. Check your connection and try again." };
+    }
+    if (n !== asked.current) return; // A newer look-up took over.
+    setWords(r.help ? { kind: "done", help: r.help } : { kind: "error", word: w, error: r.error ?? "Couldn't look that word up. Try again." });
+  }
+
+  const lookup = (
+    <div className="flex min-h-11 items-center">
+      {word ? (
+        <button
+          type="button"
+          // Keep the cursor where it is in the lyrics.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void lookUp(word)}
+          className="min-h-11 rounded-[var(--radius-control)] px-1 text-sm font-semibold text-accent hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+        >
+          Look up “{word}”
+        </button>
+      ) : (
+        <span className="px-1 text-sm text-soft">Put the cursor in a word to look it up.</span>
+      )}
+    </div>
+  );
 
   return (
-    <div className="flex flex-col gap-5">
-      <Link
-        href={back}
-        onClick={async (e) => {
-          // Finish saving first, so the list shows this song as it is now.
-          e.preventDefault();
-          await flush();
-          router.push(back);
-        }}
-        className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline"
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-10">
+      <div className="flex flex-col gap-5">
+        <Link
+          href={back}
+          onClick={async (e) => {
+            // Finish saving first, so the list shows this song as it is now.
+            e.preventDefault();
+            await flush();
+            router.push(back);
+          }}
+          className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline"
+        >
+          ‹ Songs
+        </Link>
+        <h1 className="sr-only">{song ? "Song" : "New song"}</h1>
+
+        <input
+          aria-label="Title"
+          value={fields.title}
+          onChange={(e) => update({ title: e.target.value })}
+          onBlur={() => void flush()}
+          maxLength={MAX_TITLE}
+          placeholder="Title"
+          enterKeyHint="next"
+          autoFocus={!song}
+          className="title min-h-12 w-full border-b border-line bg-transparent pb-1 placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        />
+
+        {folders.length > 0 && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold">Folder</span>
+            <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={control}>
+              <option value="">No folder (All songs)</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onWord={setWord} tools={lookup} />
+        <Status state={state} isNew={isNew} retry={retry} />
+      </div>
+      {/* Phone: below the lyrics. Wide screen: a column beside them that stays in view. */}
+      <div
+        ref={panel}
+        className="scroll-mt-4 border-t border-line pt-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:border-t-0 lg:pt-0"
       >
-        ‹ Songs
-      </Link>
-      <h1 className="sr-only">{song ? "Song" : "New song"}</h1>
-
-      <input
-        aria-label="Title"
-        value={fields.title}
-        onChange={(e) => update({ title: e.target.value })}
-        onBlur={() => void flush()}
-        maxLength={MAX_TITLE}
-        placeholder="Title"
-        enterKeyHint="next"
-        autoFocus={!song}
-        className="title min-h-12 w-full border-b border-line bg-transparent pb-1 placeholder:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      />
-
-      {folders.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Folder</span>
-          <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={control}>
-            <option value="">No folder (All songs)</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} />
-      <Status state={state} isNew={isNew} retry={retry} />
-
+        <Words state={words} retry={() => words.kind === "error" && void lookUp(words.word)} />
+      </div>
       {id && (
-        <div className="border-t border-line pt-6">
+        <div className="border-t border-line pt-6 lg:col-start-1">
           <TrashForm id={id} />
         </div>
       )}

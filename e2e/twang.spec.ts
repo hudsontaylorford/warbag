@@ -76,3 +76,22 @@ test("a song that isn't yours, or doesn't exist, is not found", async ({ page })
   const bad = await page.goto("/twang?folder=nope");
   expect(bad?.status()).toBe(404);
 });
+
+test("look up a word from the lyrics: rhymes, meanings, synonyms", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  await expect(page.getByText("Put the cursor in a word to look it up.")).toBeVisible();
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  await lyrics.click();
+  await lyrics.pressSequentially("Out on the ranch");
+  await page.getByRole("button", { name: "Look up “ranch”" }).click();
+  const words = page.getByRole("region", { name: "Words" });
+  await expect(words.getByText("· 1 syllable")).toBeVisible();
+  await expect(words.getByText(/branch/)).toBeVisible();
+  await expect(words.getByText(/cattle farm/)).toBeVisible();
+  // The cursor stays put: typing carries on at the end of the line.
+  await lyrics.pressSequentially(" hand");
+  await expect(lyrics).toHaveValue("Out on the ranch hand");
+  await expect(page.getByRole("button", { name: "Look up “hand”" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

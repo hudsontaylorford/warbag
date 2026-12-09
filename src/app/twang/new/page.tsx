@@ -15,7 +15,7 @@ export default async function NewSongPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <AppHeader email={user.email} app="Twang" letter="T" appHref="/twang" isAdmin={actor.isAdmin} people={actor.peopleManager} />
-      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 lg:max-w-5xl">
         <Editor song={null} folders={folders} folderId={folderId} />
       </main>
     </>

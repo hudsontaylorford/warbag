@@ -119,6 +119,8 @@
 | Lyrics | The song's words. Saved as you type. |
 | Section | A label on its own line, like [Chorus]. The buttons are **+ Intro**, **+ Verse**, **+ Pre-chorus**, **+ Chorus**, **+ Bridge**, **+ Outro**. |
 | Syllables | The quiet numbers beside each line: an estimate, worked out on your device. |
+| Look up "word" | Looks up the word at the cursor in the **Words** panel. |
+| Words | Word help: **Rhymes** (same sound from the last stressed vowel), **Close rhymes** (one sound different), **Meanings** with their synonyms. |
 | Folder | Where a song is filed. A song is in one folder or none. **All songs** shows every song. Deleting a folder keeps its songs. |
 | Trash | Where a song goes when you move it there. Kept until you **Restore** it or **Delete forever** (two taps). Nothing in Twang's Trash is deleted by itself (unlike Jot's 30 days). |
 
