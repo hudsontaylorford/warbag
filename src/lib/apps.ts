@@ -63,6 +63,15 @@ export const APPS: readonly App[] = [
     letter: "J",
   },
   {
+    id: "twang",
+    name: "Twang",
+    description: "Songwriting",
+    kind: "native",
+    href: "/twang",
+    status: "live",
+    letter: "T",
+  },
+  {
     id: "chirk",
     name: "Chirk",
     description: "Invites and plans",

@@ -1,0 +1,86 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { runAction } from "@/lib/run-action";
+import type { FormState } from "@/components/ui/form-state";
+import { currentActor } from "@/lib/session";
+import { AccessDenied } from "@/lib/access";
+import { InputError } from "@/lib/errors";
+import {
+  createFolder,
+  createSong,
+  deleteFolder,
+  deleteSongForever,
+  renameFolder,
+  restoreSong,
+  saveSong,
+  trashSong,
+} from "@/lib/twang/songs";
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "");
+const GONE = "This song isn't available to you any more.";
+
+/** Runs work for the signed-in person and turns the outcome into a plain message. No page refresh. */
+async function quiet<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof currentActor>>>) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+  const actor = await currentActor();
+  if (!actor) return { ok: false, error: "You're signed out. Sign in again, then retry." };
+  try {
+    return { ok: true, value: await work(actor) };
+  } catch (err) {
+    if (err instanceof InputError) return { ok: false, error: err.message };
+    if (err instanceof AccessDenied) return { ok: false, error: GONE };
+    console.error("twang action failed", err);
+    return { ok: false, error: "Something went wrong and nothing was saved. Try again." };
+  }
+}
+
+/** Makes a song from what the page has so far and returns its id. */
+export async function createSongAction(fields: unknown): Promise<{ id?: string; error?: string }> {
+  const r = await quiet((actor) => createSong(actor, fields));
+  return r.ok ? { id: r.value } : { error: r.error };
+}
+
+/** Saves the whole song. The page keeps its own copy, so nothing is re-rendered. */
+export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?: boolean; error?: string }> {
+  const r = await quiet((actor) => saveSong(actor, id, fields));
+  return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** Moves a song to the Trash and goes back to the list. */
+export async function trashSongAction(_: FormState, form: FormData): Promise<FormState> {
+  const state = await runAction((actor) => trashSong(actor, text(form, "id")), GONE);
+  if (state.ok) redirect("/twang?trashed=1");
+  return state;
+}
+
+export async function restoreSongAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await restoreSong(actor, text(form, "id"));
+    return "Restored";
+  }, GONE);
+}
+
+export async function deleteSongForeverAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await deleteSongForever(actor, text(form, "id"));
+    return "Deleted for good";
+  }, GONE);
+}
+
+export async function createFolderAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await createFolder(actor, text(form, "name"));
+    return "Folder added";
+  });
+}
+
+export async function renameFolderAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction((actor) => renameFolder(actor, text(form, "id"), text(form, "name")), "This folder isn't available to you any more.");
+}
+
+export async function deleteFolderAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await deleteFolder(actor, text(form, "id"));
+    return "Folder deleted. Its songs are under All songs.";
+  }, "This folder isn't available to you any more.");
+}

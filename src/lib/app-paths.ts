@@ -4,6 +4,7 @@ export const APP_PATHS: { re: RegExp; name: string; letter: string }[] = [
   { re: /^\/(gyfte|g|j)(\/|$|\?)/, name: "Gyfte", letter: "G" },
   { re: /^\/(roomtune|rt)(\/|$|\?)/, name: "Room Tuner", letter: "R" },
   { re: /^\/jot(\/|$|\?)/, name: "Jot", letter: "J" },
+  { re: /^\/twang(\/|$|\?)/, name: "Twang", letter: "T" },
 ];
 
 export function appForPath(path: string) {
