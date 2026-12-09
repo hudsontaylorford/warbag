@@ -2,6 +2,11 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-09 · Twang word help leans on Datamuse; written dates (Hudson)
+
+- **Datamuse first** (Hudson: "lean on datamuse more heavily"): rhymes, near rhymes, synonyms, definitions, phrases and wider rhymes come from Datamuse first, sending only the single looked-up word (never lyrics, never stored). The bundled lists (CMUdict, Open English WordNet) are the fallback when Datamuse is slow, down or empty, and stay the only source for per-line syllable counts. Words in neither get a compound split (face + time) and then a spelling-based guess, labelled as such. Crawling RhymeZone or other sites was ruled out: Datamuse is RhymeZone's own public service, and scraping breaks their terms.
+- **Written date** (PR 173): a year with an optional month, set by hand (Master Writer exports carry no dates), one song or many at once. Setting it doesn't change "edited"; a song with only a year sorts after that year's dated months.
+
 ## 2026-12-09 · Twang's workspace look: device day and night, slim header, four panes (Hudson)
 
 Twang's colours follow the device's light or dark setting, using Chirk's warm stone and slate blue, scoped to Twang's pages only (`.twang` in `globals.css`; AA in both themes). Its song pages use a slim full-width header (opt-in AppHeader `slim`, other apps unchanged) and a four-pane layout. Built in PR 171 (WRB-20261209-01 v2, step 1 of 4).

@@ -26,7 +26,7 @@ Anyone Hudson turns it on for (People → a person → Apps → **Twang**); admi
 
 ## Data
 
-- `twang_songs`: title (up to 200 characters), lyrics (up to 50,000), folder (or none), created, changed, and `trashed_at` for the Trash. Up to 5,000 songs per person, counting the Trash.
+- `twang_songs`: title (up to 200 characters), lyrics (up to 50,000), folder (or none), created, changed, when it was written (`written_year`, `written_month`: a year from 1950 to next year, and a month only with a year; migration 0041), and `trashed_at` for the Trash. Up to 5,000 songs per person, counting the Trash.
 - `twang_folders`: a name (up to 80 characters, unique per person ignoring case). Up to 200. A song is in one folder or none; every song is under **All songs**. Deleting a folder keeps its songs (they move to All songs, including ones in the Trash).
 - **Saving:** the song page saves a moment after typing stops, one save at a time, and says "Saved ✓" only after the server confirms. A new song isn't made until it has a title or some lyrics, so an abandoned New song leaves nothing behind. Leaving with unsaved changes asks first.
 - **Trash:** never empties itself (Hudson, 2026-12-01). A song in the Trash can't be edited until it's restored. **Delete forever** (two taps) works only on a song in the Trash.
@@ -73,6 +73,8 @@ Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will
 - **From 64rem (tablet landscape):** Songs (with the folders as pills), the song and Words.
 - **Phone:** one screen at a time, as before: the songs, or one song with Words under it.
 - From 64rem the workspace fills the window exactly: the page never scrolls and the header stays put; each pane scrolls on its own. (Each pane is a positioning box, so hidden pieces inside it, like the file input behind Add a recording, can't stretch the page. Fixed 2026-12-09 after Hudson saw the page scroll past the panes.) A phone scrolls the page as usual.
+- **Songs list:** each row shows the title, first line, one date and, when the song has recordings, a small audio mark with the count. The date is **Written Mar 2024** (or **Written 2024**) when you've set it, else **Added Dec 9** (the year too when it isn't this year). **Sort** orders by Recently edited (the default), Written date (newest first; a year with no month after that year's months; songs with no date last) or Title (A to Z, numbers in order, Untitled last). **Has audio** shows only songs with recordings. Sort and the filter live in the address (`?sort=title&audio=1`), so they survive a reload and a folder change.
+- **Written dates** (Hudson 2026-12-09, step 2 of the plan): a song's page has **Written**, a month (optional) and a year that save the moment you pick them ("Saved ✓" after the server confirms; picking a month first fills in this year). Setting it doesn't change the song's "edited" time. Master Writer's export has no dates, so imported songs start without one; **Written dates** (`/twang/dates`, from the Folders pane or the More links) sets many at once: tick songs (or **Tick all**), pick the date, **Set N songs**, or **Clear date**; **Only songs without a date** narrows the list. Only your own songs outside the Trash can be changed; if any of the ticked songs isn't, nothing changes.
 - The shared warbag header is a slim full-width bar here. A song's row in the list updates as soon as the server confirms a save. Moving to another song sends any change still waiting first.
 
 ## Look

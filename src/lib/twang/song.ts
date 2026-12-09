@@ -17,8 +17,12 @@ export type SongFields = {
   folderId: string | null;
 };
 
+/** When a song was written: a year, and the month (1 to 12) when it's known. Both null when unknown. */
+export type Written = { year: number | null; month: number | null };
+
 export type Song = SongFields & {
   id: string;
+  written: Written;
   createdAt: string;
   updatedAt: string;
   trashedAt: string | null;
@@ -30,6 +34,10 @@ export type SongRow = {
   title: string;
   folderId: string | null;
   firstLine: string;
+  written: Written;
+  /** How many recordings the song has. */
+  recordings: number;
+  createdAt: string;
   updatedAt: string;
   trashedAt: string | null;
 };
@@ -132,4 +140,66 @@ export function nameFromFile(fileName: string): string {
   const base = fileName.split(/[\\/]/).pop() ?? "";
   const name = base.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
   return name.slice(0, 120) || "Recording";
+}
+
+// ---------------------------------------------------------------- dates and order
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const FIRST_YEAR = 1950;
+
+/** Checks a written date from the page: a year from 1950 to next year, and a month only with a year. */
+export function cleanWritten(raw: unknown, now = new Date()): Written {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const year = num(r.year);
+  const month = num(r.month);
+  if (year === null) {
+    if (month !== null) throw new InputError("Pick a year too.");
+    return { year: null, month: null };
+  }
+  const last = now.getUTCFullYear() + 1;
+  if (!Number.isInteger(year) || year < FIRST_YEAR || year > last) throw new InputError(`Pick a year from ${FIRST_YEAR} to ${last}.`);
+  if (month !== null && (!Number.isInteger(month) || month < 1 || month > 12)) throw new InputError("Pick a month from the list.");
+  return { year, month };
+}
+
+/** "Written Mar 2024", "Written 2024", or null when it isn't known. */
+export function writtenLabel(w: Written): string | null {
+  if (w.year === null) return null;
+  return `Written ${w.month ? `${MONTHS[w.month - 1]} ` : ""}${w.year}`;
+}
+
+/** The one date a song's row shows: when it was written if known, else when it was added ("Added Dec 9", with the year when it isn't this year). */
+export function rowDate(s: Pick<SongRow, "written" | "createdAt">, now = new Date()): string {
+  const written = writtenLabel(s.written);
+  if (written) return written;
+  const d = new Date(s.createdAt);
+  const sameYear = d.getUTCFullYear() === now.getUTCFullYear();
+  return `Added ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: sameYear ? undefined : "numeric", timeZone: "UTC" })}`;
+}
+
+export const SORTS = [
+  { value: "edited", label: "Recently edited" },
+  { value: "written", label: "Written date" },
+  { value: "title", label: "Title" },
+] as const;
+export type Sort = (typeof SORTS)[number]["value"];
+export const isSort = (v: unknown): v is Sort => SORTS.some((s) => s.value === v);
+
+const byTitle = (a: SongRow, b: SongRow) => {
+  // Untitled songs go last.
+  if (!a.title.trim() !== !b.title.trim()) return a.title.trim() ? -1 : 1;
+  return a.title.localeCompare(b.title, "en", { sensitivity: "base", numeric: true });
+};
+
+/** Songs in the chosen order. Written date: newest first, a year without a month after that year's months, undated last. */
+export function sortSongs(rows: SongRow[], sort: Sort): SongRow[] {
+  const out = [...rows];
+  if (sort === "title") return out.sort(byTitle);
+  if (sort === "written") {
+    const key = (s: SongRow) => (s.written.year === null ? -1 : s.written.year * 13 + (s.written.month ?? 0));
+    return out.sort((a, b) => key(b) - key(a) || byTitle(a, b));
+  }
+  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

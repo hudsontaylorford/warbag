@@ -269,3 +269,54 @@ test("on a wide screen the workspace fills the window and each pane scrolls on i
   expect(await desk.evaluate(() => window.scrollY)).toBe(0);
   await wide.close();
 });
+
+test("written dates: on a song, many at once, shown on rows; sort by title and filter to songs with audio", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  const first = `Aa Porch ${tag}`;
+  const second = `Ab Gravel ${tag}`;
+  await signIn(page, OWNER);
+  for (const title of [first, second]) {
+    await page.goto("/twang/new");
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await expect(page).toHaveURL(/\/twang\/[0-9a-f-]{36}$/);
+  }
+  // On the song: pick a month and the year fills in; it saves straight away.
+  await page.getByRole("combobox", { name: "Written month" }).selectOption({ label: "March" });
+  await expect(page.getByRole("combobox", { name: "Written year" })).toHaveValue(String(new Date().getFullYear()));
+  await page.getByRole("combobox", { name: "Written year" }).selectOption("2023");
+  await expect(page.getByRole("group", { name: "Written" }).getByText("Saved ✓")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Written month" })).toHaveValue("3");
+  await expect(page.getByRole("combobox", { name: "Written year" })).toHaveValue("2023");
+
+  await page.getByRole("link", { name: "‹ Songs" }).click();
+  const songs = page.getByRole("region", { name: "Songs" });
+  await expect(songs.getByRole("link", { name: new RegExp(second) })).toContainText("Written Mar 2023");
+  await expect(songs.getByRole("link", { name: new RegExp(first) })).toContainText(/Added [A-Z][a-z]{2} \d/);
+
+  // Many at once.
+  await page.goto("/twang/dates");
+  const dates = page.getByRole("main");
+  await page.getByRole("button", { name: "Only songs without a date" }).click();
+  await expect(dates.getByText(second)).toHaveCount(0);
+  await page.getByRole("checkbox", { name: new RegExp(first) }).check();
+  await page.getByRole("combobox", { name: "Set year" }).selectOption("2020");
+  await page.getByRole("button", { name: "Set 1 song" }).click();
+  await expect(page.getByRole("status")).toHaveText("Set 1 song to 2020 ✓");
+  await expect(dates.getByText(first)).toHaveCount(0); // it has a date now
+  await page.getByRole("button", { name: "Only songs without a date" }).click();
+  await expect(page.getByRole("checkbox", { name: new RegExp(first) })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: new RegExp(first) })).not.toBeChecked();
+
+  // Sort by title, then only songs with audio (these two have none).
+  await page.goto("/twang");
+  await page.getByRole("combobox", { name: "Sort" }).selectOption("title");
+  await expect(page).toHaveURL(/sort=title/);
+  await expect(songs.getByRole("link", { name: new RegExp(first) })).toContainText("Written 2020");
+  const names = await songs.getByRole("link", { name: new RegExp(tag) }).allTextContents();
+  expect(names.map((n) => (n.includes(first) ? "first" : "second"))).toEqual(["first", "second"]);
+  await page.getByRole("button", { name: "Has audio" }).click();
+  await expect(page.getByRole("button", { name: "Has audio" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/audio=1/);
+  await expect(songs.getByRole("link", { name: new RegExp(tag) })).toHaveCount(0);
+});

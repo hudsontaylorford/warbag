@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { AccessDenied, audit, canUseApp, type Actor } from "../access";
 import { InputError } from "../errors";
-import { cleanFields, cleanFolderName, firstLine, isId, type Folder, type Song, type SongFields, type SongRow } from "./song";
+import { cleanFields, cleanFolderName, cleanWritten, firstLine, isId, type Folder, type Song, type SongFields, type SongRow, type Written } from "./song";
 
 /**
  * Twang songs and folders on the server. Who may do what:
@@ -29,12 +29,16 @@ type SongDbRow = {
   folder_id: string | null;
   title: string;
   lyrics: string;
+  written_year: number | null;
+  written_month: number | null;
+  recordings: number;
   created_at: Date;
   updated_at: Date;
   trashed_at: Date | null;
 };
 
-const COLUMNS = "id, owner_id, folder_id, title, lyrics, created_at, updated_at, trashed_at";
+const COLUMNS = `id, owner_id, folder_id, title, lyrics, written_year, written_month, created_at, updated_at, trashed_at,
+  (select count(*)::int from twang_recordings rec where rec.song_id = twang_songs.id) as recordings`;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const toSong = (r: SongDbRow): Song => ({
@@ -42,6 +46,7 @@ const toSong = (r: SongDbRow): Song => ({
   title: r.title,
   lyrics: r.lyrics,
   folderId: r.folder_id,
+  written: { year: r.written_year, month: r.written_month },
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
   trashedAt: iso(r.trashed_at),
@@ -51,6 +56,9 @@ const toRow = (r: SongDbRow): SongRow => ({
   title: r.title,
   folderId: r.folder_id,
   firstLine: firstLine(r.lyrics),
+  written: { year: r.written_year, month: r.written_month },
+  recordings: r.recordings,
+  createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
   trashedAt: iso(r.trashed_at),
 });
@@ -191,6 +199,32 @@ export async function saveSong(actor: Actor, id: string, raw: unknown): Promise<
   await checkFolder(actor, f.folderId);
   await pool.query("update twang_songs set title = $2, lyrics = $3, folder_id = $4, updated_at = now() where id = $1", [r.id, f.title, f.lyrics, f.folderId]);
   return f;
+}
+
+/**
+ * Sets when songs were written: one, or many at once. Every id must be one
+ * of this person's songs outside the Trash, else nothing changes. Doesn't
+ * count as an edit (the "Recently edited" order stays as it was).
+ */
+export async function setWritten(actor: Actor, rawIds: unknown, raw: unknown): Promise<Written> {
+  await requireApp(actor);
+  const ids = Array.isArray(rawIds) ? [...new Set(rawIds)] : [];
+  if (ids.length === 0) throw new InputError("Pick at least one song.");
+  if (ids.length > MAX_SONGS || !ids.every(isId)) throw new AccessDenied();
+  const w = cleanWritten(raw);
+  const { rows } = await pool.query<{ n: number }>(
+    "select count(*)::int as n from twang_songs where owner_id = $1 and id = any($2::uuid[]) and trashed_at is null",
+    [actor.id, ids],
+  );
+  if (rows[0].n !== ids.length) throw new AccessDenied();
+  await pool.query("update twang_songs set written_year = $3, written_month = $4 where owner_id = $1 and id = any($2::uuid[]) and trashed_at is null", [
+    actor.id,
+    ids,
+    w.year,
+    w.month,
+  ]);
+  await audit(pool, actor.id, "twang.song.written", ids.length === 1 ? `${APP}/song/${ids[0]}` : `${APP}/songs/${ids.length}`);
+  return w;
 }
 
 /** Moves a song to the Trash. It stays there until restored or deleted for good. */
