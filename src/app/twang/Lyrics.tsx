@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { SECTIONS, insertSection, MAX_LYRICS } from "@/lib/twang/song";
+import { SECTIONS, insertSection, MAX_LYRICS, wordAt } from "@/lib/twang/song";
 import { songSyllables } from "@/lib/twang/syllables";
 import { washPill } from "@/components/ui/look";
 
@@ -14,7 +14,23 @@ const TEXT = "p-4 text-[1.0625rem] leading-7 whitespace-pre-wrap break-words";
  * row even when it wraps. The box grows with the song, so the page
  * scrolls, not the box. Counts are worked out on this device only.
  */
-export function Lyrics({ value, onChange, onBlur, autoFocus }: { value: string; onChange: (v: string) => void; onBlur: () => void; autoFocus?: boolean }) {
+export function Lyrics({
+  value,
+  onChange,
+  onBlur,
+  autoFocus,
+  onWord,
+  tools,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+  autoFocus?: boolean;
+  /** The word at the cursor, or the selected word, as it changes. */
+  onWord?: (word: string | null) => void;
+  /** Shown under the section buttons. */
+  tools?: React.ReactNode;
+}) {
   const box = useRef<HTMLTextAreaElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const [tops, setTops] = useState<number[]>([]);
@@ -47,6 +63,11 @@ export function Lyrics({ value, onChange, onBlur, autoFocus }: { value: string; 
     cursor.current = null;
   }, [value]);
 
+  function reportWord() {
+    const ta = box.current;
+    if (ta && onWord) onWord(wordAt(ta.value, ta.selectionStart, ta.selectionEnd));
+  }
+
   function addSection(label: string) {
     const ta = box.current;
     const at = ta ? ta.selectionStart : value.length;
@@ -72,6 +93,7 @@ export function Lyrics({ value, onChange, onBlur, autoFocus }: { value: string; 
           </button>
         ))}
       </div>
+      {tools}
       <div className="flex items-start gap-1">
         <div className="relative min-w-0 flex-1">
           <textarea
@@ -80,6 +102,7 @@ export function Lyrics({ value, onChange, onBlur, autoFocus }: { value: string; 
             value={value}
             autoFocus={autoFocus}
             onChange={(e) => onChange(e.target.value)}
+            onSelect={reportWord}
             onBlur={onBlur}
             maxLength={MAX_LYRICS}
             placeholder="Write your lyrics…"

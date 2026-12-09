@@ -93,3 +93,25 @@ export function insertSection(text: string, at: number, label: string): { text: 
   const piece = `${before === "" || before.endsWith("\n") ? "" : "\n"}[${label}]\n`;
   return { text: before + piece + text.slice(pos), cursor: pos + piece.length };
 }
+
+const WORD_CHAR = /[A-Za-z'’-]/;
+const ONE_WORD = /^[A-Za-z][A-Za-z'’-]{0,39}$/;
+const trimMarks = (s: string) => s.replace(/^['’-]+|['’-]+$/g, "");
+
+/**
+ * The word to look up: the selection if it's one word, else the word the
+ * cursor is in or touching. Null when there's no word there.
+ */
+export function wordAt(text: string, start: number, end: number): string | null {
+  let word: string;
+  if (end > start) {
+    word = trimMarks(text.slice(start, end).trim());
+  } else {
+    let a = start;
+    let b = start;
+    while (a > 0 && WORD_CHAR.test(text[a - 1])) a--;
+    while (b < text.length && WORD_CHAR.test(text[b])) b++;
+    word = trimMarks(text.slice(a, b));
+  }
+  return ONE_WORD.test(word) ? word : null;
+}

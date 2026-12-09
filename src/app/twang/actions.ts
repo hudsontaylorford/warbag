@@ -16,21 +16,26 @@ import {
   saveSong,
   trashSong,
 } from "@/lib/twang/songs";
+import { lookupWord, type WordHelp } from "@/lib/twang/words";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const GONE = "This song isn't available to you any more.";
 
 /** Runs work for the signed-in person and turns the outcome into a plain message. No page refresh. */
-async function quiet<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof currentActor>>>) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+async function quiet<T>(
+  work: (actor: NonNullable<Awaited<ReturnType<typeof currentActor>>>) => Promise<T>,
+  gone = GONE,
+  failed = "Something went wrong and nothing was saved. Try again.",
+): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
   const actor = await currentActor();
   if (!actor) return { ok: false, error: "You're signed out. Sign in again, then retry." };
   try {
     return { ok: true, value: await work(actor) };
   } catch (err) {
     if (err instanceof InputError) return { ok: false, error: err.message };
-    if (err instanceof AccessDenied) return { ok: false, error: GONE };
+    if (err instanceof AccessDenied) return { ok: false, error: gone };
     console.error("twang action failed", err);
-    return { ok: false, error: "Something went wrong and nothing was saved. Try again." };
+    return { ok: false, error: failed };
   }
 }
 
@@ -44,6 +49,12 @@ export async function createSongAction(fields: unknown): Promise<{ id?: string; 
 export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?: boolean; error?: string }> {
   const r = await quiet((actor) => saveSong(actor, id, fields));
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** Rhymes, syllables, meanings and synonyms for one word. Only the word is sent, never the lyrics. */
+export async function lookupWordAction(word: string): Promise<{ help?: WordHelp; error?: string }> {
+  const r = await quiet((actor) => lookupWord(actor, word), "Twang isn't available to you any more.", "Couldn't look that word up. Try again.");
+  return r.ok ? { help: r.value } : { error: r.error };
 }
 
 /** Moves a song to the Trash and goes back to the list. */
