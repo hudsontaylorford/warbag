@@ -192,16 +192,36 @@ export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSo
   return { id: found.id, created: false, inTrash: Boolean(found.trashed_at), recordings: names.map((n) => n.name) };
 }
 
+/** What a save leaves on the server: the song's fields and when it last changed. */
+export type Saved = SongFields & { updatedAt: string };
+
+/** The page's copy is older than the server's (changed in another tab or on another device). */
+export class StaleCopy extends Error {}
+
 /**
  * Saves the whole song as the page has it. A song in the Trash can't be
  * changed (restore it first). The text it had may be kept as a version
  * first (versions.ts says when).
+ * - `base` is when the song last changed as the page knows it. If it has
+ *   changed since, the save is refused (StaleCopy) so an old copy can't
+ *   overwrite newer writing. `force` saves anyway, keeping the newer text
+ *   as a version first, so nothing is lost.
+ * - A folder that isn't this person's any more (deleted in another tab)
+ *   puts the song in no folder instead of refusing every save.
  */
-export async function saveSong(actor: Actor, id: string, raw: unknown): Promise<SongFields> {
+export async function saveSong(actor: Actor, id: string, raw: unknown, { base, force = false }: { base?: string | null; force?: boolean } = {}): Promise<Saved> {
   const r = await own(actor, id);
   if (r.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
   const f = cleanFields(raw);
-  await checkFolder(actor, f.folderId);
+  if (f.folderId !== null) {
+    try {
+      await ownFolder(actor, f.folderId);
+    } catch (e) {
+      if (!(e instanceof AccessDenied)) throw e;
+      f.folderId = null;
+    }
+  }
+  const baseTime = base ? Date.parse(base) : NaN;
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -210,16 +230,22 @@ export async function saveSong(actor: Actor, id: string, raw: unknown): Promise<
     const was = rows[0];
     if (!was) throw new AccessDenied();
     if (was.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
-    await keepVersion(client, { id: was.id, ownerId: actor.id, savedAt: was.updated_at }, was, f);
-    await client.query("update twang_songs set title = $2, lyrics = $3, folder_id = $4, updated_at = now() where id = $1", [r.id, f.title, f.lyrics, f.folderId]);
+    // Milliseconds, as the page has them.
+    const newer = Number.isFinite(baseTime) && Math.floor(was.updated_at.getTime()) > baseTime;
+    if (newer && !force) throw new StaleCopy();
+    await keepVersion(client, { id: was.id, ownerId: actor.id, savedAt: was.updated_at }, was, f, { now: newer });
+    const { rows: done } = await client.query<{ updated_at: Date }>(
+      "update twang_songs set title = $2, lyrics = $3, folder_id = $4, updated_at = now() where id = $1 returning updated_at",
+      [r.id, f.title, f.lyrics, f.folderId],
+    );
     await client.query("commit");
+    return { ...f, updatedAt: done[0].updated_at.toISOString() };
   } catch (e) {
     await client.query("rollback");
     throw e;
   } finally {
     client.release();
   }
-  return f;
 }
 
 /**

@@ -13,12 +13,22 @@ type Desk = {
   /** Looks a word up in the Words pane (and shows the pane on a phone). */
   lookUp: (word: string, line?: number | null) => void;
   /** A save the server confirmed, so the song's row shows it straight away. */
-  saved: (id: string, fields: SongFields) => void;
+  saved: (id: string, fields: SongFields, updatedAt: string | null) => void;
+  /** A save that failed after its editor closed: kept here and offered back. */
+  lost: (id: string, fields: SongFields, base: string | null, error: string) => void;
+  /**
+   * The newest copy of a song this page has (what the server last confirmed,
+   * or a draft whose save failed). A song page the browser kept (Back) can
+   * be older than this.
+   */
+  copies: Record<string, Copy>;
   /** Written dates the server confirmed, for one song or many. */
   written: (ids: string[], written: Written) => void;
   /** A song's recordings changed (added or deleted). */
   recordings: (id: string, n: number) => void;
 };
+
+export type Copy = { fields: SongFields; updatedAt: string | null; draft?: { error: string } };
 
 const DeskContext = createContext<Desk | null>(null);
 
@@ -60,10 +70,17 @@ export function Workspace({
   const params = useSearchParams();
   const folderId = params.get("folder");
   const open = pathname.replace(/^\/twang\/?/, "").split("/")[0] || null; // a song id, "new", or nothing
-  const view = open ? "song" : "list";
+  // The list; a song (with Words beside it); or a page of its own in the
+  // workspace (Written dates), which has no lyrics, so no Words.
+  const view = !open ? "list" : open === "dates" ? "page" : "song";
 
-  const sort: Sort = isSort(params.get("sort")) ? (params.get("sort") as Sort) : "edited";
-  const audioOnly = params.get("audio") === "1";
+  const paramSort: Sort = isSort(params.get("sort")) ? (params.get("sort") as Sort) : "edited";
+  const askedAudio = params.get("audio") === "1";
+  // A choice in the Show menu, shown straight away until the address catches up.
+  const [chosen, setChosen] = useState<{ sort: Sort; audio: boolean } | null>(null);
+  if (chosen && chosen.sort === paramSort && chosen.audio === askedAudio) setChosen(null);
+  const sort = chosen?.sort ?? paramSort;
+  const audioOnly = chosen?.audio ?? askedAudio;
 
   // Changes the server confirmed since the list was last loaded, laid over it until the next load.
   const [loaded, setLoaded] = useState(songs);
@@ -86,15 +103,30 @@ export function Workspace({
     return [...byId.values()];
   }, [songs, edits]);
   const patch = useCallback((id: string, p: Partial<SongRow>) => setEdits((all) => ({ ...all, [id]: { ...all[id], ...p } })), []);
+  const [copies, setCopies] = useState<Record<string, Copy>>({});
   const saved = useCallback(
-    (id: string, f: SongFields) => patch(id, { title: f.title, folderId: f.folderId, firstLine: firstLine(f.lyrics), updatedAt: new Date().toISOString() }),
+    (id: string, f: SongFields, updatedAt: string | null) => {
+      patch(id, { title: f.title, folderId: f.folderId, firstLine: firstLine(f.lyrics), updatedAt: updatedAt ?? new Date().toISOString() });
+      setCopies((all) => ({ ...all, [id]: { fields: f, updatedAt: updatedAt ?? all[id]?.updatedAt ?? null } }));
+    },
     [patch],
   );
+  const lost = useCallback((id: string, f: SongFields, base: string | null, error: string) => {
+    setCopies((all) => ({ ...all, [id]: { fields: f, updatedAt: base, draft: { error } } }));
+  }, []);
   const written = useCallback((ids: string[], w: Written) => ids.forEach((id) => patch(id, { written: w })), [patch]);
   const recordings = useCallback((id: string, n: number) => patch(id, { recordings: n }), [patch]);
 
-  // New song always starts a blank one, even from a new song that has just been saved.
+  // New song always starts a blank one, even from a new song that has just
+  // been saved (its address changed, but it is still the New song page).
+  // Only then is the page remounted: remounting another song's page would
+  // flash its text as it was when it loaded.
   const [fresh, setFresh] = useState(0);
+  const [seen, setSeen] = useState(open);
+  if (seen !== open) {
+    setSeen(open);
+    if (open === "new") setFresh((n) => n + 1);
+  }
 
   // Words: the last look-up stays until another replaces it.
   const [words, setWords] = useState<WordsState>({ kind: "idle" });
@@ -118,7 +150,10 @@ export function Workspace({
     if (n !== asked.current) return; // A newer look-up took over.
     setWords(r.help ? { kind: "done", help: r.help, line } : { kind: "error", word: w, line, error: r.error ?? "Couldn't look that word up. Try again." });
   }, [setQuery]);
-  const desk = useMemo(() => ({ lookUp: (w: string, line?: number | null) => void lookUp(w, line), saved, written, recordings }), [lookUp, saved, written, recordings]);
+  const desk = useMemo(
+    () => ({ lookUp: (w: string, line?: number | null) => void lookUp(w, line), saved, lost, copies, written, recordings }),
+    [lookUp, saved, lost, copies, written, recordings],
+  );
 
   const current = folderId ? folders.find((f) => f.id === folderId) : null;
   const shown = sortSongs(
@@ -150,18 +185,24 @@ export function Workspace({
           current={current ?? null}
           inTrash={inTrash}
           trashed={params.get("trashed") === "1"}
-          onNew={() => setFresh((n) => n + 1)}
+          onNew={() => {
+            if (open === "new") setFresh((n) => n + 1);
+          }}
+          lost={Object.entries(copies)
+            .filter(([id, c]) => c.draft && id !== open)
+            .map(([id, c]) => ({ id, title: c.fields.title }))}
           sort={sort}
           audioOnly={audioOnly}
+          onShow={setChosen}
           query={linkQuery}
         />
-        <main className={`${view === "list" ? "hidden" : ""} min-w-0 px-4 py-5 lg:relative lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
+        <main className={`${view === "list" ? "hidden" : ""} ${view === "page" ? "lg:col-span-2" : ""} min-w-0 px-4 py-5 lg:relative lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
           <Fragment key={fresh}>{children}</Fragment>
         </main>
         <aside
           ref={wordsPane}
           aria-label="Words"
-          className={`${view === "list" ? "hidden" : ""} scroll-mt-2 border-t border-line px-4 py-5 lg:relative lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
+          className={`${view === "list" ? "hidden lg:flex" : view === "page" ? "hidden" : "lg:flex"} scroll-mt-2 border-t border-line px-4 py-5 lg:relative lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:px-5`}
         >
           <Words state={words} query={query} onQuery={setQuery} lookUp={(w, line) => void lookUp(w, line)} starred={starred} />
         </aside>
@@ -244,22 +285,32 @@ function FoldersPane({
 /** "+ Folder": a name field that opens in place; the list updates once the server has added it. */
 function AddFolder() {
   const [opened, setOpened] = useState(false);
+  // "Folder added ✓" until the form is opened again.
+  const [added, setAdded] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(async (prev: Parameters<typeof createFolderAction>[0], data: FormData) => {
     const next = await createFolderAction(prev, data);
     if (next.ok) {
       form.current?.reset();
       setOpened(false);
+      setAdded(true);
     }
     return next;
   }, {});
   if (!opened) {
     return (
       <div className="flex flex-col gap-1">
-        <button type="button" onClick={() => setOpened(true)} className={`${washPill} self-start`}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpened(true);
+            setAdded(false);
+          }}
+          className={`${washPill} self-start`}
+        >
           + Folder
         </button>
-        {state.ok && (
+        {added && (
           <p role="status" className="mx-3 text-sm text-soft">
             Folder added ✓
           </p>
@@ -307,11 +358,15 @@ function SongsPane({
   inTrash,
   trashed,
   onNew,
+  lost,
   sort,
   audioOnly,
+  onShow,
   query,
 }: {
-  view: "list" | "song";
+  /** Songs whose last change didn't save after you moved on. */
+  lost: { id: string; title: string }[];
+  view: "list" | "song" | "page";
   songs: SongRow[];
   open: string | null;
   q: string;
@@ -322,16 +377,21 @@ function SongsPane({
   onNew: () => void;
   sort: Sort;
   audioOnly: boolean;
+  onShow: (show: { sort: Sort; audio: boolean }) => void;
   query: (folder: string | null) => string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  // Order and the audio filter live in the address, so a reload or a shared tab keeps them.
-  const setParam = (key: string, value: string | null) => {
+  const router = useRouter();
+  // Order and the audio filter live in the address, so a reload or a shared
+  // tab keeps them. The list re-sorts straight away; the address follows.
+  const setShow = (order: Sort, audio: boolean) => {
+    onShow({ sort: order, audio });
     const p = new URLSearchParams(params);
-    if (value === null) p.delete(key);
-    else p.set(key, value);
+    if (order === "edited") p.delete("sort");
+    else p.set("sort", order);
+    if (audio) p.set("audio", "1");
+    else p.delete("audio");
     p.delete("trashed");
     const out = p.toString();
     router.replace(`${pathname}${out ? `?${out}` : ""}`, { scroll: false });
@@ -340,7 +400,7 @@ function SongsPane({
   return (
     <section
       aria-label="Songs"
-      className={`${view === "song" ? "hidden" : "flex"} flex-col gap-5 px-4 py-6 ${pane} lg:gap-4 lg:px-3 lg:py-4`}
+      className={`${view === "list" ? "flex" : "hidden"} flex-col gap-5 px-4 py-6 ${pane} lg:gap-4 lg:px-3 lg:py-4`}
     >
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-4 lg:items-center lg:px-1">
         <Title className="min-w-0 font-display text-big-title font-normal tracking-[-0.01em] break-words lg:font-sans lg:text-[13px] lg:leading-normal lg:font-bold lg:tracking-[0.06em] lg:text-soft lg:uppercase">
@@ -354,6 +414,17 @@ function SongsPane({
           New song
         </Link>
       </div>
+
+      {lost.map((l) => (
+        <div key={l.id} className="flex flex-col items-start gap-1">
+          <Alert>
+            Your last change to &ldquo;{songName(l.title)}&rdquo; isn&apos;t saved yet. It&apos;s kept on this page.
+          </Alert>
+          <Link href={`/twang/${l.id}${q}`} className="min-h-11 content-center text-[15px] text-accent underline underline-offset-4">
+            Open it and try again
+          </Link>
+        </div>
+      ))}
 
       {trashed && (
         <div className="flex flex-wrap items-center gap-x-3 rounded-card border border-line bg-wash px-4 py-2">
@@ -391,30 +462,32 @@ function SongsPane({
         </nav>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 lg:px-1">
-        <label className="flex items-center gap-2">
-          <span className="text-[15px] font-semibold lg:text-sm">Sort</span>
-          <select
-            value={sort}
-            onChange={(e) => setParam("sort", e.target.value === "edited" ? null : e.target.value)}
-            className={`min-h-11 rounded-pill border border-line bg-field px-3 text-[15px] font-bold lg:text-sm ${focus}`}
-          >
+      <div className="lg:px-1">
+        {/* One menu for the order and the audio filter (Hudson 2026-12-10): one row, even in the narrow column. */}
+        <select
+          aria-label="Show"
+          value={`${sort}${audioOnly ? ":audio" : ""}`}
+          onChange={(e) => {
+            const [order, audio] = e.target.value.split(":");
+            setShow(isSort(order) ? order : "edited", audio === "audio");
+          }}
+          className={`min-h-11 w-full rounded-pill border border-line bg-wash px-4 text-[15px] font-bold text-ink hover:bg-line lg:text-sm ${focus}`}
+        >
+          <optgroup label="All songs">
             {SORTS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {o.label} · All
               </option>
             ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          aria-pressed={audioOnly}
-          onClick={() => setParam("audio", audioOnly ? null : "1")}
-          className={`${audioOnly ? choicePillOn : choicePill} gap-1.5 lg:text-sm ${focus}`}
-        >
-          <AudioMark />
-          Has audio
-        </button>
+          </optgroup>
+          <optgroup label="Only songs with audio">
+            {SORTS.map((o) => (
+              <option key={o.value} value={`${o.value}:audio`}>
+                {o.label} · With audio
+              </option>
+            ))}
+          </optgroup>
+        </select>
       </div>
 
       {songs.length > 0 ? (

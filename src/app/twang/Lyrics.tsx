@@ -10,7 +10,7 @@ const TEXT = "p-4 text-[1.0625rem] leading-7 whitespace-pre-wrap break-words";
 const LINE = 28; // leading-7
 
 // The section buttons: wash pills like the rest, narrower so all six fit one row on a phone.
-const sectionPill = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill border border-line bg-wash px-2 text-sm font-bold tracking-[0.04em] text-ink hover:bg-line sm:px-3.5 ${focus}`;
+const sectionPill = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill border border-line bg-wash px-2 text-sm font-bold tracking-[0.04em] text-ink hover:bg-line disabled:opacity-50 sm:px-3.5 ${focus}`;
 
 // Keys that move the cursor without typing: after these the Rhymes button may show.
 const MOVES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
@@ -34,7 +34,10 @@ export function Lyrics({
   onBlur,
   autoFocus,
   onLookUp,
+  readOnly = false,
 }: {
+  /** While a version is being restored: nothing can change the text. */
+  readOnly?: boolean;
   value: string;
   onChange: (v: string) => void;
   onBlur: () => void;
@@ -125,6 +128,7 @@ export function Lyrics({
             title={s.name}
             // Keep the cursor where it is in the lyrics.
             onMouseDown={(e) => e.preventDefault()}
+            disabled={readOnly}
             onClick={() => addSection(s.label)}
             className={sectionPill}
           >
@@ -138,6 +142,7 @@ export function Lyrics({
             ref={box}
             aria-label="Lyrics"
             value={value}
+            readOnly={readOnly}
             autoFocus={autoFocus}
             onChange={(e) => {
               typing.current = true;

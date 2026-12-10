@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
-import { useRouter } from "next/navigation";
-import { MAX_TITLE, type Folder, type Song, type SongFields } from "@/lib/twang/song";
+import { useActionState, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { MAX_TITLE, type Folder, type Song } from "@/lib/twang/song";
 import { Alert } from "@/components/ui/Alert";
 import { focus, washPill } from "@/components/ui/look";
 import { trashSongAction } from "./actions";
@@ -17,7 +17,23 @@ import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
 const select = `min-h-11 max-w-full rounded-pill border border-line bg-field px-4 text-[15px] font-bold ${focus}`;
 
-function Status({ state, isNew, retry }: { state: SaveState; isNew: boolean; retry: () => void }) {
+function Status({ state, isNew, retry, keepMine, loadNewer }: { state: SaveState; isNew: boolean; retry: () => void; keepMine: () => void; loadNewer: () => void }) {
+  if (state.kind === "error" && state.stale) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <Alert>{state.error} What you see here is still on this page.</Alert>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={loadNewer} className={washPill}>
+            Load the newer copy
+          </button>
+          <button type="button" onClick={keepMine} className={washPill}>
+            Save this one instead
+          </button>
+        </div>
+        <p className="text-sm text-soft">Loading the newer copy drops the change on this page. Saving this one keeps the newer copy as a version.</p>
+      </div>
+    );
+  }
   if (state.kind === "error") {
     return (
       <div className="flex flex-col items-start gap-1">
@@ -68,27 +84,52 @@ export function Editor({
   recordings?: Recording[];
 }) {
   const router = useRouter();
+  const params = useSearchParams();
   const desk = useDesk();
-  const initial: SongFields = song ? { title: song.title, lyrics: song.lyrics, folderId: song.folderId } : { title: "", lyrics: "", folderId };
-  const { id, fields, update, replace, state, retry, flush } = useSongSaver(song?.id ?? null, initial, {
-    onSaved: desk.saved,
+  const [restoring, setRestoring] = useState(false);
+  // Counts confirmed saves, so an open Versions list can refresh.
+  const [saves, setSaves] = useState(0);
+  // This page's copy, unless the workspace has a newer one (the browser can
+  // show a kept copy of a page on Back) or a draft whose save failed.
+  const [start] = useState(() => {
+    const own = song ? { fields: { title: song.title, lyrics: song.lyrics, folderId: song.folderId }, updatedAt: song.updatedAt } : null;
+    const kept = song ? desk.copies[song.id] : undefined;
+    if (kept?.draft) return { fields: own!.fields, base: kept.updatedAt, draft: kept.fields };
+    if (kept?.updatedAt && own && kept.updatedAt > own.updatedAt) return { fields: kept.fields, base: kept.updatedAt, draft: null };
+    return { fields: own?.fields ?? { title: "", lyrics: "", folderId }, base: own?.updatedAt ?? null, draft: null };
+  });
+  const { id, fields, update, replace, keepMine, loadNewer, state, retry, flush } = useSongSaver(song?.id ?? null, start.fields, {
+    base: start.base,
+    draft: start.draft,
+    onLost: desk.lost,
+    onSaved: (savedId, f, updatedAt) => {
+      desk.saved(savedId, f, updatedAt);
+      setSaves((n) => n + 1);
+    },
     // A new song gets its own address, unless Twang has already moved on.
     onCreated: (newId, onScreen) => {
       if (onScreen) window.history.replaceState(null, "", `/twang/${newId}${window.location.search}`);
     },
   });
   const isNew = !id && !hasWords(fields);
-  const back = fields.folderId ? `/twang?folder=${fields.folderId}` : "/twang";
+  // Back to the list as it was: this song's folder, the same order and filter.
+  const backQuery = new URLSearchParams(params);
+  backQuery.delete("trashed");
+  if (fields.folderId) backQuery.set("folder", fields.folderId);
+  else backQuery.delete("folder");
+  const back = `/twang${backQuery.size ? `?${backQuery}` : ""}`;
 
   return (
     <div className="flex flex-col gap-5">
       <Link
         href={back}
         onClick={async (e) => {
-          // Finish saving first, so the list shows this song as it is now.
+          // A new tab or window: let the browser do it.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          // Finish saving first, so the list shows this song as it is now. If
+          // the save fails, stay: the error and Try again are on this page.
           e.preventDefault();
-          await flush();
-          router.push(back);
+          if (await flush()) router.push(back);
         }}
         className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline lg:hidden"
       >
@@ -102,6 +143,7 @@ export function Editor({
           value={fields.title}
           onChange={(e) => update({ title: e.target.value })}
           onBlur={() => void flush()}
+          readOnly={restoring}
           maxLength={MAX_TITLE}
           placeholder="Title"
           enterKeyHint="next"
@@ -112,7 +154,7 @@ export function Editor({
           {folders.length > 0 ? (
             <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="text-[15px] font-semibold">Folder</span>
-              <select value={fields.folderId ?? ""} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
+              <select value={fields.folderId ?? ""} disabled={restoring} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
                 <option value="">No folder (All songs)</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -124,15 +166,15 @@ export function Editor({
           ) : (
             <span />
           )}
-          <Status state={state} isNew={isNew} retry={retry} />
+          <Status state={state} isNew={isNew} retry={retry} keepMine={() => void keepMine()} loadNewer={loadNewer} />
         </div>
       </div>
 
       <WrittenField songId={id} initial={song?.written ?? { year: null, month: null }} onSaved={(w) => id && desk.written([id], w)} />
 
-      <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
+      <Lyrics value={fields.lyrics} readOnly={restoring} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
       <Recordings songId={id} initial={recordings} onCount={(n) => id && desk.recordings(id, n)} />
-      <Versions songId={id} beforeRestore={flush} onRestored={replace} />
+      <Versions songId={id} saves={saves} beforeRestore={flush} onRestoring={setRestoring} onRestored={replace} />
       {id && (
         <div className="border-t border-line pt-6">
           <TrashForm id={id} />

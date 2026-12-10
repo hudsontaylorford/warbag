@@ -16,8 +16,10 @@ import {
   restoreSong,
   saveSong,
   setWritten,
+  StaleCopy,
   trashSong,
   type ImportedSong,
+  type Saved,
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
 import { setStarred } from "@/lib/twang/starred";
@@ -52,11 +54,30 @@ export async function createSongAction(fields: unknown): Promise<{ id?: string; 
   return r.ok ? { id: r.value } : { error: r.error };
 }
 
-/** Saves the whole song. The page keeps its own copy, so nothing is re-rendered. */
-export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?: boolean; error?: string }> {
-  const r = await quiet((actor) => saveSong(actor, id, fields));
-  return r.ok ? { ok: true } : { error: r.error };
+/**
+ * Saves the whole song. The page keeps its own copy, so nothing is
+ * re-rendered. `base` is when the song last changed as the page knows it;
+ * `stale` means it has changed since somewhere else, and nothing was saved.
+ */
+export async function saveSongAction(
+  id: string,
+  fields: unknown,
+  base: string | null = null,
+  force = false,
+): Promise<{ saved?: Saved; stale?: boolean; error?: string }> {
+  const r = await quiet(async (actor) => {
+    try {
+      return await saveSong(actor, id, fields, { base, force });
+    } catch (e) {
+      if (e instanceof StaleCopy) return null;
+      throw e;
+    }
+  });
+  if (!r.ok) return { error: r.error };
+  return r.value ? { saved: r.value } : { stale: true, error: STALE };
 }
+
+const STALE = "This song was changed somewhere else (another tab or device) since this page loaded, so this change isn't saved yet.";
 
 /** A song's earlier versions, newest first. */
 export async function versionsAction(songId: string): Promise<{ versions?: VersionRow[]; error?: string }> {
@@ -71,7 +92,7 @@ export async function versionAction(songId: string, versionId: string): Promise<
 }
 
 /** Puts a version back, keeping the current text as a version first. Returns the song as the server now has it. */
-export async function restoreVersionAction(songId: string, versionId: string): Promise<{ fields?: SongFields; error?: string }> {
+export async function restoreVersionAction(songId: string, versionId: string): Promise<{ fields?: SongFields & { updatedAt: string }; error?: string }> {
   const r = await quiet(
     (actor) => restoreVersion(actor, songId, versionId),
     "This version isn't available any more.",
