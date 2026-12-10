@@ -4,7 +4,7 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 
 ## 2026-12-10 · Mosey: small layout fixes during the trial (Hudson)
 
-Hudson lifted "no Mosey look changes before the trial" for three items only ("Now, before the trial"): a TBD meal starts at its meal's usual hour and stays movable (PR 192); a wider page on desktop, not two columns yet, with a stop's More renamed Edit and "More for this day" renamed Day options (PR 193); one Reorder for the whole Plan (next). The shared AppHeader stays narrower than the wide Mosey page on desktop, as in Jot; widening it is a shared change that needs Hudson's go.
+Hudson lifted "no Mosey look changes before the trial" for three items only ("Now, before the trial"): a TBD meal starts at its meal's usual hour and stays movable (PR 192); a wider page on desktop, not two columns yet, with a stop's More renamed Edit and "More for this day" renamed Day options (PR 193); one Reorder for the whole Plan, not one per day, where the moved stop keeps its place on screen (PR 194). The shared AppHeader stays narrower than the wide Mosey page on desktop, as in Jot; widening it is a shared change that needs Hudson's go.
 
 ## 2026-12-10 · Database retry rule (Hudson)
 
