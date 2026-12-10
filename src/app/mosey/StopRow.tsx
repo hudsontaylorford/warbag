@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import type { Stop } from "@/lib/mosey/trips";
 import { Notes } from "@/components/ui/Notes";
 import { deleteStopAction, planStopAction, setStopChoiceAction, updateStopAction } from "./actions";
@@ -87,6 +87,21 @@ function MoveToDay({
   );
 }
 
+const WIDE = "(min-width: 1024px)";
+
+/** A wide screen (1024px and up), where a day card's note can show three lines. False on the server and on phones. */
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const q = window.matchMedia(WIDE);
+      q.addEventListener("change", onChange);
+      return () => q.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
+
 /**
  * One stop or idea: time, title (opens its link), place with Open in Maps,
  * notes. More opens editing for organizers and for the member who added it.
@@ -122,6 +137,7 @@ export function StopRow({
 }) {
   const editor = useEditor(`stop:${stop.id}`);
   const open = editor.open;
+  const wide = useWide();
   const [justSaved, setJustSaved] = useState(false);
   const [planState, planAction, planning] = useActionState(planStopAction, {});
   // A meal with no time shows "Dinner" where the time goes.
@@ -167,7 +183,7 @@ export function StopRow({
             </a>
           )}
           {stop.handledBy && <span className="text-sm break-words">Handling it: {stop.handledBy}</span>}
-          {stop.notes && <Notes text={stop.notes} fold={brief ? 1 : 3} />}
+          {stop.notes && <Notes text={stop.notes} fold={brief && !wide ? 1 : 3} />}
           {(stop.membersOnly || (stop.suggestedDay && !hideSuggested)) && (
             <span className="text-xs text-soft">
               {[stop.suggestedDay && !hideSuggested && `Suggested for ${dayLabel(stop.suggestedDay)}`, stop.membersOnly && "Members only"].filter(Boolean).join(" · ")}
@@ -185,10 +201,10 @@ export function StopRow({
                 editor.request();
               }
             }}
-            aria-label={open ? undefined : `More about ${stop.title}`}
+            aria-label={open ? undefined : `Edit ${stop.title}`}
             className="flex min-h-11 w-14 shrink-0 items-start justify-end pt-0.5 text-sm text-button"
           >
-            {open ? "Close" : "More"}
+            {open ? "Close" : "Edit"}
           </button>
         )}
       </div>

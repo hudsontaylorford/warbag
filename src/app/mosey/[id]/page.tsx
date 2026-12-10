@@ -30,7 +30,7 @@ export default async function TripPlanPage({ params, searchParams }: { params: P
   return (
     <>
       <AppHeader email={user.email} app="Mosey" letter="M" appHref="/mosey" isAdmin={actor.isAdmin} people={actor.peopleManager} />
-      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+      <main className="mx-auto flex max-w-2xl flex-col lg:max-w-5xl gap-6 px-4 py-8">
         <TripHeader trip={trip} base={`/mosey/${trip.id}`} current="plan" back money={trip.money} manage={trip.organizer} />
         {guestToken && <YourLink name={myName} url={`${siteUrl()}/m/me/${guestToken}`} />}
         {requests.length > 0 && (

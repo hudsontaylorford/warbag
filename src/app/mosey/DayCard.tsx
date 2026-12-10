@@ -230,7 +230,7 @@ export function DayCard({
               )}
               {canPlan && (
                 <button type="button" aria-expanded={tools} onClick={() => setTools(!tools)} className="min-h-11 px-1 text-sm text-button">
-                  {tools ? "Fewer" : "More for this day"}
+                  {tools ? "Hide day options" : "Day options"}
                 </button>
               )}
               {canPlan && tools && (
