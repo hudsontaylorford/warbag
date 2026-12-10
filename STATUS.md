@@ -1,12 +1,12 @@
 # Status
 
-**2026-12-01.** Mosey is ready for the private family trial with the Ford Christmas Trip (Dec 17 to 24). On Dec 1 Hudson picked Ask to join, and Instinct confirmed the trip tidy-up and the sender name on live; the rest of the checks are Hudson's. Gyfte came off pause on Nov 30 for one review round (PRs 92 to 94, then PRs 96 and 99, below) and is still waiting on Hudson's import and go / no-go before family see it. Room Tuner and Jot are live for Hudson; Jot's board was rebuilt toward the old Stickies on Dec 1 (PRs 98 to 112). Everything below is live at https://warbag.rodeo (last change: PR 112).
+**2026-12-10.** The Mosey family trial is under way: the family has had the Ford Christmas Trip link since Dec 1 (trip Dec 17 to 24). Gyfte is waiting on Hudson's iPhone checks and go / no-go before the family link is shared. Twang was rebuilt toward Hudson's Song Writer on Dec 9 (four-pane workspace, written dates, Datamuse-first word help, starred words; PRs 171 to 182); version history is next. Room Tuner and Jot are live for Hudson. Emails send from warbag.rodeo (PR 151). Everything below is live at https://warbag.rodeo (last change: PR 182).
 
 - **How we work (2026-12-04):** one main chat (`warbag · main`) and lane chats per app; lanes open PRs, the main chat tests and merges them. CLAUDE.md "Working in several chats", `docs/WORKING-MODEL.md`.
 - **Next and later:** ROADMAP.md. **Why:** docs/DECISIONS.md (newest first). **Words:** docs/LANGUAGE.md. **Look:** docs/DESIGN.md. **Starting a new chat:** CLAUDE.md, "Starting a new chat".
 - **Drive, "Warbag — AI Handoffs":** latest Claude note **WRB-20261130-03** (this status and the full roadmap, replacing WRB-20261124-01 v2); Jot: **WRB-20261201-02** (the board toward the old Stickies, snooze, texting on hold; PRs 98 to 112); latest Instinct note WRB-20261130-02 (Gyfte item look and 8 bugs, all handled in PRs 92 to 94); earlier Instinct notes WRB-20261123-02 (newcomer field test), WRB-20261127-01 (People cleanup brief), WRB-20261127-02 (agenda view). WRB-20261130-01 is reserved for an unpublished addendum (see "00 — AI Projects Handoff Index" in the AI Projects folder, which also says the next free ID). Screenshots of every Mosey page, made-up data: "Mosey · All pages · current (after PR 90, 2026-11-28)".
 
-## Mosey trial: checks before it (updated Dec 1)
+## Mosey trial (started Dec 1; family has the trip link)
 
 Done:
 - **Christmas trip tidy-up** (Instinct, read-only on live, Dec 1): Eleanor, Genevieve and Lennox are ticked Kid in the right households, spelled Lennox; Hudson's account is linked to his name. Not re-checked: Staying on the nights the family moves.
@@ -19,7 +19,7 @@ Left (Hudson):
 2. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
 3. **Keep or remove "Instinct test (newcomer)"** (suggested: keep until after the trial).
 4. **iPhone walkthrough in Safari** of Ask to join: open the trip link signed out, Join this trip, Add it as the owner, then sign in as that person (automated tests only emulate an iPhone in Chromium).
-5. **Go / no-go,** then send the family the **trip link** (Manage → Trip link → Share link). Its preview reads "You're invited: Ford Christmas Trip". Nothing goes to family until Hudson says so.
+5. ~~Go / no-go, then send the trip link~~: done; the family has had it since Dec 1 (Hudson, 2026-12-10). Items 1 to 4 are being checked on live (2026-12-10).
 
 Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 99 by a person (each passed lint, types, build and automated tests before merging).
 
