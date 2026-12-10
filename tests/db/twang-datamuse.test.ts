@@ -83,6 +83,46 @@ describeDb("Twang word help with Datamuse", () => {
     }
   });
 
+  it("drops names, numerals and rare non-words from rhymes, keeps real words, slang and phrases", async () => {
+    const f = (n: number) => [`f:${n}`];
+    answers = (q) => {
+      if (q.get("rel_rhy"))
+        return {
+          body: [
+            { word: "glove", numSyllables: 1, tags: f(2.3) },
+            { word: "lxxiv", numSyllables: 4, tags: f(0.1) },
+            { word: "above", numSyllables: 2, tags: f(198) },
+            { word: "labov", numSyllables: 2, tags: f(0.35) },
+            { word: "deneuve", numSyllables: 2, tags: f(0.03) },
+            { word: "shove", numSyllables: 1, tags: f(1.1) },
+            { word: "xxxiv", numSyllables: 4, tags: f(0.9) },
+            { word: "zzluv", numSyllables: 1, tags: f(4.2) }, // made up, but used often enough: kept as slang
+            { word: "zzrare", numSyllables: 1, tags: f(0.2) },
+            { word: "zznone", numSyllables: 1 },
+            { word: "think of", numSyllables: 2, tags: f(57) },
+          ],
+        };
+      if (q.get("rel_nry")) return { body: [{ word: "zzname", numSyllables: 1, tags: f(0.4) }, { word: "mud", numSyllables: 1, tags: f(9) }] };
+      return { body: [] };
+    };
+    const help = await lookupWord(await writer(), "love");
+    expect(help.rhymeFrom).toEqual({ kind: "datamuse" });
+    expect(words(help.rhymes)).toEqual(["glove", "above", "shove", "zzluv"]);
+    expect(words(help.near)).toEqual(["mud"]);
+    expect(words(help.rhymingPhrases)).toEqual(["think of"]);
+    // Asked for frequencies, so the filter has them.
+    const rhy = asked.find((u) => u.searchParams.has("rel_rhy"))!;
+    expect(rhy.searchParams.get("md")).toContain("f");
+  });
+
+  it("falls back to the lists when Datamuse's rhymes are all names or numerals", async () => {
+    answers = (q) => (q.get("rel_rhy") ? { body: [{ word: "labov", tags: ["f:0.3"] }, { word: "lxxiv", tags: ["f:0.1"] }] } : { body: [] });
+    const help = await lookupWord(await writer(), "love");
+    expect(help.rhymeFrom).toEqual({ kind: "lists" });
+    expect(words(help.rhymes)).toContain("glove");
+    expect(words(help.rhymes)).not.toContain("labov");
+  });
+
   it("falls back to warbag's own lists, quietly, when Datamuse refuses or fails", async () => {
     const w = await writer();
     answers = () => ({ status: 429 });

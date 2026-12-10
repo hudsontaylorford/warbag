@@ -50,6 +50,13 @@ export async function datamuse(params: Record<string, string>): Promise<Datamuse
 }
 
 /** Datamuse's pronunciation of the word (from its "pron:" tag), as phones. */
+/** Datamuse's frequency tag ("f:3.2"): uses per million words of text, or null. */
+export function freqOf(w: DatamuseWord | undefined): number | null {
+  const tag = w?.tags?.find((t) => t.startsWith("f:"));
+  const n = tag ? Number(tag.slice(2)) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
 export function pronOf(w: DatamuseWord | undefined): string[] | null {
   const tag = w?.tags?.find((t) => t.startsWith("pron:"));
   const phones = tag?.slice(5).trim().split(/\s+/).filter(Boolean) ?? [];
