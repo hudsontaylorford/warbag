@@ -82,6 +82,7 @@
 | Going / Maybe | Who's coming to a stop, from the trip's people list. Not marked is neither. |
 | Staying | Where people sleep that night, typed by an organizer on a day; shown when it changes from the night before; members only. |
 | Morning / Afternoon / Evening / Time TBD / Any time | When, without an exact time. Also the headings inside a day card (Morning before noon, Afternoon until 5, then Evening). |
+| Reorder / Done | Organizers, at the top of the Plan: arrows on every day's stops at once, until Done. Times set the order; stops without a time go anywhere. The stop you move stays under your finger (Hudson, 2026-12-10). |
 
 ## Room Tuner words
 
@@ -140,7 +141,7 @@
 |---|---|
 | ‹ Trips, ‹ People, ‹ Setups, ‹ Money | Up one level in the same app. |
 | ‹ Back to … | Back to the page you came from (on People and Account, which you visit on the way). |
-| Day options / Hide day options | A day's less common tools (Reorder, Add options, area, tag and staying), beside "Add to this day". Replaces "More for this day / Fewer" (Hudson, 2026-12-10). |
+| Day options / Hide day options | A day's less common tools (Add options, area, tag and staying), beside "Add to this day". Replaces "More for this day / Fewer" (Hudson, 2026-12-10). |
 | Edit (a stop) | Opens a stop's editor on the Plan and Ideas; Close leaves it. Replaces "More" on stops (Hudson, 2026-12-10). Elsewhere "More" still opens an item's less common actions (Money rows, Gyfte gifts). |
 | Show all / Show less | Unfolds a long note, and folds it again. |
 
