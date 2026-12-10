@@ -21,8 +21,8 @@ test("Mosey editing: one editor at a time, named, and a note always lands on the
   await day.getByRole("button", { name: "Done adding" }).click();
 
   // Open one entry's editor, then another's: only the second stays open.
-  await day.getByRole("listitem").filter({ hasText: "Van pickup" }).getByRole("button", { name: "More" }).click();
-  await day.getByRole("listitem").filter({ hasText: "Lunch stop" }).getByRole("button", { name: "More" }).click();
+  await day.getByRole("listitem").filter({ hasText: "Van pickup" }).getByRole("button", { name: /^Edit / }).click();
+  await day.getByRole("listitem").filter({ hasText: "Lunch stop" }).getByRole("button", { name: /^Edit / }).click();
   await expect(page.getByRole("form", { name: /^Editing/ })).toHaveCount(1);
   await expect(page.getByRole("form", { name: "Editing: Lunch stop" })).toBeVisible();
 
@@ -38,9 +38,9 @@ test("Mosey editing: one editor at a time, named, and a note always lands on the
   await expect(day.getByRole("listitem").filter({ hasText: "Van pickup" }).getByText("Order ahead")).toHaveCount(0);
 
   // Unsaved changes are never thrown away by opening something else.
-  await day.getByRole("listitem").filter({ hasText: "Van pickup" }).getByRole("button", { name: "More" }).click();
+  await day.getByRole("listitem").filter({ hasText: "Van pickup" }).getByRole("button", { name: /^Edit / }).click();
   await page.getByLabel("Notes", { exact: true }).fill("Bring the car seats");
-  await day.getByRole("listitem").filter({ hasText: "Lunch stop" }).getByRole("button", { name: "More" }).click();
+  await day.getByRole("listitem").filter({ hasText: "Lunch stop" }).getByRole("button", { name: /^Edit / }).click();
   await expect(page.getByRole("form", { name: "Editing: Van pickup" })).toBeVisible();
   await expect(page.getByText("Save or cancel these changes first.")).toBeVisible();
   // The row's Close doesn't throw them away either; Cancel does.

@@ -60,7 +60,7 @@ test("Mosey: make a trip, plan a day, add and schedule an idea, share a view lin
 
   // An optional area and tag for the day, shown quietly under its date.
   await day2.getByRole("button", { name: "Done adding" }).click();
-  await day2.getByRole("button", { name: "More for this day" }).click();
+  await day2.getByRole("button", { name: "Day options" }).click();
   await day2.getByRole("button", { name: "Add area, tag or staying" }).click();
   await day2.getByLabel("Area").fill("Bar Harbor → Acadia");
   await day2.getByLabel("Tag").fill("Travel day");
@@ -167,7 +167,7 @@ test("Mosey: make a trip, plan a day, add and schedule an idea, share a view lin
   await expect(guest.getByRole("region", { name: /Sun, Jun 6/ }).getByText("Lobster dinner")).toBeVisible();
   await expect(guest.getByRole("region", { name: /Sat, Jun 5/ }).getByText("Check in")).toBeVisible();
   await expect(guest.getByText("12 Private Road")).toHaveCount(0);
-  await expect(guest.getByRole("button", { name: "More" })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: /^Edit / })).toHaveCount(0);
   await expect(guest.getByLabel(/^Add to/)).toHaveCount(0);
   await expect(guest.getByRole("button", { name: /Add to this day|area or tag/ })).toHaveCount(0);
   await expect(guest.getByText("Day 2 · Bar Harbor → Acadia · Travel day")).toBeVisible();

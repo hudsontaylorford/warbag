@@ -18,7 +18,7 @@ export default async function TripLinkIdeasPage({ params }: { params: Promise<{ 
   const trip = await tripByLink(token);
   if (!trip) notFound();
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex max-w-2xl flex-col lg:max-w-5xl gap-6 px-4 py-8">
       <p className="flex items-center gap-2 text-sm text-soft">
         <Monogram letter="M" size="sm" tone="ember" />
         Mosey
