@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-10 · Mosey: small layout fixes during the trial (Hudson)
+
+Hudson lifted "no Mosey look changes before the trial" for three items only ("Now, before the trial"): a TBD meal starts at its meal's usual hour and stays movable (PR 192); a wider page on desktop, not two columns yet, with a stop's More renamed Edit and "More for this day" renamed Day options (PR 193); one Reorder for the whole Plan (next). The shared AppHeader stays narrower than the wide Mosey page on desktop, as in Jot; widening it is a shared change that needs Hudson's go.
+
 ## 2026-12-10 · Database retry rule (Hudson)
 
 Hudson approved a fix for error pages when Neon was slow to wake (Better Auth's schema check failed on the first slow connection). Rule (PR 186, `src/lib/db-retry.ts`): retry only connection failures, 3 tries; always for getting a connection, for a query only when nothing was sent or it's a plain single SELECT/SHOW. A write that was sent is never retried; queries inside a transaction and Postgres errors are never retried. sslmode is written as verify-full in code (pg already behaved that way).
