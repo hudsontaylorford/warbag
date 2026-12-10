@@ -426,6 +426,28 @@ describeDb("Mosey trips", () => {
     await expect(moveStop(outsider, groceries, "up")).rejects.toBeInstanceOf(AccessDenied);
   });
 
+  it("reorder: meals with time TBD sort by meal and still move anywhere", async () => {
+    const day = "2027-06-07";
+    const add = async (title: string, time: string, meal?: string) => (await addStop(hudson, tripId, { title, day, time, meal })).id;
+    const dinner = await add("Dinner in: chili night", "TBD", "dinner");
+    await add("Light lunch at the house", "TBD", "lunch");
+    await add("Hike", "3pm");
+    const walk = await add("Slow morning walk", "TBD");
+    const order = async () => (await getTrip(hudson, tripId)).stops.filter((s) => s.day === day).map((s) => s.title);
+    // Lunch before dinner though dinner was added first; a TBD stop with no meal stays last.
+    expect(await order()).toEqual(["Light lunch at the house", "Hike", "Dinner in: chili night", "Slow morning walk"]);
+
+    // Still movable: dinner can go first, and stays there.
+    await moveStop(hudson, dinner, "up");
+    await moveStop(hudson, dinner, "up");
+    expect(await order()).toEqual(["Dinner in: chili night", "Light lunch at the house", "Hike", "Slow morning walk"]);
+    // A floating stop moved up takes a TBD meal's place, not the end of the day.
+    await moveStop(hudson, walk, "up");
+    await moveStop(hudson, walk, "up");
+    await moveStop(hudson, walk, "up");
+    expect(await order()).toEqual(["Slow morning walk", "Dinner in: chili night", "Light lunch at the house", "Hike"]);
+  });
+
   it("co-organizers do everything on the trip except share it or delete it", async () => {
     const agent = await makeUser(); // e.g. an assistant's own account, not an admin
     await setTripOrganizers(hudson, tripId, [agent.id]);

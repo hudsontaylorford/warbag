@@ -141,7 +141,8 @@
 |---|---|
 | ‹ Trips, ‹ People, ‹ Setups, ‹ Money | Up one level in the same app. |
 | ‹ Back to … | Back to the page you came from (on People and Account, which you visit on the way). |
-| More for this day / Fewer | A day's less common tools (Reorder, Add options, area and tag), folded under "Add to this day". |
+| Day options / Hide day options | A day's less common tools (Add options, area, tag and staying), beside "Add to this day". Replaces "More for this day / Fewer" (Hudson, 2026-12-10). |
+| Edit (a stop) | Opens a stop's editor on the Plan and Ideas; Close leaves it. Replaces "More" on stops (Hudson, 2026-12-10). Elsewhere "More" still opens an item's less common actions (Money rows, Gyfte gifts). |
 | Show all / Show less | Unfolds a long note, and folds it again. |
 
 ## Saving

@@ -123,7 +123,7 @@ test("Mosey money: people and a couple, expenses, a prepaid share, settle up, fr
 
   // Competing options on a day: one pick each, shown together.
   const day2 = page.getByRole("region", { name: /Sun, Jun 6/ });
-  await day2.getByRole("button", { name: "More for this day" }).click();
+  await day2.getByRole("button", { name: "Day options" }).click();
   await day2.getByRole("button", { name: "+ Add options" }).click();
   await day2.getByLabel("What's being decided").fill("Afternoon");
   await day2.getByLabel("Option 1").fill("Kayak");

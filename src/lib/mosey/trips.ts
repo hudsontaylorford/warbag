@@ -318,7 +318,8 @@ async function stopsOf(tripId: string, viewerId: string | null, linkOnly: boolea
      from mosey_stops where trip_id = $1
      -- Times set the order: parts of the day sit at the start of their
      -- window, a meal with no time at its usual hour, an untimed stop where
-     -- it was moved to (sort_at), otherwise last. Ties follow position.
+     -- it was moved to (sort_at), a meal with time TBD at its usual hour,
+     -- otherwise last. Ties follow position.
      order by day nulls last, ${SORT_KEY} nulls last, position, created_at`,
     [tripId],
   );
@@ -347,11 +348,16 @@ async function stopsOf(tripId: string, viewerId: string | null, linkOnly: boolea
   });
 }
 
-/** Where a stop sits in its day, as a time; null sorts last. Mirrors fixedKey below. */
+/**
+ * Where a stop sits in its day, as a time; null sorts last. Mirrors fixedKey
+ * and floatKey below. A meal with time TBD starts at its meal's usual hour
+ * (lunch before dinner) but still moves freely: a place it's moved to wins.
+ */
 const SORT_KEY = `coalesce(at_time,
   case time_of_day when 'morning' then time '05:00' when 'afternoon' then time '12:00' when 'evening' then time '17:00' end,
   case when time_of_day is null then case meal when 'breakfast' then time '08:00' when 'lunch' then time '12:30' when 'dinner' then time '18:30' end end,
-  sort_at)`;
+  sort_at,
+  case when time_of_day = 'tbd' then case meal when 'breakfast' then time '08:00' when 'lunch' then time '12:30' when 'dinner' then time '18:30' end end)`;
 
 type OrderRow = { id: string; at_time: string | null; time_of_day: Part | null; meal: Meal | null; sort_at: string | null };
 
@@ -365,6 +371,13 @@ function fixedKey(r: OrderRow): string | null {
   if (!r.time_of_day && r.meal === "lunch") return "12:30";
   if (!r.time_of_day && r.meal === "dinner") return "18:30";
   return null;
+}
+
+const MEAL_HOUR: Partial<Record<Meal, string>> = { breakfast: "08:00", lunch: "12:30", dinner: "18:30" };
+
+/** Where a floating stop sits: the place it was moved to, else a TBD meal's usual hour. */
+function floatKey(r: OrderRow): string | null {
+  return r.sort_at ?? (r.time_of_day === "tbd" && r.meal ? (MEAL_HOUR[r.meal] ?? null) : null);
 }
 
 /**
@@ -394,7 +407,7 @@ export async function moveStop(actor: Actor, stopId: string, direction: "up" | "
       return;
     }
     const [first, second] = direction === "up" ? [rows[i], rows[j]] : [rows[j], rows[i]]; // the new order
-    const key = (r: OrderRow) => fixedKey(r) ?? r.sort_at;
+    const key = (r: OrderRow) => fixedKey(r) ?? floatKey(r);
     const firstFixed = fixedKey(first);
     const secondFixed = fixedKey(second);
     if (firstFixed !== null && secondFixed !== null && firstFixed !== secondFixed) {
