@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-10 · Database retry rule (Hudson)
+
+Hudson approved a fix for error pages when Neon was slow to wake (Better Auth's schema check failed on the first slow connection). Rule (PR 186, `src/lib/db-retry.ts`): retry only connection failures, 3 tries; always for getting a connection, for a query only when nothing was sent or it's a plain single SELECT/SHOW. A write that was sent is never retried; queries inside a transaction and Postgres errors are never retried. sslmode is written as verify-full in code (pg already behaved that way).
+
 ## 2026-12-10 · Twang keeps song versions (Hudson)
 
 Hudson approved version history. Before a save changes a song's title or lyrics, the server keeps the old text as a version, at most once per 10 minutes per song (blank or unchanged text isn't kept). A restore always keeps the current text first. 200 versions per song, oldest dropped first, the first version always kept. Owner only; versions are deleted with the song. Built in PR 185.
