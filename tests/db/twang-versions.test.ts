@@ -94,7 +94,8 @@ describeDb("Twang versions", () => {
 
     // Straight away (inside 10 minutes): the restore still keeps "New" first.
     const fields = await restoreVersion(writer, id, old.id);
-    expect(fields).toEqual({ title: "Old", lyrics: "old words", folderId: null });
+    expect(fields).toMatchObject({ title: "Old", lyrics: "old words", folderId: null });
+    expect(Date.parse(fields.updatedAt)).not.toBeNaN();
     expect(await getSong(writer, id)).toMatchObject({ title: "Old", lyrics: "old words" });
     const list = await versionsFor(writer, id);
     expect(list.map((v) => [v.title, v.kind])).toEqual([

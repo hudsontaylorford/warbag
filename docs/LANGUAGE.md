@@ -122,8 +122,8 @@
 | Recordings | A song's voice memos. **Add a recording** (an MP3, M4A or WAV file, 4 MB at most); each one can be renamed or **Delete forever** (two taps). |
 | Written | When a song was written: a year, and the month if you know it. A row shows **Written Mar 2024**, or **Added Dec 9** (when it came into Twang) if no date is set. |
 | Written dates | The page that sets the written date on many songs at once: tick them, pick the date, **Set N songs** or **Clear date**. |
-| Sort | Orders the songs: **Recently edited**, **Written date** or **Title**. |
-| Has audio | Shows only songs with recordings. A row's audio mark shows how many it has. |
+| Show | One menu for the songs list: the order (**Recently edited**, **Written date** or **Title**) for **All** songs or only those **With audio** (with recordings). A row's audio mark shows how many recordings it has. |
+| Load the newer copy, Save this one instead | When a song changed in another tab or on another device: drop this page's change and load the newer text, or save this page's text over it (the newer text is kept as a version). |
 | Rhymes: word | The button that appears at a word you pick in the lyrics. Looks it up in **Words**. |
 | Look up | Looks up the word typed in the **Words** search box. |
 | Words | Word help, in four tabs: **Rhymes**, **Phrases** (phrases with the word, rhyming phrases, the **Word family**), **Synonyms**, **Definition**. Rhymes reach three ways: **Rhymes** (exact only), **Wider** (adds **Near rhymes**: close but not exact), **Widest** (adds **Sounds like**). **Syllables** (Any, 1, 2, 3, 4+) and **★ Starred only** narrow the lists. **This line: N syllables** counts the line a picked word is in. A note says when results came from warbag's own lists or are a guess (**Sound guessed by Datamuse**, **Guessed from the spelling**). |

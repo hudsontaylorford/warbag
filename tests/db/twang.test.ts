@@ -19,11 +19,13 @@ import {
   saveSong,
   setWritten,
   songsFor,
+  StaleCopy,
   trashCount,
   trashFor,
   trashSong,
 } from "@/lib/twang/songs";
 import { lookupWord } from "@/lib/twang/words";
+import { versionsFor } from "@/lib/twang/versions";
 
 const song = (title: string, lyrics = "", folderId: string | null = null) => ({ title, lyrics, folderId });
 
@@ -108,8 +110,40 @@ describeDb("Twang", () => {
     const theirs = await createFolder(other, "Theirs");
     await expect(createSong(writer, song("Sneaky", "", theirs))).rejects.toBeInstanceOf(InputError);
     const id = await createSong(writer, song("Mine"));
-    await expect(saveSong(writer, id, song("Mine", "", theirs))).rejects.toBeInstanceOf(InputError);
+    // Someone else's folder (or one deleted elsewhere) reads as no folder: the save goes through, in no folder.
+    expect((await saveSong(writer, id, song("Mine", "", theirs))).folderId).toBeNull();
+    expect((await getSong(writer, id)).folderId).toBeNull();
     expect((await songsFor(other, theirs))).toEqual([]);
+  });
+
+  it("refuses a save from an older copy of the song, unless asked to keep it, and loses nothing either way", async () => {
+    const { writer } = await people();
+    const id = await createSong(writer, song("Two Tabs", "first"));
+    const loaded = (await getSong(writer, id)).updatedAt; // both tabs load the song
+    const a = await saveSong(writer, id, song("Two Tabs", "from tab A"), { base: loaded });
+    // Tab B still has the copy from before A's save.
+    await expect(saveSong(writer, id, song("Two Tabs", "from tab B"), { base: loaded })).rejects.toBeInstanceOf(StaleCopy);
+    expect((await getSong(writer, id)).lyrics).toBe("from tab A");
+    // Saving from the newest copy is fine, and so is a save with no copy time (older pages).
+    const a2 = await saveSong(writer, id, song("Two Tabs", "from tab A again"), { base: a.updatedAt });
+    expect(Date.parse(a2.updatedAt)).toBeGreaterThanOrEqual(Date.parse(a.updatedAt));
+    await saveSong(writer, id, song("Two Tabs", "no base"));
+    // "Save this one instead": B's text wins, and A's newer text is kept as a version.
+    await saveSong(writer, id, song("Two Tabs", "from tab B"), { base: loaded, force: true });
+    expect((await getSong(writer, id)).lyrics).toBe("from tab B");
+    const versions = await versionsFor(writer, id);
+    expect(versions[0].firstLine).toBe("no base");
+  });
+
+  it("a deleted folder doesn't block saving its songs", async () => {
+    const { writer } = await people();
+    const folder = await createFolder(writer, "Gone Soon");
+    const id = await createSong(writer, song("Filed", "words", folder));
+    await deleteFolder(writer, folder);
+    // The page still has the old folder id.
+    const saved = await saveSong(writer, id, song("Filed", "more words", folder));
+    expect(saved.folderId).toBeNull();
+    expect(await getSong(writer, id)).toMatchObject({ lyrics: "more words", folderId: null });
   });
 
   it("stops working the moment app access is turned off", async () => {

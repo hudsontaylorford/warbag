@@ -129,7 +129,7 @@ export async function getVersion(actor: Actor, songId: string, versionId: string
  * Puts a version's title and lyrics back. The current text is kept as a
  * version first. Returns the song as it now is.
  */
-export async function restoreVersion(actor: Actor, songId: string, versionId: string): Promise<SongFields> {
+export async function restoreVersion(actor: Actor, songId: string, versionId: string): Promise<SongFields & { updatedAt: string }> {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -137,13 +137,19 @@ export async function restoreVersion(actor: Actor, songId: string, versionId: st
     if (s.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
     const v = await versionOf(client, actor, s.id, versionId);
     const current = { title: s.title, lyrics: s.lyrics };
+    let updatedAt = s.updated_at;
     if (!same(current, v)) {
       await keepVersion(client, { id: s.id, ownerId: actor.id, savedAt: s.updated_at }, current, v, { kind: "restore", now: true });
-      await client.query("update twang_songs set title = $2, lyrics = $3, updated_at = now() where id = $1", [s.id, v.title, v.lyrics]);
+      const { rows } = await client.query<{ updated_at: Date }>("update twang_songs set title = $2, lyrics = $3, updated_at = now() where id = $1 returning updated_at", [
+        s.id,
+        v.title,
+        v.lyrics,
+      ]);
+      updatedAt = rows[0].updated_at;
       await audit(client, actor.id, "twang.song.version_restore", `twang/song/${s.id}`);
     }
     await client.query("commit");
-    return { title: v.title, lyrics: v.lyrics, folderId: s.folder_id };
+    return { title: v.title, lyrics: v.lyrics, folderId: s.folder_id, updatedAt: updatedAt.toISOString() };
   } catch (e) {
     await client.query("rollback");
     throw e;

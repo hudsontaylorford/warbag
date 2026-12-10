@@ -9,7 +9,8 @@ import { addRecordingAction, deleteRecordingAction, renameRecordingAction } from
 const MAX_BYTES = 4 * 1024 * 1024;
 const KIND: Record<string, string> = { "audio/mpeg": "MP3", "audio/mp4": "M4A", "audio/wav": "WAV" };
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+// UTC, like the song list's dates, so the server and the browser show the same day.
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /**
  * A song's voice memos: add an audio file, play it, rename it, delete it
@@ -108,7 +109,14 @@ function RecordingCard({ recording, onRenamed, onDeleted }: { recording: Recordi
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Escape puts the name back; the blur that follows mustn't save the edit.
+  const cancelled = useRef(false);
+
   async function rename() {
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
     const next = name.replace(/\s+/g, " ").trim();
     if (next === recording.name) return setName(recording.name);
     setStatus({ kind: "saving" });
@@ -151,6 +159,7 @@ function RecordingCard({ recording, onRenamed, onDeleted }: { recording: Recordi
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") {
+              cancelled.current = true;
               setName(recording.name);
               e.currentTarget.blur();
             }

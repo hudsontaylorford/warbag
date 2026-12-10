@@ -323,15 +323,22 @@ test("written dates: on a song, many at once, shown on rows; sort by title and f
 
   // Sort by title, then only songs with audio (these two have none).
   await page.goto("/twang");
-  await page.getByRole("combobox", { name: "Sort" }).selectOption("title");
+  const show = page.getByRole("combobox", { name: "Show" });
+  await show.selectOption("title");
   await expect(page).toHaveURL(/sort=title/);
   await expect(songs.getByRole("link", { name: new RegExp(first) })).toContainText("Written 2020");
-  const names = await songs.getByRole("link", { name: new RegExp(tag) }).allTextContents();
-  expect(names.map((n) => (n.includes(first) ? "first" : "second"))).toEqual(["first", "second"]);
-  await page.getByRole("button", { name: "Has audio" }).click();
-  await expect(page.getByRole("button", { name: "Has audio" })).toHaveAttribute("aria-pressed", "true");
+  // The address changes first; the list re-sorts a moment later.
+  await expect
+    .poll(async () => (await songs.getByRole("link", { name: new RegExp(tag) }).allTextContents()).map((n) => (n.includes(first) ? "first" : "second")))
+    .toEqual(["first", "second"]);
+  await show.selectOption("title:audio");
+  await expect(show).toHaveValue("title:audio");
+  await expect(page).toHaveURL(/sort=title/);
   await expect(page).toHaveURL(/audio=1/);
   await expect(songs.getByRole("link", { name: new RegExp(tag) })).toHaveCount(0);
+  // It stays after a reload (it's in the address).
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Show" })).toHaveValue("title:audio");
 });
 
 test("star words, see them in results, filter to starred, and reach wider; phrases and the word family", async ({ page }) => {
@@ -412,4 +419,97 @@ test("versions: an earlier draft is kept, read and restored, and the restore kee
   // It stuck on the server.
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("The first draft line");
+});
+
+test("never shows an old copy: Back after an edit, New song from a song, and a change made in another tab", async ({ browser }) => {
+  const tag = randomUUID().slice(0, 4);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  const page = await context.newPage();
+  await signIn(page, OWNER);
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  const songs = page.getByRole("region", { name: "Songs" });
+  const make = async (title: string, words: string) => {
+    await page.goto("/twang/new");
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await page.waitForURL(/\/twang\/[0-9a-f-]{36}/);
+    await lyrics.fill(words);
+    await expect(page.getByText("Saved ✓")).toBeVisible();
+  };
+  await make(`Alpha ${tag}`, "alpha one");
+  const alpha = new URL(page.url()).pathname;
+  await make(`Beta ${tag}`, "beta one");
+
+  // Edit Alpha, open Beta, then Back: Alpha shows the edit, not the copy the browser kept.
+  await songs.getByRole("link", { name: new RegExp(`Alpha ${tag}`) }).click();
+  await page.waitForURL(`**${alpha}`);
+  await expect(lyrics).toHaveValue("alpha one");
+  await lyrics.fill("alpha one\nalpha two");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await songs.getByRole("link", { name: new RegExp(`Beta ${tag}`) }).click();
+  await expect(lyrics).toHaveValue("beta one");
+  await page.goBack();
+  await expect(lyrics).toHaveValue("alpha one\nalpha two");
+
+  // New song from Alpha never shows Alpha's older text on the way.
+  const seen = new Set<string>();
+  const watch = setInterval(() => void lyrics.inputValue({ timeout: 50 }).then((v) => seen.add(v), () => {}), 10);
+  await songs.getByRole("link", { name: "New song" }).click();
+  await page.waitForURL("**/twang/new");
+  await expect(lyrics).toHaveValue("");
+  clearInterval(watch);
+  expect([...seen].filter((v) => v === "alpha one")).toEqual([]);
+
+  // Another tab changes Alpha; this tab's next save is held back and asks.
+  await page.goto(alpha);
+  await expect(lyrics).toHaveValue("alpha one\nalpha two");
+  const other = await context.newPage();
+  await other.goto(alpha);
+  await other.getByRole("textbox", { name: "Lyrics" }).fill("changed in the other tab");
+  await expect(other.getByText("Saved ✓")).toBeVisible();
+  await lyrics.fill("changed in this tab");
+  await expect(page.getByText(/changed somewhere else/)).toBeVisible();
+  await page.getByRole("button", { name: "Save this one instead" }).click();
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole("textbox", { name: "Lyrics" })).toHaveValue("changed in this tab");
+  // The other tab's text is kept as a version.
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByRole("button", { name: "Show versions" }).click();
+  await expect(versions.getByRole("listitem").filter({ hasText: "changed in the other tab" })).toHaveCount(1);
+  await context.close();
+});
+
+test("a save that fails after you've moved on is kept and offered back; Written dates has no Words pane", async ({ browser }) => {
+  const tag = randomUUID().slice(0, 4);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  const page = await context.newPage();
+  await signIn(page, OWNER);
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  const songs = page.getByRole("region", { name: "Songs" });
+  await page.goto("/twang/new");
+  await page.getByRole("textbox", { name: "Title" }).fill(`Flaky ${tag}`);
+  await page.waitForURL(/\/twang\/[0-9a-f-]{36}/);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const flaky = new URL(page.url()).pathname;
+
+  // The connection drops for saves; type, then open another song straight away.
+  await page.route("**/twang/**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await lyrics.fill("words that must not vanish");
+  await songs.getByRole("link", { name: "New song" }).click();
+  await page.waitForURL("**/twang/new");
+  await expect(songs.getByText(new RegExp(`Your last change to “Flaky ${tag}” isn.t saved yet`))).toBeVisible();
+
+  // Back online: open it, and it saves.
+  await page.unroute("**/twang/**");
+  await songs.getByRole("link", { name: "Open it and try again" }).click();
+  await page.waitForURL(`**${flaky}`);
+  await expect(lyrics).toHaveValue("words that must not vanish");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await expect(songs.getByText(/isn.t saved yet/)).toHaveCount(0);
+  await page.reload();
+  await expect(lyrics).toHaveValue("words that must not vanish");
+
+  await page.goto("/twang/dates");
+  await expect(page.getByRole("complementary", { name: "Words" })).toBeHidden();
+  await context.close();
 });

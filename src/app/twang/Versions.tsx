@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { songName, type SongFields } from "@/lib/twang/song";
 import type { Version, VersionRow } from "@/lib/twang/versions";
 import { Alert } from "@/components/ui/Alert";
@@ -23,12 +23,18 @@ const OFFLINE = "Couldn't reach warbag. Check your connection, then try again.";
  */
 export function Versions({
   songId,
+  saves,
   beforeRestore,
+  onRestoring,
   onRestored,
 }: {
   songId: string | null;
+  /** Goes up with each confirmed save, so an open list picks up new versions. */
+  saves: number;
   beforeRestore: () => Promise<boolean>;
-  onRestored: (fields: SongFields) => void;
+  /** True while a restore runs: the song can't be typed in until it's done. */
+  onRestoring: (on: boolean) => void;
+  onRestored: (fields: SongFields, updatedAt: string) => void;
 }) {
   const [list, setList] = useState<VersionRow[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -52,6 +58,20 @@ export function Versions({
     setLoading(false);
   }
 
+  // While the list is open, a save may have kept a new version: refresh it quietly.
+  useEffect(() => {
+    if (!open || !songId || saves === 0) return;
+    let live = true;
+    versionsAction(songId)
+      .then((r) => {
+        if (live && r.versions) setList(r.versions);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [saves, open, songId]);
+
   async function view(id: string) {
     if (!songId) return;
     setError(null);
@@ -68,17 +88,20 @@ export function Versions({
   async function restore(v: Version) {
     if (!songId) return;
     setRestoring(true);
+    onRestoring(true);
     setError(null);
     // Anything typed but not yet saved goes to the server first, so it's kept too.
     if (!(await beforeRestore())) {
       setRestoring(false);
+      onRestoring(false);
       setError("Your latest change isn't saved yet, so nothing was restored. Save it (Try again above), then restore.");
       return;
     }
     try {
       const r = await restoreVersionAction(songId, v.id);
       if (r.fields) {
-        onRestored(r.fields);
+        const { updatedAt, ...fields } = r.fields;
+        onRestored(fields, updatedAt);
         setViewing(null);
         setSaid(`Restored the version from ${when(v.savedAt)} ✓ What you had before is kept as a version.`);
         await load();
@@ -87,6 +110,7 @@ export function Versions({
       setError(OFFLINE);
     }
     setRestoring(false);
+    onRestoring(false);
   }
 
   return (

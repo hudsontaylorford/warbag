@@ -266,7 +266,7 @@ function Result({
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const { word, syllables, rhymes, near, rhymeFrom, synonyms, meanings, wordsFrom, soundsLike, phrases, rhymingPhrases, family, familyFrom } = help;
-  const known = syllables !== null || rhymes.length > 0 || meanings.length > 0 || synonyms.length > 0 || phrases.length > 0;
+  const known = syllables !== null || [rhymes, near, soundsLike, meanings, synonyms, phrases, rhymingPhrases, family].some((l) => l.length > 0);
   const note = rhymeNote(word, rhymeFrom);
 
   function onTabKey(e: React.KeyboardEvent, i: number) {
