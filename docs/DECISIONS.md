@@ -6,6 +6,10 @@ Durable decisions, newest first. Each one says what was decided and why. When a 
 
 Hudson approved a fix for error pages when Neon was slow to wake (Better Auth's schema check failed on the first slow connection). Rule (PR 186, `src/lib/db-retry.ts`): retry only connection failures, 3 tries; always for getting a connection, for a query only when nothing was sent or it's a plain single SELECT/SHOW. A write that was sent is never retried; queries inside a transaction and Postgres errors are never retried. sslmode is written as verify-full in code (pg already behaved that way).
 
+## 2026-12-10 · Twang: no stale copies, one Show menu (Hudson)
+
+From Hudson's once-over request (PR 190): a save from a copy older than the server's is refused, and the person chooses "Load the newer copy" or "Save this one instead" (the newer copy is kept as a version). A song whose folder was deleted saves into no folder. Order and the audio filter share one "Show" menu (Hudson's pick).
+
 ## 2026-12-10 · Twang keeps song versions (Hudson)
 
 Hudson approved version history. Before a save changes a song's title or lyrics, the server keeps the old text as a version, at most once per 10 minutes per song (blank or unchanged text isn't kept). A restore always keeps the current text first. 200 versions per song, oldest dropped first, the first version always kept. Owner only; versions are deleted with the song. Built in PR 185.
