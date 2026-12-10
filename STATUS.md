@@ -20,7 +20,11 @@ Left (Hudson):
 2. **Discard the test receipt photos** on the live trip (Money → "photos not saved as expenses").
 3. **Keep or remove "Instinct test (newcomer)"** (suggested: keep until after the trial).
 4. **iPhone walkthrough in Safari** of Ask to join: open the trip link signed out, Join this trip, Add it as the owner, then sign in as that person (automated tests only emulate an iPhone in Chromium).
-5. ~~Go / no-go, then send the trip link~~: done; the family has had it since Dec 1 (Hudson, 2026-12-10). Items 1 to 4 are being checked on live (2026-12-10).
+5. ~~Go / no-go, then send the trip link~~: done; the family has had it since Dec 1 (Hudson, 2026-12-10).
+
+**Trial check on live** (Instinct, its own account, read-only, 2026-12-10): no unsaved receipt photos (item 2 done), no join requests waiting, "Instinct test (newcomer)" is gone (item 3 done), no errors on Plan, Ideas, Money or People. On the trip: Allison, Claire, Ellen, Elliot, Graham, Greg, Kim, Molly (co-organizer), Hudson, and Bethany (added by Hudson, 2026-12-10). The iPhone walkthrough (item 4) was dropped: the family has been joining since Dec 1.
+
+Still left (Hudson, later): item 1 (the sample family and the old 2-person "Ford Family", admin only); fill in **Staying** for Dec 17 to 24 (blank every night; it's only in the "Sleeping plan" and "Family overnight" stops; Instinct can fill it as co-organizer if Hudson says where); nudge Graham and Kim (invited Dec 5, not signed in yet).
 
 Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 99 by a person (each passed lint, types, build and automated tests before merging).
 
