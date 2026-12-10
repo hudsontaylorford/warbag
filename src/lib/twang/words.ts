@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { AccessDenied, type Actor } from "../access";
 import { InputError } from "../errors";
 import { canUseTwang } from "./songs";
-import { datamuse, defsOf, pronOf, type DatamuseWord } from "./datamuse";
+import { datamuse, defsOf, freqOf, pronOf, type DatamuseWord } from "./datamuse";
 
 /**
  * Word help for Twang: rhymes, near rhymes, synonyms, meanings and
@@ -79,7 +79,9 @@ const COMMON = new Set(
     "am is are was were be been being do does did done have has had having can could will would shall should may might must " +
     "i'm i've i'll i'd you're you've you'll you'd he's she's it's we're we've we'll they're they've they'll " +
     "don't doesn't didn't won't wouldn't can't couldn't shouldn't isn't aren't wasn't weren't ain't " +
-    "no not nothing nobody none nowhere yes oh ooh ah hey yeah whoa baby myself yourself himself herself ourselves themselves"
+    "no not nothing nobody none nowhere yes oh ooh ah hey yeah whoa baby myself yourself himself herself ourselves themselves " +
+    // Sung and spoken forms songs use all the time.
+    "gonna wanna gotta kinda sorta outta lotta dunno lemme gimme ya y'all yall cuz 'cause nah yep yup nope"
   ).split(" "),
 );
 
@@ -241,13 +243,34 @@ function spellingGuess(l: Lists, word: string): string[] | null {
   return null;
 }
 
+/** XXXIV and the like: WordNet lists them as numbers ("being four more than thirty"). */
+const ROMAN = /^m{0,4}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/;
+function romanNumeral(l: Lists, w: string): boolean {
+  const meanings = l.wordnet[w];
+  return ROMAN.test(w) && !!meanings?.length && meanings.every(([, , syns]) => syns.some((s) => /^\d+$/.test(s)));
+}
+
+/** Words used this often (per million) count as real even when the lists don't know them. */
+const COMMON_ENOUGH = 1;
+
+/**
+ * Datamuse's rhymes include names ("labov", "deneuve") and numerals
+ * ("lxxiv"). Keep a word warbag's lists know as a word, or one Datamuse
+ * says is used often enough (slang).
+ */
+function realRhyme(l: Lists, w: string, x: DatamuseWord): boolean {
+  if (COMMON.has(w)) return true;
+  if (Object.hasOwn(l.wordnet, w)) return !romanNumeral(l, w);
+  return (freqOf(x) ?? 0) >= COMMON_ENOUGH;
+}
+
 /** Datamuse's single-word answers, the word itself left out. */
-function fromDatamuse(list: DatamuseWord[] | null, not: string, max: number): Found[] {
+function fromDatamuse(list: DatamuseWord[] | null, not: string, max: number, keep: (w: string, x: DatamuseWord) => boolean = () => true): Found[] {
   const out: Found[] = [];
   const seen = new Set<string>([not]);
   for (const x of list ?? []) {
     const w = x.word.toLowerCase();
-    if (seen.has(w) || !/^[a-z][a-z'-]*$/.test(w)) continue;
+    if (seen.has(w) || !/^[a-z][a-z'-]*$/.test(w) || !keep(w, x)) continue;
     seen.add(w);
     out.push({ word: w, syllables: typeof x.numSyllables === "number" ? x.numSyllables : null });
     if (out.length === max) break;
@@ -292,8 +315,8 @@ export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> 
   const [l, about, rhy, nry, syn, ml, sl, phr, fam] = await Promise.all([
     lists(),
     datamuse({ sp: word, qe: "sp", md: "rsd", max: "1" }),
-    datamuse({ rel_rhy: word, md: "s", max: "150" }), // Not on Datamuse's page any more: used if it answers.
-    datamuse({ rel_nry: word, md: "s", max: "60" }),
+    datamuse({ rel_rhy: word, md: "sf", max: "150" }), // Not on Datamuse's page any more: used if it answers.
+    datamuse({ rel_nry: word, md: "sf", max: "60" }),
     datamuse({ rel_syn: word, md: "s", max: "40" }),
     datamuse({ ml: word, md: "s", max: "40" }),
     datamuse({ sl: word, md: "s", max: "80" }),
@@ -305,8 +328,9 @@ export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> 
   const sound = pronOf(me);
 
   // Rhymes: Datamuse, then the lists, then guesses (each labelled).
-  let rhymes = fromDatamuse(rhy, word, MAX_PERFECT);
-  let near = fromDatamuse(nry, word, MAX_CLOSE);
+  const real = (w: string, x: DatamuseWord) => realRhyme(l, w, x);
+  let rhymes = fromDatamuse(rhy, word, MAX_PERFECT, real);
+  let near = fromDatamuse(nry, word, MAX_CLOSE, real);
   let rhymeFrom: RhymeFrom | null = rhymes.length ? { kind: "datamuse" } : null;
   const fallback = (prons: string[][], from: RhymeFrom) => {
     if (rhymeFrom) return;
@@ -344,7 +368,7 @@ export async function lookupWord(actor: Actor, raw: unknown): Promise<WordHelp> 
   const taken = new Set([word, ...rhymes.map((f) => f.word), ...near.map((f) => f.word)]);
   // Sound-alikes include odd spellings and names ("haart"): only real words from the lists.
   const soundsLike = fromDatamuse(sl, word, 80)
-    .filter((f) => !taken.has(f.word) && realWord(l, f.word))
+    .filter((f) => !taken.has(f.word) && realWord(l, f.word) && !romanNumeral(l, f.word))
     .slice(0, MAX_CLOSE);
   const phrases = phrasesFrom(phr, MAX_PHRASES, (p) => p.startsWith(`${word} `));
   const rhymingPhrases = phrasesFrom(rhy, MAX_PHRASES);
