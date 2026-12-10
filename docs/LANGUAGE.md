@@ -127,6 +127,7 @@
 | Rhymes: word | The button that appears at a word you pick in the lyrics. Looks it up in **Words**. |
 | Look up | Looks up the word typed in the **Words** search box. |
 | Words | Word help, in four tabs: **Rhymes**, **Phrases** (phrases with the word, rhyming phrases, the **Word family**), **Synonyms**, **Definition**. Rhymes reach three ways: **Rhymes** (exact only), **Wider** (adds **Near rhymes**: close but not exact), **Widest** (adds **Sounds like**). **Syllables** (Any, 1, 2, 3, 4+) and **★ Starred only** narrow the lists. **This line: N syllables** counts the line a picked word is in. A note says when results came from warbag's own lists or are a guess (**Sound guessed by Datamuse**, **Guessed from the spelling**). |
+| Versions | A song's earlier drafts, kept by Twang about every 10 minutes while you change it. **Show versions** lists them; **Restore this version** puts one back, and keeps what you had as a version first ("before a restore"). |
 | Star, Starred | **Star** saves a looked-up word to your starred words; **Starred** (pressed) means it's saved, and tapping it again unstars it. **Starred words (n)** lists them. |
 | Word family | Words that start with the same letters (loved, lovely): a spelling family, not true word roots. |
 | Folder | Where a song is filed. A song is in one folder or none. **All songs** shows every song. Deleting a folder keeps its songs. |

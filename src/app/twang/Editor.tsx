@@ -11,6 +11,7 @@ import { useDesk } from "./Workspace";
 import { Recordings } from "./Recordings";
 import type { Recording } from "@/lib/twang/recordings";
 import { Lyrics } from "./Lyrics";
+import { Versions } from "./Versions";
 import { WrittenField } from "./Written";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
 
@@ -69,7 +70,7 @@ export function Editor({
   const router = useRouter();
   const desk = useDesk();
   const initial: SongFields = song ? { title: song.title, lyrics: song.lyrics, folderId: song.folderId } : { title: "", lyrics: "", folderId };
-  const { id, fields, update, state, retry, flush } = useSongSaver(song?.id ?? null, initial, {
+  const { id, fields, update, replace, state, retry, flush } = useSongSaver(song?.id ?? null, initial, {
     onSaved: desk.saved,
     // A new song gets its own address, unless Twang has already moved on.
     onCreated: (newId, onScreen) => {
@@ -131,6 +132,7 @@ export function Editor({
 
       <Lyrics value={fields.lyrics} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
       <Recordings songId={id} initial={recordings} onCount={(n) => id && desk.recordings(id, n)} />
+      <Versions songId={id} beforeRestore={flush} onRestored={replace} />
       {id && (
         <div className="border-t border-line pt-6">
           <TrashForm id={id} />
