@@ -82,6 +82,7 @@
 | Going / Maybe | Who's coming to a stop, from the trip's people list. Not marked is neither. |
 | Staying | Where people sleep that night, typed by an organizer on a day; shown when it changes from the night before; members only. |
 | Morning / Afternoon / Evening / Time TBD / Any time | When, without an exact time. Also the headings inside a day card (Morning before noon, Afternoon until 5, then Evening). |
+| Reorder / Done | Organizers, at the top of the Plan: arrows on every day's stops at once, until Done. Times set the order; stops without a time go anywhere. The stop you move stays under your finger (Hudson, 2026-12-10). |
 
 ## Room Tuner words
 

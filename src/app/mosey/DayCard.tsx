@@ -6,7 +6,7 @@ import { setDayAction } from "./actions";
 import { StopRow } from "./StopRow";
 import { QuickAdd } from "./QuickAdd";
 import { AddOptions, OptionsBlock } from "./Options";
-import { Reorder } from "./Reorder";
+import { ReorderDay, useReordering } from "./Reorder";
 import { useEditor } from "./editing";
 import { Field } from "@/components/ui/Field";
 import { SaveStatus, useAutosave } from "@/components/ui/forms";
@@ -99,7 +99,7 @@ export function DayCard({
   const setAdding = (on: boolean) => (on ? addBox.request() : addBox.close());
   const [editing, setEditing] = useState(false);
   const [addingOptions, setAddingOptions] = useState(false);
-  const [reordering, setReordering] = useState(false);
+  const reordering = useReordering() && planned.length > 1;
   // The day's less common tools stay folded so "Add to this day" stands alone.
   const [tools, setTools] = useState(false);
   // Options of one choice show together, where the first of them falls in the day.
@@ -154,7 +154,7 @@ export function DayCard({
       {open && (
         <div id={bodyId} className="flex flex-col gap-3 px-4 pb-4">
           {reordering ? (
-            <Reorder stops={planned.map((r) => r.stop)} onDone={() => setReordering(false)} />
+            <ReorderDay stops={planned.map((r) => r.stop)} />
           ) : count > 0 ? (
             <ul className="divide-y divide-line border-t border-line">
               {items.map((it, i) => {
@@ -235,11 +235,6 @@ export function DayCard({
               )}
               {canPlan && tools && (
                 <span className="flex basis-full flex-wrap gap-x-5">
-                  {count > 1 && (
-                    <button type="button" onClick={() => setReordering(true)} className="min-h-11 px-1 text-sm text-button">
-                      Reorder
-                    </button>
-                  )}
                   <button type="button" onClick={() => setAddingOptions(true)} className="min-h-11 px-1 text-sm text-button">
                     + Add options
                   </button>

@@ -4,6 +4,7 @@ import { StopRow } from "./StopRow";
 import { QuickAdd } from "./QuickAdd";
 import { rangeLabel } from "./format";
 import { DayCard } from "./DayCard";
+import { ReorderPlan } from "./Reorder";
 import { DayList } from "./DayList";
 import { ManageLink } from "./ManageLink";
 import { stayingChanges } from "@/lib/mosey/day-line";
@@ -77,25 +78,27 @@ export function DayCards({ trip, canAdd, canPlan, viewerOnly }: { trip: TripDeta
   return (
     <div className="flex flex-col gap-6">
       {trip.days.length > 1 && <DayList days={trip.days} planned={byDay} info={trip.dayInfo} choices={trip.choices} staying={staying} />}
-      <div className="flex flex-col gap-4">
-        {trip.days.map((day, i) => (
-          <DayCard
-            key={day}
-            tripId={trip.id}
-            day={day}
-            index={i}
-            days={trip.days}
-            info={trip.dayInfo[day]}
-            planned={trip.stops.filter((s) => s.day === day).map((stop) => ({ stop, canEdit: editable(stop) }))}
-            suggested={trip.stops.filter((s) => !s.day && s.suggestedDay === day).map((stop) => ({ stop, canEdit: editable(stop) }))}
-            canAdd={canAdd && !viewerOnly}
-            canPlan={plan}
-            attend={attendFor(trip, viewerOnly)}
-            choices={trip.choices}
-            staying={staying[day]}
-          />
-        ))}
-      </div>
+      <ReorderPlan canReorder={plan && trip.days.some((d) => byDay[d].length > 1)}>
+        <div className="flex flex-col gap-4">
+          {trip.days.map((day, i) => (
+            <DayCard
+              key={day}
+              tripId={trip.id}
+              day={day}
+              index={i}
+              days={trip.days}
+              info={trip.dayInfo[day]}
+              planned={trip.stops.filter((s) => s.day === day).map((stop) => ({ stop, canEdit: editable(stop) }))}
+              suggested={trip.stops.filter((s) => !s.day && s.suggestedDay === day).map((stop) => ({ stop, canEdit: editable(stop) }))}
+              canAdd={canAdd && !viewerOnly}
+              canPlan={plan}
+              attend={attendFor(trip, viewerOnly)}
+              choices={trip.choices}
+              staying={staying[day]}
+            />
+          ))}
+        </div>
+      </ReorderPlan>
     </div>
   );
 }

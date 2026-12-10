@@ -108,14 +108,16 @@ test("Mosey money: people and a couple, expenses, a prepaid share, settle up, fr
   await day1.getByRole("button", { name: "Done" }).click();
   await expect(day1.getByText("Going: Ann · Maybe: Cal")).toBeVisible();
 
-  // Reorder: untimed stops go where you put them (buttons, not drag).
-  await day1.getByRole("button", { name: "More for this day" }).click();
-  await day1.getByRole("button", { name: "Reorder" }).click();
+  // Reorder: one switch for the whole Plan; untimed stops go where you put them (buttons, not drag).
+  await page.getByRole("button", { name: "Reorder", exact: true }).click();
   await expect(day1.getByRole("button", { name: "Move Boat tour up" })).toBeDisabled();
   await day1.getByRole("button", { name: "Move Lunch up" }).click();
   await expect(day1.getByRole("button", { name: "Move Boat tour up" })).toBeEnabled();
   await expect(day1.getByRole("button", { name: "Move Lunch up" })).toBeDisabled();
-  await day1.getByRole("button", { name: "Done", exact: true }).click();
+  // Focus stays with the stop that moved: at the top, on its other arrow.
+  await expect(day1.getByRole("button", { name: "Move Lunch down" })).toBeFocused();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(day1.getByRole("button", { name: "Move Lunch down" })).toHaveCount(0);
   const dayText = await day1.innerText();
   expect(dayText.indexOf("Lunch")).toBeLessThan(dayText.indexOf("Boat tour"));
 
