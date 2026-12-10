@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-10 · Twang keeps song versions (Hudson)
+
+Hudson approved version history. Before a save changes a song's title or lyrics, the server keeps the old text as a version, at most once per 10 minutes per song (blank or unchanged text isn't kept). A restore always keeps the current text first. 200 versions per song, oldest dropped first, the first version always kept. Owner only; versions are deleted with the song. Built in PR 185.
+
 ## 2026-12-09 · Twang word help leans on Datamuse; written dates (Hudson)
 
 - **Datamuse first** (Hudson: "lean on datamuse more heavily"): rhymes, near rhymes, synonyms, definitions, phrases and wider rhymes come from Datamuse first, sending only the single looked-up word (never lyrics, never stored). The bundled lists (CMUdict, Open English WordNet) are the fallback when Datamuse is slow, down or empty, and stay the only source for per-line syllable counts. Words in neither get a compound split (face + time) and then a spelling-based guess, labelled as such. Crawling RhymeZone or other sites was ruled out: Datamuse is RhymeZone's own public service, and scraping breaks their terms.
