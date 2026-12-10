@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { AccessDenied, audit, canUseApp, type Actor } from "../access";
 import { InputError } from "../errors";
+import { keepVersion } from "./versions";
 import { cleanFields, cleanFolderName, cleanWritten, firstLine, isId, type Folder, type Song, type SongFields, type SongRow, type Written } from "./song";
 
 /**
@@ -191,13 +192,33 @@ export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSo
   return { id: found.id, created: false, inTrash: Boolean(found.trashed_at), recordings: names.map((n) => n.name) };
 }
 
-/** Saves the whole song as the page has it. A song in the Trash can't be changed (restore it first). */
+/**
+ * Saves the whole song as the page has it. A song in the Trash can't be
+ * changed (restore it first). The text it had may be kept as a version
+ * first (versions.ts says when).
+ */
 export async function saveSong(actor: Actor, id: string, raw: unknown): Promise<SongFields> {
   const r = await own(actor, id);
   if (r.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
   const f = cleanFields(raw);
   await checkFolder(actor, f.folderId);
-  await pool.query("update twang_songs set title = $2, lyrics = $3, folder_id = $4, updated_at = now() where id = $1", [r.id, f.title, f.lyrics, f.folderId]);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // The row as it is now, locked, so two saves at once keep one version.
+    const { rows } = await client.query<SongDbRow>(`select ${COLUMNS} from twang_songs where id = $1 and owner_id = $2 for update`, [r.id, actor.id]);
+    const was = rows[0];
+    if (!was) throw new AccessDenied();
+    if (was.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
+    await keepVersion(client, { id: was.id, ownerId: actor.id, savedAt: was.updated_at }, was, f);
+    await client.query("update twang_songs set title = $2, lyrics = $3, folder_id = $4, updated_at = now() where id = $1", [r.id, f.title, f.lyrics, f.folderId]);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
   return f;
 }
 

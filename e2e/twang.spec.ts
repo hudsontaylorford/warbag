@@ -374,3 +374,42 @@ test("star words, see them in results, filter to starred, and reach wider; phras
   await expect(words.getByText(/Starred words/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("versions: an earlier draft is kept, read and restored, and the restore keeps what was there", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/twang/new");
+  const title = `Versions ${randomUUID().slice(0, 6)}`;
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+  await expect(page).toHaveURL(/\/twang\/[0-9a-f-]{36}/);
+  await expect(page.getByText("Saved ✓").first()).toBeVisible();
+
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByRole("button", { name: "Show versions" }).click();
+  await expect(versions).toContainText("No earlier versions yet.");
+  await versions.getByRole("button", { name: "Hide versions" }).click();
+
+  // A change keeps the song as it was (just the title) as a version.
+  await lyrics.fill("The first draft line");
+  await expect(page.getByText("Saved ✓").first()).toBeVisible();
+  await versions.getByRole("button", { name: "Show versions" }).click();
+  const list = versions.getByRole("list", { name: "Earlier versions, newest first" });
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await list.getByRole("button").click();
+  await expect(versions).toContainText("No lyrics in this version.");
+
+  await versions.getByRole("button", { name: "Restore this version" }).click();
+  await expect(versions.getByRole("status")).toContainText("Restored the version from");
+  await expect(lyrics).toHaveValue("");
+  // What was there before the restore is kept, labelled, and can be restored in turn.
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("listitem").first()).toContainText("before a restore");
+  await list.getByRole("button", { name: /The first draft line/ }).click();
+  await expect(versions.getByLabel("Lyrics in this version")).toHaveText("The first draft line");
+  await versions.getByRole("button", { name: "Restore this version" }).click();
+  await expect(lyrics).toHaveValue("The first draft line");
+
+  // It stuck on the server.
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("The first draft line");
+});

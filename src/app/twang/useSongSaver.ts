@@ -43,45 +43,56 @@ export function useSongSaver(
     };
   }, []);
 
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (busy.current) return;
-    busy.current = true;
-    while (dirty.current) {
-      // A new song waits for its first words.
-      if (!idRef.current && !hasWords(latest.current)) break;
-      dirty.current = false;
-      const sent = latest.current;
-      setState({ kind: "saving" });
-      let error: string | undefined;
-      try {
-        if (idRef.current) {
-          error = (await saveSongAction(idRef.current, sent)).error;
-        } else {
-          const r = await createSongAction(sent);
-          error = r.error;
-          if (r.id) {
-            idRef.current = r.id;
-            setId(r.id);
-            // The song gets its address, so reloading or going back finds it
-            // (unless Twang has already moved on to another song).
-            if (onCreatedRef.current) onCreatedRef.current(r.id, onScreen.current);
-            else if (onScreen.current) window.history.replaceState(null, "", `/twang/${r.id}`);
+  const running = useRef<Promise<boolean> | null>(null);
+
+  /** Sends what's waiting. True once the server has everything; a save already under way is joined. */
+  const flush = useCallback((): Promise<boolean> => {
+    async function send(): Promise<boolean> {
+      busy.current = true;
+      while (dirty.current) {
+        // A new song waits for its first words.
+        if (!idRef.current && !hasWords(latest.current)) break;
+        dirty.current = false;
+        const sent = latest.current;
+        setState({ kind: "saving" });
+        let error: string | undefined;
+        try {
+          if (idRef.current) {
+            error = (await saveSongAction(idRef.current, sent)).error;
+          } else {
+            const r = await createSongAction(sent);
+            error = r.error;
+            if (r.id) {
+              idRef.current = r.id;
+              setId(r.id);
+              // The song gets its address, so reloading or going back finds it
+              // (unless Twang has already moved on to another song).
+              if (onCreatedRef.current) onCreatedRef.current(r.id, onScreen.current);
+              else if (onScreen.current) window.history.replaceState(null, "", `/twang/${r.id}`);
+            }
           }
+        } catch {
+          error = "Not saved. Check your connection, then tap Try again.";
         }
-      } catch {
-        error = "Not saved. Check your connection, then tap Try again.";
+        if (error) {
+          dirty.current = true;
+          busy.current = false;
+          setState({ kind: "error", error });
+          return false;
+        }
+        if (idRef.current) onSavedRef.current?.(idRef.current, sent);
       }
-      if (error) {
-        dirty.current = true;
-        busy.current = false;
-        setState({ kind: "error", error });
-        return;
-      }
-      if (idRef.current) onSavedRef.current?.(idRef.current, sent);
+      busy.current = false;
+      setState(dirty.current ? { kind: "unsaved" } : { kind: "saved" });
+      return !dirty.current;
     }
-    busy.current = false;
-    setState(dirty.current ? { kind: "unsaved" } : { kind: "saved" });
+    window.clearTimeout(timer.current);
+    if (running.current) return running.current;
+    const p = send().finally(() => {
+      running.current = null;
+    });
+    running.current = p;
+    return p;
   }, []);
 
   const update = useCallback(
@@ -116,5 +127,15 @@ export function useSongSaver(
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  return { id, fields, update, state, retry: flush, flush };
+  /** Takes text the server already has (a restored version) without saving it again. */
+  const replace = useCallback((next: SongFields) => {
+    window.clearTimeout(timer.current);
+    latest.current = next;
+    setFields(next);
+    dirty.current = false;
+    setState({ kind: "saved" });
+    if (idRef.current) onSavedRef.current?.(idRef.current, next);
+  }, []);
+
+  return { id, fields, update, replace, state, retry: flush, flush };
 }

@@ -21,7 +21,8 @@ import {
 } from "@/lib/twang/songs";
 import { lookupWord, type WordHelp } from "@/lib/twang/words";
 import { setStarred } from "@/lib/twang/starred";
-import type { Written } from "@/lib/twang/song";
+import { getVersion, restoreVersion, versionsFor, type Version, type VersionRow } from "@/lib/twang/versions";
+import type { SongFields, Written } from "@/lib/twang/song";
 import { addRecording, deleteRecording, MAX_RECORDING_BYTES, renameRecording, type Recording } from "@/lib/twang/recordings";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -55,6 +56,28 @@ export async function createSongAction(fields: unknown): Promise<{ id?: string; 
 export async function saveSongAction(id: string, fields: unknown): Promise<{ ok?: boolean; error?: string }> {
   const r = await quiet((actor) => saveSong(actor, id, fields));
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** A song's earlier versions, newest first. */
+export async function versionsAction(songId: string): Promise<{ versions?: VersionRow[]; error?: string }> {
+  const r = await quiet((actor) => versionsFor(actor, songId), GONE, "Couldn't load the versions. Try again.");
+  return r.ok ? { versions: r.value } : { error: r.error };
+}
+
+/** One version's title and lyrics, to read. */
+export async function versionAction(songId: string, versionId: string): Promise<{ version?: Version; error?: string }> {
+  const r = await quiet((actor) => getVersion(actor, songId, versionId), "This version isn't available any more.", "Couldn't open that version. Try again.");
+  return r.ok ? { version: r.value } : { error: r.error };
+}
+
+/** Puts a version back, keeping the current text as a version first. Returns the song as the server now has it. */
+export async function restoreVersionAction(songId: string, versionId: string): Promise<{ fields?: SongFields; error?: string }> {
+  const r = await quiet(
+    (actor) => restoreVersion(actor, songId, versionId),
+    "This version isn't available any more.",
+    "Something went wrong and the version wasn't restored. Try again.",
+  );
+  return r.ok ? { fields: r.value } : { error: r.error };
 }
 
 /** Rhymes, syllables, meanings and synonyms for one word. Only the word is sent, never the lyrics. */
