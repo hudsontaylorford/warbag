@@ -5,6 +5,7 @@ import { AccessDenied, grantApp, revokeApp } from "@/lib/access";
 import { appsFor } from "@/lib/apps";
 import { InputError } from "@/lib/errors";
 import {
+  StaleCopy,
   createNote,
   emptyTrash,
   getNote,
@@ -193,7 +194,39 @@ describeDb("Jot", () => {
     expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(0);
   });
 
-  it("sends nothing from the Trash, for show-only reminders, stale ones, or after access is removed", async () => {
+  it("sends a late reminder late, saying so, instead of dropping it", async () => {
+    const { friend } = await people();
+    const id = await createNote(friend, note("Two days late", { remindAt: minutes(60) }));
+    await admin.query("update jot_notes set remind_at = now() - interval '2 days' where id = $1", [id]);
+    await sendDueReminders();
+    const mine = sent.filter((m) => m.to === `${friend.id}@example.test`);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].subject).toBe("Late reminder: Two days late");
+    expect(mine[0].text).toContain("This reminder is late: it was due 2 days ago.");
+    // Still only once.
+    sent.length = 0;
+    await sendDueReminders();
+    expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(0);
+  });
+
+  it("won't let an older copy overwrite newer text, unless the person chooses it", async () => {
+    const { hudson, friend } = await people();
+    const id = await createNote(friend, note("First"));
+    const loaded = await getNote(friend, id); // tab A and tab B both load this
+    const fromA = await saveNote(friend, id, { ...loaded, body: "From tab A" }, { base: loaded.updatedAt });
+    // Tab B still has the first copy: refused, nothing saved.
+    await expect(saveNote(friend, id, { ...loaded, body: "From tab B" }, { base: loaded.updatedAt })).rejects.toBeInstanceOf(StaleCopy);
+    expect((await getNote(friend, id)).body).toBe("From tab A");
+    // Tab A carries on from its own save.
+    await saveNote(friend, id, { ...loaded, body: "From tab A, again" }, { base: fromA.updatedAt });
+    // Tab B chooses "Save this one instead".
+    await saveNote(friend, id, { ...loaded, body: "From tab B" }, { base: loaded.updatedAt, force: true });
+    expect((await getNote(friend, id)).body).toBe("From tab B");
+    // Someone else's note (an admin's too) is still refused, base or not.
+    await expect(saveNote(hudson, id, { ...loaded, body: "x" }, { base: loaded.updatedAt, force: true })).rejects.toBeInstanceOf(AccessDenied);
+  });
+
+  it("sends nothing from the Trash, for show-only reminders, or after access is removed", async () => {
     const { hudson, friend } = await people();
     const due = async (body: string, extra: Record<string, unknown> = {}, ago = "1 minute") => {
       const id = await createNote(friend, note(body, { remindAt: minutes(60), ...extra }));
@@ -202,7 +235,7 @@ describeDb("Jot", () => {
     };
     await trashNote(friend, await due("Trashed"));
     await due("Show only", { remindBy: "none" });
-    await due("Two days late", {}, "2 days");
+    await due("Show only and late", { remindBy: "none" }, "2 days");
     const r1 = await sendDueReminders();
     expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(0);
     expect(r1.skipped).toBeGreaterThanOrEqual(2);

@@ -8,6 +8,7 @@ import { LabelPicker, Reminder, Snooze, StylePicker } from "./Editor";
 import { noteTextStyle } from "./fonts";
 import { JotText } from "./JotText";
 import { markKeys } from "./keys";
+import { StaleChoice } from "./StaleChoice";
 import { useNoteSaver, type SaveState } from "./useNoteSaver";
 import { useNow, whenLabel } from "./useNow";
 
@@ -91,7 +92,8 @@ function ColourDots({ colour, onPick }: { colour: Note["colour"]; onPick: (c: No
 }
 
 /** Saving news on a card: quiet unless something is happening or went wrong. */
-function CardStatus({ state, editing, retry }: { state: SaveState; editing: boolean; retry: () => void }) {
+function CardStatus({ state, editing, retry, keepMine, loadNewer }: { state: SaveState; editing: boolean; retry: () => void; keepMine: () => void; loadNewer: () => void }) {
+  if (state.kind === "error" && state.stale) return <StaleChoice error={state.error} keepMine={keepMine} loadNewer={loadNewer} />;
   if (state.kind === "error") {
     return (
       <p role="alert" className="text-sm text-red-800">
@@ -199,7 +201,7 @@ export function NoteCard({
   const initial: NoteFields = note
     ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy, size: note.size, font: note.font }
     : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain" };
-  const { id, fields, update, state, retry, flush } = useNoteSaver(note?.id ?? null, initial, { onCreated: onCreated ?? (() => {}) });
+  const { id, fields, update, state, retry, flush, keepMine, loadNewer } = useNoteSaver(note?.id ?? null, initial, { base: note?.updatedAt ?? null, onCreated: onCreated ?? (() => {}) });
   const [editing, setEditing] = useState(!note);
   const [panel, setPanel] = useState<"reminder" | "label" | "style" | null>(null);
   const due = fields.remindAt !== null && now !== null && Date.parse(fields.remindAt) <= now;
@@ -237,7 +239,7 @@ export function NoteCard({
         </div>
         <div className="flex flex-col gap-1 px-4 pb-2">
           {panel !== "reminder" && <ReminderLine note={fields} />}
-          <CardStatus state={state} editing={editing} retry={() => void retry()} />
+          <CardStatus state={state} editing={editing} retry={() => void retry()} keepMine={() => void keepMine()} loadNewer={loadNewer} />
           {panel && (
             <div className="border-t border-ink/15 pt-3 pb-1">
               {panel === "reminder" ? (

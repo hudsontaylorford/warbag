@@ -6,7 +6,7 @@ import type { FormState } from "@/components/ui/form-state";
 import { currentActor } from "@/lib/session";
 import { AccessDenied } from "@/lib/access";
 import { InputError } from "@/lib/errors";
-import { createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setOrder, trashNote } from "@/lib/jot/notes";
+import { StaleCopy, createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setOrder, trashNote } from "@/lib/jot/notes";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
@@ -30,11 +30,30 @@ export async function createNoteAction(fields: unknown): Promise<{ id?: string; 
   return r.ok ? { id: r.value } : { error: r.error };
 }
 
-/** Saves the whole note. The page keeps its own copy, so nothing is re-rendered. */
-export async function saveNoteAction(id: string, fields: unknown): Promise<{ ok?: boolean; error?: string }> {
-  const r = await quiet((actor) => saveNote(actor, id, fields));
-  return r.ok ? { ok: true } : { error: r.error };
+/**
+ * Saves the whole note. The page keeps its own copy, so nothing is
+ * re-rendered. `base` is when the note last changed as the page knows it;
+ * `stale` means it has changed since somewhere else, and nothing was saved.
+ */
+export async function saveNoteAction(
+  id: string,
+  fields: unknown,
+  base: string | null = null,
+  force = false,
+): Promise<{ updatedAt?: string; stale?: boolean; error?: string }> {
+  const r = await quiet(async (actor) => {
+    try {
+      return await saveNote(actor, id, fields, { base, force });
+    } catch (e) {
+      if (e instanceof StaleCopy) return null;
+      throw e;
+    }
+  });
+  if (!r.ok) return { error: r.error };
+  return r.value ? { updatedAt: r.value.updatedAt } : { stale: true, error: STALE };
 }
+
+const STALE = "This note was changed somewhere else (another tab or device) since this page loaded, so this change isn't saved yet.";
 
 /** × on a board card: moves it to the Trash; the card leaves once the server says so. */
 export async function trashCardAction(id: string): Promise<{ ok?: boolean; error?: string }> {

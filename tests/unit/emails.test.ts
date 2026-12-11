@@ -4,7 +4,7 @@ import { renderEmail, WARBAG } from "@/lib/email-layout";
 import { inviteEmail } from "@/lib/people";
 import { tripInviteEmail } from "@/lib/mosey/invites";
 import { saveCodeEmail } from "@/lib/guest-save";
-import { reminderEmail } from "@/lib/jot/reminders";
+import { lateBy, reminderEmail } from "@/lib/jot/reminders";
 
 const SITE = "https://warbag.example";
 let saved: string | undefined;
@@ -156,6 +156,18 @@ describe("Jot reminder", () => {
     expect(html).toContain("Call the &lt;plumber&gt;<br>about the sink");
     expect(html).toContain(`href="${url}"`);
     expect(markOf(html)).toEqual(["Jot", "J"]);
+  });
+
+  it("says when it's late, and by how much", () => {
+    const url = `${SITE}/jot/n1`;
+    expect(reminderEmail("On time", url, 20 * 60_000).subject).toBe("Reminder: On time");
+    const e = reminderEmail("Book the dentist", url, 5 * 3_600_000);
+    expect(e.subject).toBe("Late reminder: Book the dentist");
+    expect(e.text.startsWith("This reminder is late: it was due 5 hours ago.")).toBe(true);
+    expect(wellFormed(e)).toContain("This reminder is late: it was due 5 hours ago.");
+    expect(lateBy(70 * 60_000)).toBe("about an hour");
+    expect(lateBy(30 * 3_600_000)).toBe("30 hours");
+    expect(lateBy(3 * 86_400_000)).toBe("3 days");
   });
 });
 

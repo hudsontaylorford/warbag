@@ -108,6 +108,8 @@
 | Discard note | × on a new card that was never saved: it just goes (nothing to put in the Trash). On a saved note, × is **Move to Trash**. |
 | Label | Important, Urgent or Later (or None). "By label" groups notes by it; it never changes your order. |
 | Reminder | A time on a note. **Email me** sends one email then; **Only show it on the note** just turns the note red. "Due" once the time has passed. |
+| Late reminder | The email's subject when it goes out more than an hour after the reminder's time; its first line says "This reminder is late: it was due N hours ago." |
+| Load the newer copy, Save this one instead | As in Twang, when a note changed in another tab or on another device. In Jot, saving this one replaces the newer copy (no versions are kept). |
 | In an hour / Tomorrow at 9 AM | Snooze choices on a due note: a new reminder time, in your own time zone. **No reminder** clears it. |
 | Trash | Where a note goes when you move it there. Kept 30 days; Restore puts it back on top. **Empty trash** deletes everything in it for good. |
 | Import from Stickies | Adds notes from the old Stickies app's notes.json or trash.json, as new notes. |

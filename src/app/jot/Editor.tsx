@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { COLOUR_LABEL, COLOURS, FONT_LABEL, FONTS, IMPORTANCE_LABEL, SIZE_LABEL, SIZES, snoozeTimes, type Note, type NoteFields } from "@/lib/jot/note";
 import { noteTextStyle } from "./fonts";
 import { markKeys } from "./keys";
+import { StaleChoice } from "./StaleChoice";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { trashNoteAction } from "./actions";
@@ -15,7 +16,8 @@ import { toLocalInput, useNow, whenLabel } from "./useNow";
 
 const LABEL_ORDER = ["none", "important", "urgent", "later"] as const;
 
-function Status({ state, isNew, retry }: { state: SaveState; isNew: boolean; retry: () => void }) {
+function Status({ state, isNew, retry, keepMine, loadNewer }: { state: SaveState; isNew: boolean; retry: () => void; keepMine: () => void; loadNewer: () => void }) {
+  if (state.kind === "error" && state.stale) return <StaleChoice error={state.error} keepMine={keepMine} loadNewer={loadNewer} />;
   if (state.kind === "error") {
     return (
       <div className="flex flex-col items-start gap-1">
@@ -212,7 +214,7 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
   const initial: NoteFields = note
     ? { body: note.body, colour: note.colour, importance: note.importance, remindAt: note.remindAt, remindBy: note.remindBy, size: note.size, font: note.font }
     : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain" };
-  const { id, fields, update, state, retry, flush } = useNoteSaver(note?.id ?? null, initial);
+  const { id, fields, update, state, retry, flush, keepMine, loadNewer } = useNoteSaver(note?.id ?? null, initial, { base: note?.updatedAt ?? null });
   const isNew = !id && !fields.body.trim();
 
   return (
@@ -245,7 +247,7 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
           style={noteTextStyle(fields.font).style}
           className={`min-h-[45vh] w-full resize-y rounded-[var(--radius-control)] p-4 ${noteTextStyle(fields.font).className} text-ink placeholder:text-soft ${tint[fields.colour]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         />
-        <Status state={state} isNew={isNew} retry={retry} />
+        <Status state={state} isNew={isNew} retry={() => void retry()} keepMine={() => void keepMine()} loadNewer={loadNewer} />
         <p className="text-sm text-soft">
           Use **bold**, *italic*, and - at the start of a line for a list.
         </p>
