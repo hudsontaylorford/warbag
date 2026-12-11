@@ -22,6 +22,9 @@ Built as a standalone page in November 2026 and moved into warbag on 2026-11-23 
 
 One row per setup in `roomtune_setups`, the setup itself as one JSON document: bands (low to high; a sub first if there is one), range and step, what's on the speaker now, target settings, position, rounds (each with the EQ that was on during it, the mic, level, and one 55-number spectrum per recording) and presets. Raw audio is never stored. Older exports with a single `measurement` or a round-level `levels` are read as one recording.
 
+- **Saves are whole-document, with an older-copy check** (2026-12-11). Each save sends when the page last saw the setup (`savedAt`); if it changed since in another tab or device, the server refuses it and the page offers **Load the newer copy** or **Save this one instead** (which replaces the newer copy; there are no versions). The Tuner and the EQ layout page both do this.
+- **View links** re-check on every open that the owner still exists and still has Room Tuner access (admins always do); otherwise the link shows as not found, like a turned-off one. Giving access back brings the link back.
+
 ## How a measurement works
 
 1. **Signal.** Phone A plays periodic pink noise (exactly −3 dB/octave, 20 Hz to 20 kHz) through the speaker.

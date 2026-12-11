@@ -35,6 +35,8 @@ import { control } from "./SetupBuilder";
 import { useSaver, type SaveState } from "./useSaver";
 import { usePref } from "./usePref";
 import { deleteSetupAction } from "./actions";
+import { NewerCopy } from "./NewerCopy";
+import type { LoadedSetup } from "@/lib/roomtune/setups";
 
 
 const MIC_NOTES: Record<Mic, string> = {
@@ -56,8 +58,8 @@ const CHECKS: [string, string, string][] = [
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** Room Tuner for one setup: play, record, upload, read the fix, keep presets. */
-export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id: string; token: string }[]; siteUrl: string }) {
-  const { setup: s, update, state, retry } = useSaver(initial);
+export function Tuner({ initial, links, siteUrl }: { initial: LoadedSetup; links: { id: string; token: string }[]; siteUrl: string }) {
+  const { setup: s, update, state, retry, keepMine, loadNewer } = useSaver(initial);
   const [roundId, setRoundId] = useState<string | null>(null);
   const [during, setDuring] = useState<number[]>(() => initial.currentEq.slice());
   const [vol, setVol] = useState(initial.lastLevel.vol);
@@ -188,7 +190,7 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
           {s.bands.length}-band EQ{s.bands.some((b) => b.sub) ? " with sub" : ""} ·{" "}
           {latest ? `${s.rounds.length} round${s.rounds.length > 1 ? "s" : ""}, latest ${when(latest.date)}` : "no rounds yet"}
         </p>
-        <SaveStatus state={state} retry={retry} />
+        <SaveStatus state={state} retry={retry} keepMine={keepMine} loadNewer={loadNewer} />
       </div>
 
       <Step n="1" title="Play the test signal" who="Phone A">
@@ -540,7 +542,8 @@ export function Tuner({ initial, links, siteUrl }: { initial: Setup; links: { id
   );
 }
 
-function SaveStatus({ state, retry }: { state: SaveState; retry: () => void }) {
+function SaveStatus({ state, retry, keepMine, loadNewer }: { state: SaveState; retry: () => void; keepMine: () => void; loadNewer: () => void }) {
+  if (state.kind === "error" && state.stale) return <NewerCopy error={state.error} keepMine={keepMine} loadNewer={loadNewer} />;
   if (state.kind === "error")
     return (
       <div className="flex flex-col gap-2">

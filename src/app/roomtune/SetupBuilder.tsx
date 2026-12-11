@@ -21,6 +21,9 @@ import {
   type SetupBand,
 } from "@/lib/roomtune/setup";
 import { createSetupAction, readEqAction, saveSetupAction } from "./actions";
+import { NewerCopy } from "./NewerCopy";
+import { withoutSavedAt } from "./useSaver";
+import type { LoadedSetup } from "@/lib/roomtune/setups";
 
 /** Same look as Field's input, for selects and compact inputs. */
 export const control =
@@ -56,7 +59,7 @@ const widthOf = (q: number) => (q >= 2.5 ? 3 : q >= 1.2 ? 1.4 : 0.8);
  * what to turn off while measuring. New setups can start from a template.
  * When a setup has rounds, bands can't be added or removed.
  */
-export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: Setup; canReadScreenshots?: boolean }) {
+export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: LoadedSetup; canReadScreenshots?: boolean }) {
   const router = useRouter();
   const editing = !!setup;
   const locked = !!setup && setup.rounds.length > 0;
@@ -77,9 +80,26 @@ export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: Se
   const [subXo, setSubXo] = useState(String(sub?.f ?? 80));
   const [notes, setNotes] = useState(setup?.notes ?? "");
   const [error, setError] = useState("");
+  // The setup changed somewhere else since this page loaded: this layout, waiting for the person's choice.
+  const [stale, setStale] = useState<{ doc: Setup; error: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [shot, setShot] = useState<{ busy: boolean; text: string; error: boolean }>({ busy: false, text: "", error: false });
   const [subValue, setSubValue] = useState<number | null>(null);
+
+  async function saveLayout(doc: Setup, force: boolean) {
+    if (!setup) return;
+    setPending(true);
+    setStale(null);
+    const r = await saveSetupAction(setup.id, doc, { base: setup.savedAt, force });
+    if (r.error) {
+      setPending(false);
+      if (r.stale) return setStale({ doc, error: r.error });
+      return setError(r.error);
+    }
+    router.push(`/roomtune/${setup.id}`);
+    router.refresh();
+  }
+
   const ids = { tpl: useId(), step: useId(), width: useId() };
 
   function pickTemplate(key: string) {
@@ -182,7 +202,7 @@ export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: Se
     if (setup) {
       const changedCount = bands.length !== setup.bands.length;
       const doc = {
-        ...setup,
+        ...withoutSavedAt(setup),
         name: name.trim() || setup.name,
         bands: clean,
         min: lo,
@@ -191,13 +211,7 @@ export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: Se
         notes: notes.trim(),
         ...(changedCount ? { currentEq: clean.map(() => 0), presets: [] } : {}),
       };
-      const r = await saveSetupAction(setup.id, doc);
-      if (r.error) {
-        setPending(false);
-        return setError(r.error);
-      }
-      router.push(`/roomtune/${setup.id}`);
-      router.refresh();
+      await saveLayout(doc, false);
     } else {
       const doc = blankSetup(name.trim() || "New setup", clean, lo, hi, Number(step), notes.trim());
       if (shotValues) {
@@ -374,6 +388,7 @@ export function SetupBuilder({ setup, canReadScreenshots = false }: { setup?: Se
       />
 
       {error && <Alert>{error}</Alert>}
+      {stale && <NewerCopy error={stale.error} busy={pending} keepMine={() => void saveLayout(stale.doc, true)} loadNewer={() => window.location.reload()} />}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : editing ? "Save changes" : "Create setup"}

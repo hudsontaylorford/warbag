@@ -118,3 +118,32 @@ test("without app access Room Tuner isn't there, and nobody opens someone else's
   await expect(f.getByText("No setups yet.")).toBeVisible();
   await friendCtx.close();
 });
+
+test("two tabs: an older copy isn't saved over a newer one until you choose", async ({ page, context }) => {
+  const name = `Two tabs ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await newSetup(page, name);
+  const url = page.url();
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByRole("heading", { level: 1, name })).toBeVisible();
+
+  // The first tab saves a change.
+  await page.getByLabel("What the phone sits on").fill("tripod");
+  await expect(page.getByText("Saved to your account ✓")).toBeVisible();
+
+  // The second tab still has the older copy: nothing is saved until you pick.
+  await other.getByLabel("What the phone sits on").fill("chair back");
+  await expect(other.getByText(/This setup was changed somewhere else/)).toBeVisible();
+  await expect(other.getByRole("button", { name: "Load the newer copy" })).toBeVisible();
+  await other.getByRole("button", { name: "Save this one instead" }).click();
+  await expect(other.getByText("Saved to your account ✓")).toBeVisible();
+
+  // Now the first tab is the older one; loading the newer copy shows the second tab's change.
+  await page.getByLabel("Phone height (in)").fill("40");
+  await expect(page.getByText(/This setup was changed somewhere else/)).toBeVisible();
+  await page.getByRole("button", { name: "Load the newer copy" }).click();
+  await expect(page.getByLabel("What the phone sits on")).toHaveValue("chair back");
+  await expect(page.getByLabel("Phone height (in)")).toHaveValue("");
+  await expect(page.getByText("Saved to your account ✓")).toBeVisible();
+});
