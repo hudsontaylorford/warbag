@@ -67,7 +67,15 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
           <TextForm action={renameGroupAction} id={group.id} label="Group name" value={group.name} required />
         </Section>
 
-        {actor.isAdmin && (
+        {actor.isAdmin && group.gyfteFamilyId && (
+          <Section title="Delete group">
+            <p className="text-sm text-soft">
+              This group is a Gyfte family&apos;s people. Deleting it would delete the family, so it can&apos;t be deleted here.
+            </p>
+          </Section>
+        )}
+
+        {actor.isAdmin && !group.gyfteFamilyId && (
         <Section title="Delete group">
           <ConfirmForm
             action={deleteGroupAction}

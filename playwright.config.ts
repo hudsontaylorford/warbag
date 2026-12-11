@@ -23,7 +23,10 @@ export default defineConfig({
     command: `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    // A cold dev server can take a while on a busy CI machine; its output shows why it didn't start.
+    timeout: 240_000,
+    stdout: "pipe",
+    stderr: "pipe",
     env: {
       DATABASE_URL: testDb,
       BETTER_AUTH_SECRET: "test-secret-not-for-production-0123456789",

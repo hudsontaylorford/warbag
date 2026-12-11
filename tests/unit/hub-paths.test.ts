@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appForPath } from "@/lib/app-paths";
+import { appForPath, publicAppForPath } from "@/lib/app-paths";
 
 describe("the sign-in page names the app you're headed to", () => {
   it("knows each app's pages and share links", () => {
@@ -13,5 +13,17 @@ describe("the sign-in page names the app you're headed to", () => {
   });
   it("leaves warbag's own pages as warbag", () => {
     for (const p of ["/home", "/admin", "/account", "/", "/mosaic", "/jotter", "/twangy"]) expect(appForPath(p)).toBeNull();
+  });
+});
+
+describe("the public sign-in page never names a private app", () => {
+  it("names only apps that already have public links", () => {
+    expect(publicAppForPath("/mosey/abc")?.name).toBe("Mosey");
+    expect(publicAppForPath("/j/token")?.name).toBe("Gyfte");
+    expect(publicAppForPath("/rt/token")?.name).toBe("Room Tuner");
+    expect(publicAppForPath("/twang")).toBeNull();
+    expect(publicAppForPath("/twang/1")).toBeNull();
+    expect(publicAppForPath("/jot")).toBeNull();
+    expect(publicAppForPath("/home")).toBeNull();
   });
 });

@@ -16,6 +16,8 @@
 | Invite | Ask someone to join warbag or a group. |
 | Send sign-in invite | On a person's page: email someone already on warbag the invite again (at most 3 an hour). |
 | Signed in / Invited Dec 4, 2:46 PM / Not signed in yet | A person's status on People: they've signed in normally (a family or personal link doesn't count), else when the last invite was emailed, else neither. |
+| Assistant account | On a person's page, admins only: marks an AI agent's account (like Instinct). It can be a people manager but never an admin. |
+| Something went wrong / This page isn't here | The plain error and not-found pages; the error page's one action is "Try again". |
 | Nothing sent: … | An email didn't go, and why (box unticked, made-up address, the hourly limit, the email failed). Never shown with ✓. |
 | View | Can see it. |
 | Contribute | Can add to it (e.g. add items, claim a gift). |

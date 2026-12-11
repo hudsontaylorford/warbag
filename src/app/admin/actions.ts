@@ -9,6 +9,7 @@ import {
   newGroup,
   sendSignInInvite,
   setAdmin,
+  setAssistant,
   setPeopleManager,
   removePerson,
   renameGroup,
@@ -115,4 +116,8 @@ export async function setAdminAction(_: FormState, form: FormData): Promise<Form
 
 export async function setPeopleManagerAction(_: FormState, form: FormData): Promise<FormState> {
   return run((actor) => setPeopleManager(actor, text(form, "id"), form.getAll("value").includes("on")));
+}
+
+export async function setAssistantAction(_: FormState, form: FormData): Promise<FormState> {
+  return run((actor) => setAssistant(actor, text(form, "id"), form.getAll("value").includes("on")));
 }
