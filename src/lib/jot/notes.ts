@@ -141,23 +141,54 @@ export async function createNote(actor: Actor, raw: unknown): Promise<string> {
   return rows[0].id;
 }
 
+/** The note changed somewhere else (another tab or device) since the page loaded it; nothing was saved. */
+export class StaleCopy extends Error {}
+
 /**
  * Saves the whole note as the page has it. A changed reminder time is
  * sent again when it comes round; an unchanged one isn't. Notes in the
  * Trash can't be changed (restore first).
+ * - `base` is when the note last changed as the page knows it. If it has
+ *   changed since, the save is refused (StaleCopy) so an old copy can't
+ *   overwrite newer text. `force` saves anyway: the person chose this
+ *   page's copy over the newer one (Jot keeps no versions, so the newer
+ *   text is replaced).
  */
-export async function saveNote(actor: Actor, id: string, raw: unknown): Promise<NoteFields> {
+export async function saveNote(
+  actor: Actor,
+  id: string,
+  raw: unknown,
+  { base, force = false }: { base?: string | null; force?: boolean } = {},
+): Promise<NoteFields & { updatedAt: string }> {
   const r = await own(actor, id);
   if (r.trashed_at) throw new InputError("This note is in the Trash. Restore it to change it.");
   const f = cleanFields(raw);
-  const timeChanged = (r.remind_at?.toISOString() ?? null) !== f.remindAt;
-  await pool.query(
-    `update jot_notes set body = $2, colour = $3, importance = $4, remind_at = $5, remind_by = $6, size = $7, font = $8,
-       reminded_at = ${timeChanged ? sentIfPast(f.remindAt) : "reminded_at"}, updated_at = now()
-     where id = $1`,
-    [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, f.size, f.font],
-  );
-  return f;
+  const baseTime = base ? Date.parse(base) : NaN;
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // The row as it is now, locked, so two saves at once can't both pass the check.
+    const { rows } = await client.query<Row>(`select ${COLUMNS} from jot_notes where id = $1 and owner_id = $2 for update`, [r.id, actor.id]);
+    const was = rows[0];
+    if (!was) throw new AccessDenied();
+    if (was.trashed_at) throw new InputError("This note is in the Trash. Restore it to change it.");
+    // Milliseconds, as the page has them.
+    if (!force && Number.isFinite(baseTime) && Math.floor(was.updated_at.getTime()) > baseTime) throw new StaleCopy();
+    const timeChanged = (was.remind_at?.toISOString() ?? null) !== f.remindAt;
+    const { rows: done } = await client.query<{ updated_at: Date }>(
+      `update jot_notes set body = $2, colour = $3, importance = $4, remind_at = $5, remind_by = $6, size = $7, font = $8,
+         reminded_at = ${timeChanged ? sentIfPast(f.remindAt) : "reminded_at"}, updated_at = now()
+       where id = $1 returning updated_at`,
+      [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, f.size, f.font],
+    );
+    await client.query("commit");
+    return { ...f, updatedAt: done[0].updated_at.toISOString() };
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 /** Moves a note to the Trash, where it stays 30 days. No reminder goes out from the Trash. */

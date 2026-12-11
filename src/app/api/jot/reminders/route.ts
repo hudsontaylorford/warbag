@@ -2,9 +2,11 @@ import { timingSafeEqual } from "node:crypto";
 import { sendDueReminders } from "@/lib/jot/reminders";
 
 /**
- * The scheduler calls this every few minutes to send Jot reminders that
- * are due. It must send `Authorization: Bearer <CRON_SECRET>` (Vercel Cron
- * does this by itself). Without CRON_SECRET set, nothing runs.
+ * The scheduler calls this to send Jot reminders that are due: a GitHub
+ * Actions schedule (`.github/workflows/jot-reminders.yml`), which asks for
+ * every 5 minutes but often runs hours late. It must send
+ * `Authorization: Bearer <CRON_SECRET>` (the workflow adds it from the
+ * repo's CRON_SECRET secret). Without CRON_SECRET set, nothing runs.
  */
 export const dynamic = "force-dynamic";
 

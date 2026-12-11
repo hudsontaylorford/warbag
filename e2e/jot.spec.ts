@@ -194,3 +194,40 @@ test("snooze a due reminder from the note", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Reminder due" })).toHaveCount(0);
   await expect(page.getByText(/9:00 AM/)).toBeVisible();
 });
+
+test("an older copy in another tab asks before it overwrites newer text", async ({ page, context }) => {
+  const word = `Twotabs ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot/new");
+  await page.getByLabel("Note").fill(word);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const url = page.url();
+
+  // A second tab opens the same note, then the first tab changes it.
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByLabel("Note")).toHaveValue(word);
+  await page.getByLabel("Note").fill(`${word} from the first tab`);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+
+  // The second tab's older copy is refused, and it asks.
+  await other.getByLabel("Note").fill(`${word} from the second tab`);
+  await expect(other.getByText(/changed somewhere else/)).toBeVisible();
+  await expect(other.getByRole("button", { name: "Load the newer copy" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Note")).toHaveValue(`${word} from the first tab`);
+
+  // Save this one instead: the second tab's copy wins.
+  await other.getByRole("button", { name: "Save this one instead" }).click();
+  await expect(other.getByText("Saved ✓")).toBeVisible();
+  const third = await context.newPage();
+  await third.goto(url);
+  await expect(third.getByLabel("Note")).toHaveValue(`${word} from the second tab`);
+
+  // The first tab now has the older copy: Load the newer copy takes the second tab's text.
+  await page.getByLabel("Note").fill(`${word} late edit`);
+  await expect(page.getByRole("button", { name: "Load the newer copy" })).toBeVisible();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Load the newer copy" }).click();
+  await expect(page.getByLabel("Note")).toHaveValue(`${word} from the second tab`);
+});
