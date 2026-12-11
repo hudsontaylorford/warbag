@@ -195,6 +195,31 @@ describeDb("Mosey money", () => {
     await expect(updatePerson(mem, tripId, kit, { name: "Kit", household: "Ann + Ben", kid: false })).rejects.toBeInstanceOf(AccessDenied);
   });
 
+  it("kids never start a household (a typo is refused with the ones they could mean), and a kids-only household stops settle-up", async () => {
+    await updatePerson(org, tripId, ann, { name: "Ann", userId: org.id, household: "Ann + Ben" });
+    await updatePerson(org, tripId, ben, { name: "Ben", userId: mem.id, household: "Ann + Ben" });
+    // A misspelled household: refused, naming the real one; nothing is made.
+    await expect(addPerson(org, tripId, { name: "Kit", household: "Ann & Ben", kid: true })).rejects.toThrow(/no household called "Ann & Ben".*"Ann \+ Ben"/);
+    const kit = await addPerson(org, tripId, { name: "Kit", household: "ann + ben", kid: true }); // any case still matches
+    await expect(updatePerson(org, tripId, kit, { name: "Kit", household: "Anne + Ben", kid: true })).rejects.toThrow(/no household called "Anne \+ Ben"/);
+    let l = await ledger(org, tripId);
+    expect(l.households.map((h) => h.name)).toEqual(["Ann + Ben"]);
+    expect(l.problem).toBeNull();
+
+    // Both adults move out: the kid's share would be owed by a household with nobody to pay it.
+    await addExpense(org, tripId, { description: "Groceries", amount: "120", spentOn: "2027-06-05", paidBy: cal, participants: [ann, ben, cal, kit] });
+    await updatePerson(org, tripId, ann, { name: "Ann", userId: org.id, household: "" });
+    await updatePerson(org, tripId, ben, { name: "Ben", userId: mem.id, household: "" });
+    l = await ledger(org, tripId);
+    expect(l.problem).toMatch(/Ann \+ Ben has only kids in it, so nobody there can pay/);
+    expect(l.plan).toEqual([]);
+    await expect(freezeStatement(org, tripId)).rejects.toThrow(/only kids/);
+
+    // An adult back in the household: settle-up works again.
+    await updatePerson(org, tripId, ann, { name: "Ann", userId: org.id, household: "Ann + Ben" });
+    expect((await ledger(org, tripId)).problem).toBeNull();
+  });
+
   it("deleting a trip with money on it deletes everything, and nothing else", async () => {
     await addExpense(org, tripId, { description: "Dinner", amount: "90", spentOn: "2027-06-05", paidBy: ann, participants: [ann, ben, cal] });
     await addPayment(org, tripId, { from: cal, to: ann, amount: "30", paidOn: "2027-06-06" });
