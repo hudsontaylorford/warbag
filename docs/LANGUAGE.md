@@ -74,6 +74,7 @@
 | Share link / Copy link | Sending the trip link: Share opens the phone's share sheet; Copy puts it on the clipboard. |
 | Join / Joined by link | Joining a trip from its trip link by picking your name, without an account (when the owner allows it). |
 | Your link | A person's own private link to a trip they joined by link, to come back on another device. |
+| Not linked yet / Which name is you? | A signed-in trip member whose account isn't linked to a name on the trip's people list: organizers see "Not linked yet" in People and households; the member sees "Which name is you? Ask an organizer to link you." where "I'm going" would be. Joining links them on its own when exactly one adult on the trip has their name. |
 | Save with your email | For someone who joined by link: add an email (checked with a code) to sign in anywhere. Their old link then stops working. |
 | Turn off | Stops something working for good (a trip link, or someone who joined by link). |
 | Invite by email | Adding someone to warbag and a trip in one step from Manage. |
