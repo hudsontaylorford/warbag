@@ -40,6 +40,12 @@
 | {Name} can't see what's claimed or by whom. | One quiet line under the name on someone else's current list, for shoppers only (Hudson, 2026-12-08). Never shown to the person the list is for. |
 | I received this / Undo received | On your own list (More), from the list's day on: the gift arrived. It moves to the "Received (3)" tray, which everyone sees under that name; the list's managers also see "Marked received by Molly, Dec 9". "Undo received" puts it back. Replaces "Got it / Undo Got it" (Dec 3, superseded 2026-12-09: "Got it" was read as "OK"). |
 | Edit gift | The sheet that More opens on your own gift. Close (or Esc) leaves without saving; Save closes it once saved. |
+| No list yet | A person with no list for the year you're looking at (Family, the family link, My list). "No account yet" instead for a parent without an account; "No gifts yet" for a list with nothing on it. |
+| Claim undone | What you see after Undo on "You're getting this" (on a list or in I'm getting). |
+| (together) | A joint list for kids, after their names: "Kit & Lou (together)" on Family and in Move. In the import's "Who this is for" it's "Together". Replaces "Both / all (joint list)" (2026-12-11). |
+| Email me a sign-in link | On Start my list, signed in from the family's link, when your list for that Christmas is outside the family: putting it in the family needs an email sign-in. |
+| Couldn't copy. Select the link and copy it. | When Copy link (or Copy) can't use the clipboard; for a personal link the link is shown, selected, to copy by hand. |
+| This link isn't working | A family link that was replaced or turned off, a share link that was turned off, or a replaced personal link: "It may have been replaced or turned off. Ask whoever sent it for the new one." |
 | Add gifts from 2025 / Add to 2026 | Reusing gifts across years, from either end: on a current list, pick gifts from an earlier one; on a past list, add its gifts to this year's. (Replaces "Bring forward" and "Copy to".) |
 | Show pictures from links | An Account setting, off by default: a small picture from each gift's shop page. |
 

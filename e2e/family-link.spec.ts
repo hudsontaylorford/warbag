@@ -81,6 +81,13 @@ test("family link: open without signing in, This is me, tap the emailed link, yo
   await expect(page.getByRole("button", { name: "Make a family link" })).toBeVisible();
   const res = await again.goto(link);
   expect(res?.status()).toBe(404);
+  // Still a 404, but a page that says what to do, not the bare default.
+  await expect(again.getByRole("heading", { name: "This link isn't working" })).toBeVisible();
+  await expect(again.getByText("Ask whoever sent it for the new one.")).toBeVisible();
+  // A share link nobody ever made, too.
+  const share = await again.goto(`/g/${"x".repeat(32)}`);
+  expect(share?.status()).toBe(404);
+  await expect(again.getByRole("heading", { name: "This link isn't working" })).toBeVisible();
 });
 
 test("family link: Ask to join from a name that hasn't joined; approving connects and emails them", async ({ page, browser }) => {

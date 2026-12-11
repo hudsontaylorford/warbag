@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAction as runAnyAction } from "@/lib/run-action";
 import type { Actor } from "@/lib/access";
@@ -21,7 +22,7 @@ import {
 import { claimItem, dismissClaim, unclaimItem } from "@/lib/gyfte/claims";
 import { createListLink, revokeListLink, setSharing, shareLikeLast } from "@/lib/gyfte/sharing";
 import { applyImportDraft, createImportDraft, discardImportDraft } from "@/lib/gyfte/imports";
-import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
+import { createGyfteGroup, createSampleFamily, deleteSampleFamily, setFamilyLink, startMyGroupList, ListElsewhere, emailMeSignIn } from "@/lib/gyfte/groups";
 import { addKid, addKidParent, deleteKid, mergeKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
 import { approveJoinRequest, declineJoinRequest } from "@/lib/gyfte/join";
 import { connectPending, type ConnectTarget } from "@/lib/gyfte/connect";
@@ -242,13 +243,28 @@ export async function deleteSampleAction(_: FormState, form: FormData): Promise<
   return state;
 }
 
-export async function startMyGroupListAction(_: FormState, form: FormData): Promise<FormState> {
+export async function startMyGroupListAction(_: FormState, form: FormData): Promise<FormState & { signIn?: boolean }> {
   let id = "";
+  let elsewhere = false;
   const state = await runAction(async (actor) => {
-    id = await startMyGroupList(actor, text(form, "id"), text(form, "year"));
+    try {
+      id = await startMyGroupList(actor, text(form, "id"), text(form, "year"));
+    } catch (err) {
+      elsewhere = err instanceof ListElsewhere;
+      throw err;
+    }
   });
   if (state.ok) redirect(`/gyfte/${id}`);
-  return state;
+  // A family-link sign-in with a list outside the family: offer the email sign-in.
+  return elsewhere ? { ...state, signIn: true } : state;
+}
+
+/** "Email me a sign-in link", from Start my list on a family-link sign-in. */
+export async function emailMeSignInAction(_: FormState, form: FormData): Promise<FormState> {
+  return runAction(async (actor) => {
+    await emailMeSignIn(actor, text(form, "id"), await headers());
+    return "Check your email: we sent you a sign-in link. Open it on this phone, then tap Start my list again.";
+  });
 }
 
 export async function setFamilyLinkAction(_: FormState, form: FormData): Promise<FormState> {

@@ -12,6 +12,8 @@
 - Visible focus on everything interactive. Respect `prefers-reduced-motion`.
 - One shared component for each pattern. Before making a new one, check whether an existing one fits.
 - **Sheets** (`src/components/ui/Sheet.tsx`, 2026-12-08): a focused task over the page, on the native `<dialog>`: slides up from the bottom on a phone (rounded top, a small grab bar, up to 90% of the screen, scrolls inside), a centered panel from tablet up. Title in the serif with Close on the right; Esc, Close or a tap on the dimmed page closes it and focus goes back to what opened it; the page behind doesn't scroll while it's open. A short slide-in only when motion is welcome. Its content stays mounted after the first open, so a half-typed edit survives closing. First used by Gyfte's Edit gift.
+- **Copy buttons** (`src/components/ui/CopyButton.tsx`, 2026-12-11): one for every "Copy link" / "Copy". "Copied ✓" for two seconds; if the clipboard refuses, an alert says "Couldn't copy. Select the link and copy it." (and shows the link, selected, where it isn't already on the page). Never fails silently.
+- **Dead links** (Gyfte family, share and personal links): a plain page, "This link isn't working" in the big serif, what to do in one line, still a 404 (`src/app/gyfte/DeadLink.tsx`).
 - Every action shows it worked, after the server confirms.
 
 ## Reviewing a visual change
