@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-11 · Twang sends the Datamuse key (Hudson)
+
+Datamuse issued Hudson a key and asked for it as a `k` parameter on each request. It lives only in Vercel Production as `DATAMUSE_API_KEY` (server-only) and goes on every request (PR 207). Refusals (401, 403, 429) fall back to warbag's lists and are logged with the status and query type only, never the word, URL or key. Attribution to the Datamuse API stays in Twang's credit line.
+
 ## 2026-12-11 · Fixes from the full audit (Hudson)
 
 Hudson asked for a check-in of every app; four read-only reviews found gaps, and he approved all four fix batches (multiple choice).
