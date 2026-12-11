@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayHeadings, dayLine, dayPartOf, stayingChanges } from "@/lib/mosey/day-line";
+import { dayHeadings, dayLine, dayPartOf, stayingChanges, stayingShown } from "@/lib/mosey/day-line";
 import type { Stop } from "@/lib/mosey/trips";
 
 const stop = (s: Partial<Stop>): Stop => ({
@@ -73,5 +73,18 @@ describe("where people stay, shown when it changes", () => {
   });
   it("shows nothing when nobody set it", () => {
     expect(stayingChanges(["d1"], {})).toEqual({});
+  });
+});
+
+describe("stayingShown", () => {
+  it("shows a change, and tonight's staying on today's card even when it continues", () => {
+    // Dec 22 is a change; Dec 23 continues the same place.
+    expect(stayingShown("2026-12-22", "2026-12-23", "The Lake House", "The Lake House")).toBe("The Lake House");
+    expect(stayingShown("2026-12-23", "2026-12-23", undefined, "The Lake House")).toBe("The Lake House");
+    // Not today, no change: nothing.
+    expect(stayingShown("2026-12-23", "2026-12-24", undefined, "The Lake House")).toBe("");
+    // On the server (today unknown) only changes show.
+    expect(stayingShown("2026-12-23", null, undefined, "The Lake House")).toBe("");
+    expect(stayingShown("2026-12-24", "2026-12-24", undefined, "")).toBe("");
   });
 });

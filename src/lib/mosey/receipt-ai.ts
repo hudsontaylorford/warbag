@@ -77,10 +77,15 @@ export function receiptAiConfigured(): boolean {
 
 let client: Anthropic | null = null;
 
+/** How long a read may take before the person fills it in by hand. */
+export const READ_TIMEOUT_MS = 40_000;
+
 /** The suggestion, or null with a plain reason when it can't read the receipt. */
 export async function readReceipt(image: Buffer, mediaType: "image/jpeg" | "image/png" | "image/webp"): Promise<{ draft: ReceiptDraft | null; error: string | null }> {
   if (!receiptAiConfigured()) return { draft: null, error: "Reading receipts isn't set up yet. Fill it in by hand." };
-  client ??= new Anthropic({ timeout: 60_000, maxRetries: 1 });
+  // One try, well inside the 60 seconds the upload has (Money page maxDuration),
+  // so a slow read ends as "fill it in by hand", never a cut-off request.
+  client ??= new Anthropic({ timeout: READ_TIMEOUT_MS, maxRetries: 0 });
   try {
     const response = await client.beta.messages.parse({
       model: "claude-opus-5-5",

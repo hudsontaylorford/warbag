@@ -8,12 +8,13 @@ import { Alert } from "@/components/ui/Alert";
 import { dollars } from "@/lib/mosey/money";
 import { ExpenseForm } from "./ExpenseForm";
 import { dayLabel } from "./format";
+import { useTripDay, type TripDays } from "./useToday";
 
 type P = { id: string; name: string; kid?: boolean; householdId?: string | null };
 type E = { id: string; description: string; totalCents: number; spentOn: string; paidBy: string; participants: string[]; notes: string; mine: boolean };
 
 /** One expense: what, how much, who paid, how many it's split with. More to edit. */
-export function ExpenseRow({ e, people, me, canEdit, defaultDay, receiptId }: { e: E; people: P[]; me: string | null; canEdit: boolean; defaultDay: string; receiptId?: string }) {
+export function ExpenseRow({ e, people, me, canEdit, tripDays, receiptId }: { e: E; people: P[]; me: string | null; canEdit: boolean; tripDays: TripDays; receiptId?: string }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [delState, delAction, deleting] = useActionState(deleteExpenseAction, {});
@@ -45,7 +46,7 @@ export function ExpenseRow({ e, people, me, canEdit, defaultDay, receiptId }: { 
       </div>
       {canEdit && open && (
         <div className="flex flex-col gap-4 rounded-[var(--radius-control)] bg-wash p-4">
-          <ExpenseForm tripId="" people={people} me={me} defaultDay={defaultDay} expense={e} onDone={() => setOpen(false)} />
+          <ExpenseForm tripId="" people={people} me={me} tripDays={tripDays} expense={e} onDone={() => setOpen(false)} />
           <div className="border-t border-line pt-4">
             {!confirm ? (
               <div className="max-w-xs">
@@ -105,7 +106,8 @@ export function PaymentRow({ p, people, canEdit }: { p: Pay; people: P[]; canEdi
 }
 
 /** Money one person already gave another (a share paid up front, or a settle-up payment). */
-export function PaymentForm({ tripId, people, me, defaultDay }: { tripId: string; people: P[]; me: string | null; defaultDay: string }) {
+export function PaymentForm({ tripId, people, me, tripDays }: { tripId: string; people: P[]; me: string | null; tripDays: TripDays }) {
+  const defaultDay = useTripDay(tripDays.start, tripDays.end);
   const [state, formAction, pending] = useActionState(addPaymentAction, {});
   return (
     <form action={formAction} className="flex flex-col gap-3">
@@ -144,7 +146,7 @@ export function PaymentForm({ tripId, people, me, defaultDay }: { tripId: string
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Amount ($)" name="amount" inputMode="decimal" required placeholder="0.00" />
-        <Field label="Date" name="paidOn" type="date" required defaultValue={defaultDay} />
+        <Field key={defaultDay} label="Date" name="paidOn" type="date" required defaultValue={defaultDay} />
       </div>
       <Field label="Note" name="note" maxLength={200} placeholder="My share of the rental" hint="Optional" />
       {state.error && <Alert>{state.error}</Alert>}

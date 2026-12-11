@@ -162,6 +162,16 @@ export async function ledger(actor: Actor, tripId: string): Promise<Ledger> {
       payments.map((p): Transfer => ({ id: p.id, from: p.from, to: p.to, amountCents: p.amountCents })),
     );
     us = units(mp, bal, new Map(households.map((h) => [h.id, h.name])));
+    // A household of only kids can't pay or be paid: say so instead of telling kids to send money.
+    const kidIds = new Set(people.filter((p) => p.kid).map((p) => p.id));
+    const kidsOnly = us.find((u) => u.net !== 0 && u.members.every((m) => kidIds.has(m)));
+    if (kidsOnly) {
+      throw new MoneyError(
+        households.some((h) => h.id === kidsOnly.id)
+          ? `${kidsOnly.name} has only kids in it, so nobody there can pay. In People and households, put the kids in their family's household or add an adult to ${kidsOnly.name}.`
+          : `${kidsOnly.name} is a kid with a share and no household, so nobody can pay it. In People and households, put them in their family's household.`,
+      );
+    }
     // If the chosen hub no longer stands alone (e.g. joined a household), say Direct rather than pretend.
     if (mode === "through" && !(hub && us.some((u) => u.id === hub))) {
       mode = "direct";
@@ -230,7 +240,7 @@ export async function addPerson(actor: Actor, tripId: string, input: { name: str
     throw new InputError("Link only someone who's on this trip.");
   }
   return inTx(async (c) => {
-    const householdId = input.household?.trim() ? await householdId_(c, trip.id, input.household) : null;
+    const householdId = input.household?.trim() ? await householdId_(c, trip.id, input.household, input.kid === true) : null;
     const { rows } = await c.query<{ id: string }>(
       `insert into mosey_people (trip_id, name, user_id, household_id, position, kid)
        values ($1, $2, $3, $4, coalesce((select max(position) + 1 from mosey_people where trip_id = $1), 0), $5) returning id`,
@@ -244,11 +254,29 @@ export async function addPerson(actor: Actor, tripId: string, input: { name: str
   });
 }
 
-/** A household by name in this trip, made if needed. */
-async function householdId_(c: PoolClient, tripId: string, raw: string): Promise<string> {
+/**
+ * A household by name in this trip, made if needed. A kid never starts a
+ * household: a name that matches none (often a typo) is refused with the
+ * households they could mean, so a kid's share can't land where nobody pays.
+ */
+async function householdId_(c: PoolClient, tripId: string, raw: string, kid = false): Promise<string> {
   const name = cleanName(raw, "A household name");
   const found = await c.query<{ id: string }>("select id from mosey_households where trip_id = $1 and lower(name) = lower($2)", [tripId, name]);
   if (found.rows[0]) return found.rows[0].id;
+  if (kid) {
+    const { rows } = await c.query<{ name: string }>(
+      `select h.name from mosey_households h
+        where h.trip_id = $1 and exists (select 1 from mosey_people p where p.household_id = h.id and not p.kid)
+        order by lower(h.name)`,
+      [tripId],
+    );
+    const names = rows.map((r) => `"${r.name}"`).join(", ");
+    throw new InputError(
+      rows.length
+        ? `There's no household called "${name}". Kids go in their family's household: ${names}. To start a new one, add an adult to it first.`
+        : `There's no household called "${name}" yet. Add an adult to it first, then the kids.`,
+    );
+  }
   return (await c.query<{ id: string }>("insert into mosey_households (trip_id, name) values ($1, $2) returning id", [tripId, name])).rows[0].id;
 }
 
@@ -280,8 +308,8 @@ export async function updatePerson(
   }
   await inTx(async (c) => {
     const before = await personIn(c, trip.id, personId);
-    const householdId = input.household?.trim() ? await householdId_(c, trip.id, input.household) : null;
     const kid = input.kid === true;
+    const householdId = input.household?.trim() ? await householdId_(c, trip.id, input.household, kid) : null;
     if (kid) {
       // Kids never pay or get paid, and their share always goes to a household.
       const paid = await c.query(

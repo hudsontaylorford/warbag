@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, get, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, type Actor } from "../access";
@@ -70,6 +70,41 @@ async function remove(pathname: string) {
   await del(pathname);
 }
 
+/** A trip's stored images (path and when stored), from Blob or the dev folder. */
+async function storedImages(tripId: string): Promise<{ pathname: string; at: Date }[]> {
+  const prefix = `mosey/${tripId}/`;
+  const dir = localDir();
+  if (dir && !process.env.BLOB_READ_WRITE_TOKEN) {
+    const names = await readdir(path.join(dir, prefix)).catch(() => [] as string[]);
+    return Promise.all(names.map(async (n) => ({ pathname: prefix + n, at: (await stat(path.join(dir, prefix, n))).mtime })));
+  }
+  const out: { pathname: string; at: Date }[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor, limit: 1000 });
+    out.push(...page.blobs.map((b) => ({ pathname: b.pathname, at: b.uploadedAt })));
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return out;
+}
+
+/** How long an image may sit without its row before it counts as left behind. */
+const ORPHAN_AGE_MS = 10 * 60 * 1000;
+
+/**
+ * Deletes a trip's images that no receipt row points to (left by an upload
+ * cut off before this order was fixed: the row now comes first). Best effort.
+ */
+export async function sweepOrphanImages(tripId: string, now = new Date()): Promise<number> {
+  const stored = await storedImages(tripId);
+  if (!stored.length) return 0;
+  const { rows } = await pool.query<{ blob_path: string }>("select blob_path from mosey_receipts where trip_id = $1", [tripId]);
+  const kept = new Set(rows.map((r) => r.blob_path));
+  const orphans = stored.filter((f) => !kept.has(f.pathname) && now.getTime() - f.at.getTime() > ORPHAN_AGE_MS);
+  for (const f of orphans) await remove(f.pathname).catch((err) => console.error("orphan receipt image delete failed", f.pathname, err));
+  return orphans.length;
+}
+
 /**
  * Deletes receipt images from storage, for a trip that was just deleted
  * (its rows are already gone). Best effort: a failure is logged, never shown.
@@ -103,6 +138,9 @@ export type UploadResult = {
   warnings: string[];
 };
 
+/** What a photo says until (or unless) the read finishes. */
+export const NOT_READ = "Couldn't read it. Enter it by hand.";
+
 /** Receipt photos need a real sign-in: guests who joined by link never see or add them. */
 function noGuests(actor: Actor) {
   if (actor.guest) throw new AccessDenied();
@@ -120,14 +158,24 @@ export async function uploadReceipt(actor: Actor, tripId: string, image: Buffer)
   const sha256 = createHash("sha256").update(image).digest("hex");
   const id = randomUUID();
   const pathname = `mosey/${trip.id}/${id}.${type.split("/")[1]}`;
-  await store(pathname, image, type);
-
-  const { draft, error } = await readReceipt(image, type);
+  // The row first, saying it couldn't be read: if the read is slow and the
+  // request is cut off, the photo is still under "photos not saved as
+  // expenses", ready to fill in by hand or discard. Never an image nobody can see.
   await pool.query(
     `insert into mosey_receipts (id, trip_id, blob_path, content_type, size_bytes, sha256, draft, draft_error, uploaded_by)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [id, trip.id, pathname, type, image.length, sha256, draft ? JSON.stringify(draft) : null, error, actor.id],
+     values ($1, $2, $3, $4, $5, $6, null, $7, $8)`,
+    [id, trip.id, pathname, type, image.length, sha256, NOT_READ, actor.id],
   );
+  try {
+    await store(pathname, image, type);
+  } catch (err) {
+    await pool.query("delete from mosey_receipts where id = $1", [id]);
+    throw err;
+  }
+
+  const { draft, error } = await readReceipt(image, type);
+  await pool.query("update mosey_receipts set draft = $2, draft_error = $3 where id = $1", [id, draft ? JSON.stringify(draft) : null, error]);
+  await sweepOrphanImages(trip.id).catch((err) => console.error("orphan receipt sweep failed", trip.id, err));
 
   const warnings: string[] = [];
   const same = await pool.query("select 1 from mosey_receipts where trip_id = $1 and sha256 = $2 and id <> $3 limit 1", [trip.id, sha256, id]);
