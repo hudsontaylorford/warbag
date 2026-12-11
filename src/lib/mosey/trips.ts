@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { parseWhen, type Part, type When } from "./when";
 import { removeReceiptImages } from "./receipts";
+import { accountName, linkJoiner } from "./people-link";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import {
@@ -886,7 +887,9 @@ export async function setTripMembers(actor: Actor, tripId: string, input: { grou
   }
   for (const id of groupIds) await grantItem(actor, r, { groupId: id }, "contribute");
   const organizers = new Set((await listItemGrants(actor, r)).filter((g) => g.role === "manage" && g.userId).map((g) => g.userId!));
+  const had = new Set(current.filter((g) => g.userId).map((g) => g.userId!));
   for (const id of userIds) if (!organizers.has(id)) await grantItem(actor, r, { userId: id }, "contribute");
+  for (const id of userIds) if (!had.has(id) && !organizers.has(id)) await linkJoiner(actor, trip.id, id, [await accountName(id)]);
 }
 /**
  * Co-organizers: people who can do everything on the trip that its owner can
@@ -899,10 +902,13 @@ export async function setTripOrganizers(actor: Actor, tripId: string, userIds: s
   const ids = [...new Set(userIds)];
   for (const id of ids) if (!allowed.has(id)) throw new InputError("You can only add people in your groups.");
   const r = ref(trip);
-  for (const g of await listItemGrants(actor, r)) {
+  const current = await listItemGrants(actor, r);
+  for (const g of current) {
     if (g.role === "manage" && g.userId && !ids.includes(g.userId)) await revokeItem(actor, r, { userId: g.userId });
   }
+  const had = new Set(current.filter((g) => g.userId).map((g) => g.userId!));
   for (const id of ids) await grantItem(actor, r, { userId: id }, "manage");
+  for (const id of ids) if (!had.has(id)) await linkJoiner(actor, trip.id, id, [await accountName(id)]);
 }
 
 
