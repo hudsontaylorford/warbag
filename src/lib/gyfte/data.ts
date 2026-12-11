@@ -55,6 +55,8 @@ type ListRow = {
   occasion_date: string;
   claims_mode: ClaimMode;
   group_id: string | null;
+  /** Who the list was for before a move: they never see its claims either. */
+  former_recipient_ids?: string[];
 };
 
 export type ListSummary = {
@@ -128,7 +130,7 @@ async function loadList(listId: string): Promise<ListRow | null> {
   if (!UUID.test(listId)) return null;
   const { rows } = await pool.query<ListRow>(
     `select id, owner_id, recipient_user_id, recipient_name, occasion,
-       to_char(occasion_date, 'YYYY-MM-DD') as occasion_date, claims_mode, group_id
+       to_char(occasion_date, 'YYYY-MM-DD') as occasion_date, claims_mode, group_id, former_recipient_ids
      from gyfte_lists where id = $1`,
     [listId],
   );
@@ -284,8 +286,12 @@ export async function createList(
  * The claim rule: everyone with access sees claims except the person the
  * list is for. Claims off means nobody sees or makes them.
  */
-export function claimsVisibleTo(actor: Actor, list: Pick<ListRow, "recipient_user_id" | "claims_mode">): boolean {
-  return list.claims_mode !== "off" && actor.id !== list.recipient_user_id;
+export function claimsVisibleTo(
+  actor: Actor,
+  list: Pick<ListRow, "recipient_user_id" | "claims_mode" | "former_recipient_ids">,
+): boolean {
+  // Nor anyone the list used to be for, before it was moved (it may have been theirs).
+  return list.claims_mode !== "off" && actor.id !== list.recipient_user_id && !(list.former_recipient_ids ?? []).includes(actor.id);
 }
 
 /** "Molly" from a name, or "molly" from molly@example.com. */
@@ -534,6 +540,9 @@ export async function copyForward(
   fromListId: string,
   itemIds: string[],
 ): Promise<{ listId: string; copied: number; skipped: number }> {
+  // Can make a list and share it with the family (a sharing change), so a full
+  // sign-in, as for sharing: never from a family link.
+  requireFullSignIn(actor);
   const { list: from } = await listWithRole(actor, fromListId, "manage");
   const key = await kidKeyOf(from.id);
   if (!(await mayCopyForward(actor, from, key))) throw new AccessDenied();
@@ -736,6 +745,8 @@ export async function setReceived(actor: Actor, itemId: string, received: boolea
 }
 
 export async function deleteItem(actor: Actor, itemId: string, opts: EditOpts = {}): Promise<void> {
+  // Deletions need a full sign-in (CLAUDE.md): not from a family link.
+  requireFullSignIn(actor);
   const { list } = await itemWithRole(actor, itemId, "manage");
   assertEditable(list, opts);
   await pool.query("delete from gyfte_items where id = $1", [itemId]);

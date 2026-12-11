@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { admin, describeDb, makeUser } from "../support/db";
@@ -17,7 +17,8 @@ vi.mock("@/lib/mosey/receipt-ai", () => ({
   receiptAiConfigured: () => true,
   readReceipt: vi.fn(async () => ({ draft: fakeDraft, error: null })),
 }));
-const { discardReceipt, openReceipt, receiptsByExpense, unsavedReceipts, sniffImage, uploadReceipt, MAX_RECEIPT_BYTES } = await import("@/lib/mosey/receipts");
+const { discardReceipt, openReceipt, receiptsByExpense, unsavedReceipts, sniffImage, uploadReceipt, sweepOrphanImages, NOT_READ, MAX_RECEIPT_BYTES } = await import("@/lib/mosey/receipts");
+const { readReceipt } = await import("@/lib/mosey/receipt-ai");
 
 const png = (n = 0) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`made-up image ${n}`)]);
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("made-up jpeg")]);
@@ -136,6 +137,39 @@ describeDb("Mosey receipts", () => {
     // A discarded photo can't be saved as an expense afterwards.
     await expect(addExpense(mem, tripId, { description: "Late", amount: "5", spentOn: "2027-06-05", paidBy: ann, participants: [ann], receiptId: a.receiptId })).rejects.toBeInstanceOf(AccessDenied);
     await expect(openReceipt(mem, a.receiptId)).rejects.toBeInstanceOf(AccessDenied);
+  });
+
+  it("saves the photo's row before reading it, so a read cut off midway still lists the photo", async () => {
+    // A read that never finishes (the request is cut off): the row is already there.
+    let release!: () => void;
+    vi.mocked(readReceipt).mockImplementationOnce(() => new Promise((done) => (release = () => done({ draft: null, error: "Couldn't read this receipt right now. Fill it in by hand." }))));
+    const pending = uploadReceipt(mem, tripId, png(70));
+    await vi.waitFor(async () => expect((await unsavedReceipts(mem, tripId)).length).toBe(1));
+    const mid = (await unsavedReceipts(mem, tripId))[0];
+    expect(mid.draft).toBeNull();
+    expect(mid.draftError).toBe(NOT_READ);
+    expect(Buffer.compare(await bytes((await openReceipt(mem, mid.receiptId)).body), png(70))).toBe(0);
+    release();
+    const r = await pending;
+    expect(r.draftError).toMatch(/Fill it in by hand/);
+    expect((await unsavedReceipts(mem, tripId))[0].draftError).toMatch(/Fill it in by hand/);
+  });
+
+  it("sweeps away images no row points to, once they're old enough", async () => {
+    const kept = await uploadReceipt(mem, tripId, png(71));
+    const dir = path.join(process.env.RECEIPT_STORE_DIR!, "mosey", tripId);
+    mkdirSync(dir, { recursive: true });
+    const old = path.join(dir, "left-behind.png");
+    const fresh = path.join(dir, "just-now.png");
+    writeFileSync(old, png(72));
+    writeFileSync(fresh, png(73));
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    utimesSync(old, hourAgo, hourAgo);
+    for (const f of readdirSync(dir)) if (f.startsWith(kept.receiptId)) utimesSync(path.join(dir, f), hourAgo, hourAgo);
+    expect(await sweepOrphanImages(tripId)).toBe(1);
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(fresh)).toBe(true); // maybe an upload in progress
+    expect(Buffer.compare(await bytes((await openReceipt(mem, kept.receiptId)).body), png(71))).toBe(0);
   });
 
   it("warns when the photo also shows an ID or a card", async () => {

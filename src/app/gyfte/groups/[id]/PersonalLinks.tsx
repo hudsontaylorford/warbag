@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { replacePersonalLinkAction } from "../../actions";
 import { ConfirmForm } from "@/components/ui/forms";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 export type PersonalLinkView = { userId: string; name: string; url: string };
 
@@ -15,7 +15,6 @@ const firstName = (name: string) => name.split(/\s+/)[0] || name;
  * goes to. warbag keeps no phone numbers and sends no texts.
  */
 export function PersonalLinks({ groupId, family, people }: { groupId: string; family: string; people: PersonalLinkView[] }) {
-  const [copied, setCopied] = useState<string | null>(null);
   if (people.length === 0) return null;
   const text = (p: PersonalLinkView) => `Hi ${firstName(p.name)}! Here are the ${family} gift lists. Tap to open yours: ${p.url}`;
 
@@ -30,7 +29,7 @@ export function PersonalLinks({ groupId, family, people }: { groupId: string; fa
           <li key={p.userId} className="flex flex-col gap-1 py-2">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
               <span className="font-semibold break-words">{p.name}</span>
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-4">
                 <button
                   type="button"
                   className="min-h-11 text-sm font-semibold text-button"
@@ -39,21 +38,7 @@ export function PersonalLinks({ groupId, family, people }: { groupId: string; fa
                 >
                   Text link
                 </button>
-                <button
-                  type="button"
-                  className="min-h-11 min-w-11 px-1 text-sm text-button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(p.url);
-                      setCopied(p.userId);
-                      setTimeout(() => setCopied(null), 2000);
-                    } catch {
-                      setCopied(null);
-                    }
-                  }}
-                >
-                  {copied === p.userId ? "Copied ✓" : "Copy"}
-                </button>
+                <CopyButton text={p.url} label="Copy" look="text" reveal />
               </div>
             </div>
             <details>

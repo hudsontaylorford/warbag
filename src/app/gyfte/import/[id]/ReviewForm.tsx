@@ -325,7 +325,7 @@ export function ReviewForm({
                                         onChange={(e) => setRows({ ...rows, [item.key]: e.target.value })}
                                         className="min-h-11 rounded-[var(--radius-control)] border border-line bg-field px-2 text-sm"
                                       >
-                                        <option value="both">Both / all (joint list)</option>
+                                        <option value="both">Together</option>
                                         {kids.map((k) => (
                                           <option key={k} value={k}>
                                             {k}

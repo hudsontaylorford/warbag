@@ -145,7 +145,11 @@ export async function moveList(actor: Actor, listId: string, target: string, typ
     }
 
     await client.query(
-      "update gyfte_lists set owner_id = $2, recipient_user_id = $3, recipient_name = $4, updated_at = now() where id = $1",
+      // The person it was for keeps not seeing its claims (it may well have been their list).
+      `update gyfte_lists set owner_id = $2, recipient_user_id = $3, recipient_name = $4, updated_at = now(),
+         former_recipient_ids = case when recipient_user_id is null or recipient_user_id = $3 or recipient_user_id = any(former_recipient_ids)
+                                     then former_recipient_ids else former_recipient_ids || recipient_user_id end
+       where id = $1`,
       [list.id, owner, recipient, name],
     );
     await client.query("delete from gyfte_list_kids where list_id = $1", [list.id]);

@@ -52,7 +52,7 @@ export default async function PersonalLinkPage({ params }: { params: Promise<{ t
       ) : (
         <div className="flex flex-1 flex-col justify-center gap-4">
           <h1 className="font-display text-big-title font-normal">This link isn&apos;t working</h1>
-          <p className="text-[19px] leading-[1.45]">It may have been replaced. Ask whoever sent it for a new one.</p>
+          <p className="text-[19px] leading-[1.45]">It may have been replaced or turned off. Ask whoever sent it for the new one.</p>
         </div>
       )}
     </main>

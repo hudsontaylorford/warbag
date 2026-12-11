@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LocalTime } from "../../../LocalTime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMosey } from "@/lib/mosey/page";
@@ -21,7 +22,8 @@ function result(net: number) {
 /** Final payments first, then how each was worked out, then a check. */
 function StatementView({ s }: { s: Body }) {
   const paidIn = s.payments.reduce((sum, p) => sum + p.amountCents, 0);
-  const balanced = s.units.reduce((sum, u) => sum + u.net, 0) === 0;
+  const off = s.units.reduce((sum, u) => sum + u.net, 0);
+  const balanced = off === 0;
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
@@ -73,7 +75,7 @@ function StatementView({ s }: { s: Body }) {
       <section className={`flex flex-col gap-1 rounded-[var(--radius-control)] p-4 text-sm ${balanced ? "bg-wash" : "bg-red-50"}`}>
         <p className="font-semibold">{balanced ? "Everything balances ✓" : "These figures don't balance. Don't send money yet."}</p>
         <p>
-          Total spent {dollars(s.spentCents)}. Payments above move {dollars(paidIn)}, leaving $0.00 unaccounted for. Changing how to settle only changes who sends money to whom, never what anyone owes in total.
+          Total spent {dollars(s.spentCents)}. Payments above move {dollars(paidIn)}, leaving {dollars(Math.abs(off))} unaccounted for. Changing how to settle only changes who sends money to whom, never what anyone owes in total.
         </p>
       </section>
     </div>
@@ -140,7 +142,7 @@ export default async function SettlePage({ params }: { params: Promise<{ id: str
             {saved.map((s) => (
               <details key={s.version}>
                 <summary className="min-h-11 cursor-pointer content-center">
-                  Version {s.version} · {new Date(s.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {dollars(s.spentCents)}
+                  Version {s.version} · <LocalTime iso={new Date(s.createdAt).toISOString()} dateOnly /> · {dollars(s.spentCents)}
                 </summary>
                 <div className="mt-3">
                   <StatementView s={s} />

@@ -13,6 +13,7 @@ import {
   importSetups,
   revokeSetupLink,
   saveSetup,
+  StaleCopy,
 } from "@/lib/roomtune/setups";
 import { readEqScreenshot, type EqDraft } from "@/lib/roomtune/eq-ai";
 
@@ -38,11 +39,29 @@ export async function createSetupAction(doc: unknown): Promise<{ id?: string; er
   return r.ok ? { id: r.value } : { error: r.error };
 }
 
-/** Saves the whole setup. The page keeps its own copy, so nothing is re-rendered. */
-export async function saveSetupAction(id: string, doc: unknown): Promise<{ ok?: boolean; error?: string }> {
-  const r = await quiet((actor) => saveSetup(actor, id, doc));
-  return r.ok ? { ok: true } : { error: r.error };
+/**
+ * Saves the whole setup. The page keeps its own copy, so nothing is
+ * re-rendered. `stale` means it changed somewhere else since the page's
+ * copy (`base`), and nothing was saved; `force` saves over it.
+ */
+export async function saveSetupAction(
+  id: string,
+  doc: unknown,
+  opts: { base?: string | null; force?: boolean } = {},
+): Promise<{ savedAt?: string; stale?: boolean; error?: string }> {
+  const r = await quiet(async (actor) => {
+    try {
+      return await saveSetup(actor, id, doc, opts);
+    } catch (e) {
+      if (e instanceof StaleCopy) return null;
+      throw e;
+    }
+  });
+  if (!r.ok) return { error: r.error };
+  return r.value ? { savedAt: r.value } : { stale: true, error: STALE };
 }
+
+const STALE = "This setup was changed somewhere else (another tab or device) since this page loaded, so this change isn't saved yet.";
 
 export async function deleteSetupAction(_: FormState, form: FormData): Promise<FormState> {
   const state = await runAction((actor) => deleteSetup(actor, text(form, "id")));

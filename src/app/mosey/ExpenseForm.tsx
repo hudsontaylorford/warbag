@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
 import { Choice } from "@/components/ui/Choice";
 import { dollars, parseDollars } from "@/lib/mosey/money";
+import { useTripDay, type TripDays } from "./useToday";
 
 /** A person on the trip's money. Kids are left out of "Everyone" and never pay. */
 type P = { id: string; name: string; kid?: boolean; householdId?: string | null };
@@ -20,7 +21,7 @@ export function ExpenseForm({
   tripId,
   people,
   me,
-  defaultDay,
+  tripDays,
   expense,
   onDone,
   prefill,
@@ -31,7 +32,8 @@ export function ExpenseForm({
   tripId: string;
   people: P[];
   me: string | null;
-  defaultDay: string;
+  /** New expenses start on today (this phone's date) when it's on the trip. */
+  tripDays: TripDays;
   expense?: Existing;
   onDone?: () => void;
   /** From a receipt photo: suggestions for a person to check before saving. */
@@ -43,6 +45,7 @@ export function ExpenseForm({
   onAdded?: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const defaultDay = useTripDay(tripDays.start, tripDays.end);
   const all = people.map((p) => p.id);
   const kids = people.filter((p) => p.kid).map((p) => p.id);
   const adults = people.filter((p) => !p.kid);
@@ -98,6 +101,8 @@ export function ExpenseForm({
       <div className="grid grid-cols-2 items-start gap-3">
         <Field label="Amount ($)" name="amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
         <Field
+          // Re-set when the phone's date is known (the server renders the first day).
+          key={expense || fromPhoto ? "date" : defaultDay}
           label="Date"
           name="spentOn"
           type="date"

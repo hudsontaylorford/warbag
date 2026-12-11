@@ -1,12 +1,15 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { admin, describeDb, makeUser } from "../support/db";
 import { AccessDenied, addToGroup, canUseApp, FullSignInNeeded, grantApp, hasItemGrants, requireAdmin, type Actor } from "@/lib/access";
-import { addItem, createList, deleteList, getList, listsFor } from "@/lib/gyfte/data";
+import { addItem, copyForward, createList, deleteItem, deleteList, getList, listsFor } from "@/lib/gyfte/data";
 import { claimItem, myClaims } from "@/lib/gyfte/claims";
-import { createListLink } from "@/lib/gyfte/sharing";
+import { createListLink, revokeListLink, setSharing, shareLikeLast, sharingFor } from "@/lib/gyfte/sharing";
 import { setMyName } from "@/lib/account";
-import { createGyfteGroup, groupPage, memberGroupIdForLink, myGroups, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
-import { addKid } from "@/lib/gyfte/kids";
+import { createGyfteGroup, emailMeSignIn, groupPage, ListElsewhere, memberGroupIdForLink, myGroups, setFamilyLink, startMyGroupList } from "@/lib/gyfte/groups";
+import { addKid, deleteKid, mergeKid, removeKidParent, startKidList } from "@/lib/gyfte/kids";
+import { addPlaceholderParent, claimPlaceholder } from "@/lib/gyfte/placeholders";
+import { applyImportDraft, createImportDraft, discardImportDraft, openDraftId } from "@/lib/gyfte/imports";
+import { giftSheetBuffer } from "../support/gift-sheet";
 import { actorOf, familyOnlyOf } from "@/lib/session";
 import { auth } from "@/lib/auth";
 import { pool } from "@/lib/db";
@@ -87,6 +90,70 @@ describeDb("a family-link sign-in: Gyfte for that family only", () => {
     await expect(addKid(mollyFord, fordId, "Kit")).rejects.toBeInstanceOf(FullSignInNeeded);
     // The same person signed in normally can.
     await expect(deleteList(molly, mine)).resolves.toBeUndefined();
+  });
+
+  it("needs a full sign-in for import, deleting a gift, Add to a year, and every sharing or kid change", async () => {
+    const mine = await startMyGroupList(mollyFord, fordId, year);
+    const gift = await addItem(mollyFord, mine, "Socks");
+    // Deleting a gift.
+    await expect(deleteItem(mollyFord, gift)).rejects.toBeInstanceOf(FullSignInNeeded);
+
+    // Import, every step (a draft made by Molly signed in normally).
+    const bytes = await giftSheetBuffer();
+    await expect(createImportDraft(mollyFord, "gifts.xlsx", bytes)).rejects.toBeInstanceOf(FullSignInNeeded);
+    await grantApp(hudson, "gyfte", { userId: molly.id });
+    const draft = await createImportDraft(molly, "gifts.xlsx", bytes);
+    await expect(openDraftId(mollyFord)).rejects.toBeInstanceOf(FullSignInNeeded);
+    await expect(applyImportDraft(mollyFord, draft, { keep: [] })).rejects.toBeInstanceOf(FullSignInNeeded);
+    await expect(discardImportDraft(mollyFord, draft)).rejects.toBeInstanceOf(FullSignInNeeded);
+
+    // "Add to {year}" from a past list (it makes a list and shares it).
+    const past = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "birthday", date: "2024-05-01" });
+    const old = await addItem(molly, past, "Kite", { history: true });
+    await expect(copyForward(mollyFord, past, [old])).rejects.toBeInstanceOf(FullSignInNeeded);
+
+    // Sharing changes.
+    await expect(setSharing(mollyFord, mine, { groupIds: [], userIds: [aunt.id], editorIds: [] })).rejects.toBeInstanceOf(FullSignInNeeded);
+    await expect(shareLikeLast(mollyFord, mine)).rejects.toBeInstanceOf(FullSignInNeeded);
+    await createListLink(molly, mine);
+    const link = (await sharingFor(molly, mine)).links[0];
+    await expect(revokeListLink(mollyFord, mine, link.id)).rejects.toBeInstanceOf(FullSignInNeeded);
+
+    // Kid changes (Molly is a parent of both kids).
+    const kit = await addKid(molly, fordId, "Kit");
+    const kit2 = await addKid(molly, fordId, "Kit (again)");
+    await expect(removeKidParent(mollyFord, kit, molly.id)).rejects.toBeInstanceOf(FullSignInNeeded);
+    await expect(deleteKid(mollyFord, kit2)).rejects.toBeInstanceOf(FullSignInNeeded);
+    await expect(mergeKid(mollyFord, kit2, kit)).rejects.toBeInstanceOf(FullSignInNeeded);
+    const ph = await addPlaceholderParent(molly, fordId, kit, "Elliot");
+    await expect(claimPlaceholder(mollyFord, ph, molly.id)).rejects.toBeInstanceOf(FullSignInNeeded);
+
+    // The same person signed in normally can delete a gift.
+    await expect(deleteItem(molly, gift)).resolves.toBeUndefined();
+  });
+
+  it("starts a kid's list in this family only, never another family's", async () => {
+    const kit = await addKid(molly, fordId, "Kit");
+    await expect(startKidList(mollyFord, otherId, [kit], year)).rejects.toBeInstanceOf(AccessDenied);
+    await expect(startKidList(mollyFord, fordId, [kit], year)).resolves.toBeTruthy();
+  });
+
+  it("Start my list: opens a list already in this family; one outside it offers the email sign-in", async () => {
+    // Already in this family: just opens it.
+    const inFord = await startMyGroupList(molly, fordId, year);
+    expect(await startMyGroupList(mollyFord, fordId, year)).toBe(inFord);
+
+    // A list for that Christmas outside the family: no dead end, the way through.
+    await deleteList(molly, inFord);
+    const elsewhere = await createList(molly, { forMe: true, recipientName: "Molly", occasion: "christmas", date: `${year}-12-25` });
+    const err = await startMyGroupList(mollyFord, fordId, year).catch((e) => e);
+    expect(err).toBeInstanceOf(ListElsewhere);
+    expect(err.message).toContain("sign in with a link we email you");
+    expect((await getList(molly, elsewhere)).groupId).toBeNull(); // nothing was shared
+    // Signed in normally, Start my list puts it in the family.
+    expect(await startMyGroupList(molly, fordId, year)).toBe(elsewhere);
+    // The email sign-in is for this family only.
+    await expect(emailMeSignIn(mollyFord, otherId, new Headers())).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it("another family's link doesn't recognise this sign-in as a member", async () => {

@@ -172,6 +172,11 @@ test("Mosey: make a trip, plan a day, add and schedule an idea, share a view lin
   await expect(guest.getByRole("button", { name: /Add to this day|area or tag/ })).toHaveCount(0);
   await expect(guest.getByText("Day 2 · Bar Harbor → Acadia · Travel day")).toBeVisible();
   await expect(guest.getByText(/Cabin on Ocean Drive/)).toHaveCount(0);
+  // Not just hidden: members-only details and Staying aren't in the page sent to the link at all.
+  const html = await (await guest.request.get(link)).text();
+  expect(html).toContain("Check in");
+  expect(html).not.toContain("12 Private Road");
+  expect(html).not.toContain("Cabin on Ocean Drive");
 
   // Turned off, the link stops working.
   await page.getByRole("button", { name: "Turn off" }).click();
