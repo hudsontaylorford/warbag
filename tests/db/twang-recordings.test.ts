@@ -6,6 +6,7 @@ import { admin, describeDb, makeUser } from "../support/db";
 import { pool } from "@/lib/db";
 import { AccessDenied, grantApp, revokeApp } from "@/lib/access";
 import { InputError } from "@/lib/errors";
+import { removalImpact, removePerson } from "@/lib/people";
 import { createSong, deleteSongForever, restoreSong, trashSong } from "@/lib/twang/songs";
 
 process.env.TWANG_STORE_DIR = mkdtempSync(path.join(tmpdir(), "warbag-twang-"));
@@ -89,6 +90,18 @@ describeDb("Twang recordings", () => {
     await deleteSongForever(writer, song);
     expect(files(writer.id)).toEqual([]);
     const { rows } = await admin.query("select count(*)::int as n from twang_recordings where song_id = $1", [song]);
+    expect(rows[0].n).toBe(0);
+  });
+
+  it("removing a person deletes their songs, recordings and the audio files", async () => {
+    const { hudson, writer, song } = await setup();
+    await addRecording(writer, song, wav(), "take 1.wav");
+    await addRecording(writer, song, wav(), "take 2.wav");
+    expect(await removalImpact(hudson, writer.id)).toMatchObject({ songs: 1, recordings: 2 });
+    expect(files(writer.id)).toHaveLength(2);
+    await removePerson(hudson, writer.id);
+    expect(files(writer.id)).toEqual([]);
+    const { rows } = await admin.query("select count(*)::int as n from twang_songs where owner_id = $1", [writer.id]);
     expect(rows[0].n).toBe(0);
   });
 });

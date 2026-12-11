@@ -17,6 +17,11 @@ export function safeFrom(raw: string | string[] | undefined): string | null {
   return value;
 }
 
+/** Where to go after signing in: a same-site path (as safeFrom), else home. */
+export function safeNext(raw: string | string[] | undefined): string {
+  return safeFrom(raw) ?? "/home";
+}
+
 const PLACES: [RegExp, string][] = [
   [/^\/home(\?|$)/, "warbag home"],
   [/^\/mosey\/?(\?|$)/, "Trips"],

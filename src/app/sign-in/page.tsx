@@ -3,25 +3,23 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { SignInForm } from "./SignInForm";
 import { Monogram } from "@/components/ui/Monogram";
-import { appForPath } from "@/lib/app-paths";
+import { publicAppForPath } from "@/lib/app-paths";
+import { safeNext } from "@/lib/back";
 
 type Props = { searchParams: Promise<{ next?: string | string[] }> };
 
-/** On the way into an app (a trip, a gift list), the page is that app's: "Sign in to Mosey". */
+/**
+ * On the way into an app with public links (a trip, a gift list), the page is
+ * that app's: "Sign in to Mosey". Private apps are never named here.
+ */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const app = appForPath(safeNext((await searchParams).next));
+  const app = publicAppForPath(safeNext((await searchParams).next));
   return { title: app ? `Sign in · ${app.name}` : "Sign in · warbag" };
-}
-
-/** Only same-site paths are allowed as a destination after sign-in. */
-function safeNext(next: string | string[] | undefined): string {
-  const value = Array.isArray(next) ? next[0] : next;
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/home";
 }
 
 export default async function SignInPage({ searchParams }: Props) {
   const next = safeNext((await searchParams).next);
-  const app = appForPath(next);
+  const app = publicAppForPath(next);
   if (await currentUser()) redirect(next);
 
   return (

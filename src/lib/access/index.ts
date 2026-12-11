@@ -106,8 +106,16 @@ export async function createGroup(actor: Actor, name: string): Promise<string> {
   return rows[0].id;
 }
 
+/** Shown when an admin tries to delete a group that is a Gyfte family. */
+export const GYFTE_FAMILY_GROUP = "This group is a Gyfte family's people. Deleting it would delete the family, so it can't be deleted here.";
+
 export async function deleteGroup(actor: Actor, groupId: string): Promise<void> {
   requireAdmin(actor);
+  // A Gyfte family's people are this group (gyfte_groups.access_group_id, on
+  // delete cascade): deleting it here would silently delete the family, its
+  // links and join requests. Only Gyfte deletes a family (today, sample families only).
+  const { rowCount } = await pool.query("select 1 from gyfte_groups where access_group_id = $1", [groupId]);
+  if (rowCount) throw new InputError(GYFTE_FAMILY_GROUP);
   // Grants to the group go with it (on delete cascade).
   await pool.query("delete from groups where id = $1", [groupId]);
   await audit(pool, actor.id, "group.delete", `group/${groupId}`);

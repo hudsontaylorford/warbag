@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { safeFrom, withFrom } from "@/lib/back";
+import { safeFrom, safeNext, withFrom } from "@/lib/back";
+
+describe("after sign-in, only same-site paths", () => {
+  it("goes where it was headed on this site", () => {
+    expect(safeNext("/mosey/abc?x=1")).toBe("/mosey/abc?x=1");
+    expect(safeNext(["/gyfte", "/x"])).toBe("/gyfte");
+  });
+  it("goes home instead of to another site", () => {
+    // Browsers read /\ as //, so "/\evil.example" would leave warbag.
+    for (const bad of [undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "/\\/evil.example", "\\evil.example", `/${"a".repeat(400)}`]) {
+      expect(safeNext(bad)).toBe("/home");
+    }
+  });
+});
 
 describe("back links follow only same-site paths", () => {
   it("keeps a path on this site", () => {

@@ -19,8 +19,10 @@ import {
   newGroup,
   setPeopleManager,
   setAdmin,
+  setAssistant,
   removalImpact,
 } from "@/lib/people";
+import { createGyfteGroup } from "@/lib/gyfte/groups";
 import { deleteGroup } from "@/lib/access";
 import { pool } from "@/lib/db";
 
@@ -217,5 +219,81 @@ describeDb("people and groups (admin)", () => {
     // Turned off, nothing works anymore.
     await setPeopleManager(hudson, agentUser.id, false);
     await expect(listPeople({ id: agentUser.id, isAdmin: false })).rejects.toBeInstanceOf(AccessDenied);
+  });
+
+  it("never deletes a group that is a Gyfte family's people", async () => {
+    const familyId = await createGyfteGroup(hudson, "The Fords");
+    const { rows } = await admin.query("select access_group_id from gyfte_groups where id = $1", [familyId]);
+    const groupId = rows[0].access_group_id as string;
+    expect((await getGroup(hudson, groupId))!.gyfteFamilyId).toBe(familyId);
+    await expect(deleteGroup(hudson, groupId)).rejects.toBeInstanceOf(InputError);
+    expect(await getGroup(hudson, groupId)).not.toBeNull();
+    const still = await admin.query("select 1 from gyfte_groups where id = $1", [familyId]);
+    expect(still.rowCount).toBe(1);
+    // An ordinary group still deletes.
+    const plain = await createGroup(hudson, "Book club");
+    expect((await getGroup(hudson, plain))!.gyfteFamilyId).toBeNull();
+    await deleteGroup(hudson, plain);
+    expect(await getGroup(hudson, plain)).toBeNull();
+  });
+
+  it("people manager: only real people, never a guest, a sample person or someone gone", async () => {
+    const sample = await makeUser();
+    await admin.query(`update "user" set email = $2 where id = $1`, [sample.id, `${sample.id}@sample.invalid`]);
+    const guest = await makeUser();
+    await admin.query(`update "user" set "isGuest" = true where id = $1`, [guest.id]);
+    for (const id of [sample.id, guest.id, crypto.randomUUID()]) {
+      await expect(setPeopleManager(hudson, id, true)).rejects.toBeInstanceOf(InputError);
+    }
+    const flags = await admin.query(`select count(*)::int as n from "user" where id = any($1) and "isPeopleManager"`, [[sample.id, guest.id]]);
+    expect(flags.rows[0].n).toBe(0);
+    // A sample person listed in sample_people (with a normal-looking email) is refused too.
+    const famId = await createGyfteGroup(hudson, "Sample", { sample: true });
+    await admin.query("insert into sample_people (user_id, gyfte_group_id) values ($1, $2)", [molly.id, famId]);
+    await expect(setPeopleManager(hudson, molly.id, true)).rejects.toBeInstanceOf(InputError);
+  });
+
+  it("an assistant account can never be made an admin", async () => {
+    const agent = await makeUser();
+    const pm: Actor = { id: molly.id, isAdmin: false, peopleManager: true };
+    await setPeopleManager(hudson, molly.id, true);
+    await expect(setAssistant(pm, agent.id, true)).rejects.toBeInstanceOf(AccessDenied);
+    await expect(setAssistant(hudson, hudson.id, true)).rejects.toBeInstanceOf(InputError);
+
+    await setAssistant(hudson, agent.id, true);
+    expect((await getPerson(hudson, agent.id))!.isAssistant).toBe(true);
+    await expect(setAdmin(hudson, agent.id, true)).rejects.toThrow("assistant");
+    // It can still be a people manager (Hudson, 2026-11-23).
+    await setPeopleManager(hudson, agent.id, true);
+    const log = await admin.query(`select action from audit_events where actor_id = $1 and target = $2`, [hudson.id, `user/${agent.id}`]);
+    expect(log.rows.map((r) => r.action)).toContain("person.assistant.on");
+
+    // An admin can't be marked; unmarked, the account can be made admin again.
+    const other = await makeUser({ isAdmin: true });
+    await expect(setAssistant(hudson, other.id, true)).rejects.toBeInstanceOf(InputError);
+    await setAssistant(hudson, agent.id, false);
+    await setAdmin(hudson, agent.id, true);
+    expect((await getPerson(hudson, agent.id))!.isAdmin).toBe(true);
+    // Guests and sample people are never marked.
+    const guest = await makeUser();
+    await admin.query(`update "user" set "isGuest" = true where id = $1`, [guest.id]);
+    await expect(setAssistant(hudson, guest.id, true)).rejects.toBeInstanceOf(InputError);
+  });
+
+  it("trip guests are never people here: no page, no groups", async () => {
+    const guest = await makeUser();
+    await admin.query(`update "user" set "isGuest" = true where id = $1`, [guest.id]);
+    expect(await getPerson(hudson, guest.id)).toBeNull();
+    const family = await createGroup(hudson, "Family");
+    await expect(setPersonGroups(hudson, guest.id, [family])).rejects.toBeInstanceOf(InputError);
+    await expect(setGroupMembers(hudson, family, [guest.id])).rejects.toBeInstanceOf(InputError);
+    await expect(setGroupMembers(hudson, family, [crypto.randomUUID()])).rejects.toBeInstanceOf(InputError);
+    expect((await getGroup(hudson, family))!.memberIds).toEqual([]);
+    await setGroupMembers(hudson, family, [molly.id]);
+    expect((await getGroup(hudson, family))!.memberIds).toEqual([molly.id]);
+  });
+
+  it("removal says what goes with them", async () => {
+    expect(await removalImpact(hudson, molly.id)).toEqual({ lists: 0, claims: 0, trips: 0, notes: 0, songs: 0, recordings: 0, setups: 0 });
   });
 });

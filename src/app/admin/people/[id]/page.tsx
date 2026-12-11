@@ -14,6 +14,7 @@ import {
   removePersonAction,
   renamePersonAction,
   setAdminAction,
+  setAssistantAction,
   setPeopleManagerAction,
   setPersonAppsAction,
   setPersonGroupsAction,
@@ -46,6 +47,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     impact && impact.claims > 0
       ? `The ${impact.claims} ${impact.claims === 1 ? "gift" : "gifts"} they said they'd get will become unclaimed.`
       : "",
+    impact ? ownStuff(impact) : "",
     "This can't be undone, but you can invite them again.",
   ]
     .filter(Boolean)
@@ -67,6 +69,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             {person.email}
             {person.isAdmin && " · Admin"}
             {person.peopleManager && " · People manager"}
+            {person.isAssistant && " · Assistant"}
           </p>
           {!person.noInvites && <p className="text-soft">{personStatus(person)}</p>}
         </div>
@@ -112,7 +115,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </Section>
         )}
 
-        {actor.isAdmin && !isMe && !person.isAdmin && (
+        {actor.isAdmin && !isMe && !person.isAdmin && !person.noInvites && (
           <Section
             title="People manager"
             hint="Can invite people, rename them, manage groups and give app access. Can't change their own access or an admin's, remove people, delete groups or make admins. For a helper or an assistant."
@@ -127,7 +130,22 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </Section>
         )}
 
-        {actor.isAdmin && !isMe && !person.email.toLowerCase().endsWith(".invalid") && (
+        {actor.isAdmin && !isMe && !person.isAdmin && !person.noInvites && (
+          <Section
+            title="Assistant account"
+            hint="For an AI agent's account, like Instinct. An assistant account can never be made an admin."
+          >
+            <CheckboxListForm
+              action={setAssistantAction}
+              id={person.id}
+              legend="Assistant account"
+              options={[{ value: "on", label: "Assistant account" }]}
+              selected={person.isAssistant ? ["on"] : []}
+            />
+          </Section>
+        )}
+
+        {actor.isAdmin && !isMe && (person.isAdmin || (!person.noInvites && !person.isAssistant)) && (
           <Section
             title="Admin"
             hint={
@@ -164,4 +182,17 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       </main>
     </>
   );
+}
+
+/** The removal line for what is deleted with them: notes, songs, recordings, room setups. */
+function ownStuff(impact: { notes: number; songs: number; recordings: number; setups: number }): string {
+  const parts = [
+    impact.notes > 0 ? `${impact.notes} Jot ${impact.notes === 1 ? "note" : "notes"}` : "",
+    impact.songs > 0 ? `${impact.songs} Twang ${impact.songs === 1 ? "song" : "songs"}` : "",
+    impact.recordings > 0 ? `${impact.recordings} ${impact.recordings === 1 ? "recording" : "recordings"}` : "",
+    impact.setups > 0 ? `${impact.setups} Room Tuner ${impact.setups === 1 ? "setup" : "setups"}` : "",
+  ].filter(Boolean);
+  if (!parts.length) return "";
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `Their ${list} will be deleted.`;
 }
