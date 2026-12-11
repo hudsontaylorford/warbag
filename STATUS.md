@@ -25,7 +25,9 @@ Left (Hudson):
 
 **Trial check on live** (Instinct, its own account, read-only, 2026-12-10): no unsaved receipt photos (item 2 done), no join requests waiting, "Instinct test (newcomer)" is gone (item 3 done), no errors on Plan, Ideas, Money or People. On the trip: Allison, Claire, Ellen, Elliot, Graham, Greg, Kim, Molly (co-organizer), Hudson, and Bethany (added by Hudson, 2026-12-10). The iPhone walkthrough (item 4) was dropped: the family has been joining since Dec 1.
 
-Still left (Hudson, later): item 1 (the sample family and the old 2-person "Ford Family", admin only); fill in **Staying** for Dec 17 to 24 (blank every night; it's only in the "Sleeping plan" and "Family overnight" stops; Instinct can fill it as co-organizer if Hudson says where); nudge Graham and Kim (invited Dec 5, not signed in yet).
+**Staying** (Instinct, 2026-12-11): set for Dec 17 and Dec 23 from the two overnight stops; Dec 18 to 22 blank (the stops mention the Hillsdale house but not who sleeps where), Dec 24 blank (departures only). Hidden on the signed-out trip link (checked). **Database sleep:** Neon Free puts production to sleep after 5 idle minutes and can't be changed; Hudson keeps the free plan and relies on the retry fix (PR 186).
+
+Still left (Hudson, later): item 1 (the sample family and the old 2-person "Ford Family", admin only; Instinct, not an admin, can't see either, so only Hudson can confirm they're gone); Staying for Dec 18 to 22 if wanted; nudge Graham and Kim (invited Dec 5, not signed in yet).
 
 Not yet checked anywhere: a real iPhone; the "No code?" wording after Send code; the "you've been added" email arriving; PRs 66 to 99 by a person (each passed lint, types, build and automated tests before merging).
 
