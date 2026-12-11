@@ -365,11 +365,16 @@ export async function startMyGroupList(actor: Actor, groupId: string, year: stri
   const name = me.rows[0]?.name?.trim();
   if (!name) throw new InputError("Set your name on your Account page first, so people know whose list it is.");
 
-  const existing = await pool.query<{ id: string }>(
-    `select id from gyfte_lists where recipient_user_id = $1 and occasion = 'christmas' and occasion_date = $2 limit 1`,
+  const existing = await pool.query<{ id: string; group_id: string | null }>(
+    `select id, group_id from gyfte_lists where recipient_user_id = $1 and occasion = 'christmas' and occasion_date = $2 limit 1`,
     [actor.id, date],
   );
   if (existing.rows[0]) {
+    // Already in this family: just open it (no sharing change needed).
+    if (existing.rows[0].group_id === group.id) return existing.rows[0].id;
+    // Sharing a list from outside the family is a sharing change: a family-link
+    // sign-in gets the way through (an email sign-in) instead of a dead end.
+    if (actor.familyOnly) throw new ListElsewhere(year, group.name);
     await addListToGroup(actor, existing.rows[0].id, group.id);
     return existing.rows[0].id;
   }
@@ -641,6 +646,38 @@ export async function returnPath(groupId: string, listId?: string | null): Promi
 }
 
 export const THIS_IS_ME_LIMIT = { perPerson: 3, perGroup: 30, minutes: 15 };
+
+/**
+ * "Start my list" from a family link when you already have that Christmas's
+ * list outside the family: putting it in the family needs an email sign-in.
+ */
+export class ListElsewhere extends InputError {
+  constructor(year: string, family: string) {
+    super(`You already have a Christmas ${year} list. To put it in ${family}, sign in with a link we email you, then tap Start my list again.`);
+    this.name = "ListElsewhere";
+  }
+}
+
+/**
+ * "Email me a sign-in link" for someone signed in from their family's link:
+ * the same email as This is me, to their own address, back to the family
+ * page. Same limits as This is me.
+ */
+export async function emailMeSignIn(actor: Actor, groupId: string, headers: Headers): Promise<void> {
+  const group = await groupForMember(actor, groupId);
+  const { rows } = await pool.query<{ email: string }>(`select email from "user" where id = $1`, [actor.id]);
+  const email = rows[0]?.email;
+  if (!email || email.endsWith(`@${SAMPLE_EMAIL_DOMAIN}`)) throw new AccessDenied();
+  const { rows: recent } = await pool.query<{ mine: number; all: number }>(
+    `select count(*) filter (where user_id = $1)::int as mine, count(*)::int as all
+     from sign_in_link_sends where group_id = $2 and sent_at > now() - make_interval(mins => $3)`,
+    [actor.id, group.id, THIS_IS_ME_LIMIT.minutes],
+  );
+  if (recent[0].mine >= THIS_IS_ME_LIMIT.perPerson || recent[0].all >= THIS_IS_ME_LIMIT.perGroup) {
+    throw new InputError("A sign-in link was just sent. Check your email, or try again in 15 minutes.");
+  }
+  await emailSignInLink(group, actor.id, email, headers);
+}
 
 /**
  * "This is me": emails that person a one-tap sign-in link at the address
