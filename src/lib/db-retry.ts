@@ -23,6 +23,8 @@ export type RetryOptions = {
   delaysMs: readonly number[];
   sleep?: (ms: number) => Promise<void>;
   onRetry?: (err: unknown, attempt: number) => void;
+  /** A checked-out connection broke (see guardWhileOut). */
+  onClientError?: (err: Error) => void;
 };
 
 export const DEFAULT_DELAYS_MS = [200, 600] as const; // 3 tries, under a second of waiting
@@ -136,6 +138,26 @@ export async function queryWithRetry(connect: Connect, q: QueryArg, values: unkn
   );
 }
 /**
+ * pg-pool listens for a client's "error" only while it sits idle; once
+ * checked out, a connection dropped mid-query (or between a transaction's
+ * queries) emits "error" with no listener, which crashes the process.
+ * pg's own pool.query guards that; our pool.query and pool.connect go
+ * around it, so this listens for as long as the client is out. The query
+ * that was running still rejects on its own, so the retry rule applies;
+ * a broken client isn't queryable and the pool closes it on release.
+ */
+export function guardWhileOut(client: PoolClient, onError?: (err: Error) => void): PoolClient {
+  const listener = (err: Error) => onError?.(err);
+  client.on("error", listener);
+  const release = client.release.bind(client);
+  client.release = ((err?: Error | boolean) => {
+    client.removeListener("error", listener);
+    return release(err);
+  }) as PoolClient["release"];
+  return client;
+}
+
+/**
  * Makes a pg Pool retry connection failures: pool.connect and pool.query
  * follow the rule at the top of this file. It stays the same Pool object, so
  * Better Auth (which is given this pool) and every caller get it.
@@ -143,7 +165,7 @@ export async function queryWithRetry(connect: Connect, q: QueryArg, values: unkn
 export function makeResilient(pool: Pool, opts: RetryOptions = { delaysMs: DEFAULT_DELAYS_MS }): Pool {
   const rawConnect = pool.connect.bind(pool) as (cb?: (...args: unknown[]) => void) => Promise<PoolClient> | void;
   const rawQuery = pool.query.bind(pool) as (...a: unknown[]) => unknown;
-  const once: Connect = () => rawConnect() as Promise<PoolClient>;
+  const once: Connect = async () => guardWhileOut(await (rawConnect() as Promise<PoolClient>), opts.onClientError);
 
   // Callback forms (pg-pool's own internals) go straight through.
   const connect = (cb?: (...args: unknown[]) => void) => (cb ? rawConnect(cb) : connectWithRetry(once, opts));
