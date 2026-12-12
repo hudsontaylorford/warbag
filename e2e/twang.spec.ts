@@ -571,6 +571,10 @@ test("nothing is lost when you move on: an edit held back by another tab's chang
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Brand New ${tag}`);
   await expect(lyrics).toHaveValue("first lines of a new one");
   await expect(page.getByText("Saved ✓")).toBeVisible();
+  // Its address dropped ?draft= when it was made: the page stays, text and all.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Brand New ${tag}`);
+  await expect(lyrics).toHaveValue("first lines of a new one");
   await expect(songs.getByText(/isn.t saved yet/)).toHaveCount(0);
   await expect(songs.getByRole("link", { name: new RegExp(`Brand New ${tag}`) })).toHaveCount(1);
 
@@ -592,4 +596,46 @@ test("nothing is lost when you move on: an edit held back by another tab's chang
   await page.reload();
   await expect(lyrics).toHaveValue("typed just before switching\nand after");
   await context.close();
+});
+
+test("a song is read-only until the page is live, so nothing typed while it loads is dropped", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await signIn(page, OWNER);
+  const title = page.getByRole("textbox", { name: "Title" });
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  await page.goto("/twang/new");
+  await title.fill(`Early ${tag}`);
+  await page.waitForURL(/\/twang\/[0-9a-f-]{36}/);
+  await lyrics.fill("server words");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const url = page.url();
+
+  // Slow the page's scripts: the song is on screen but not live yet.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/_next/static/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(url, { waitUntil: "commit" });
+  await expect(lyrics).toHaveValue("server words");
+  await expect(lyrics).toHaveAttribute("readonly", "");
+  await expect(lyrics).toHaveAttribute("aria-busy", "true");
+  await expect(title).toHaveAttribute("readonly", "");
+  await lyrics.focus(); // a click waits for the page to settle, which it can't yet
+  await page.keyboard.press("End");
+  await page.keyboard.type(" typed too early");
+  await expect(lyrics).toHaveValue("server words"); // nothing shows that would then vanish
+
+  // Live: editable, and what's typed now is saved.
+  release();
+  await expect(lyrics).not.toHaveAttribute("readonly", "", { timeout: 30_000 });
+  await expect(lyrics).not.toHaveAttribute("aria-busy");
+  await page.unroute("**/_next/static/**");
+  await lyrics.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" typed once live");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await page.reload();
+  await expect(lyrics).toHaveValue("server words typed once live");
 });

@@ -5,6 +5,7 @@ import { FIRST_YEAR, MONTH_NAMES, type Written } from "@/lib/twang/song";
 import { Alert } from "@/components/ui/Alert";
 import { focus } from "@/components/ui/look";
 import { setWrittenAction } from "./actions";
+import { useLive } from "./useLive";
 
 export const pickSelect = `min-h-11 rounded-pill border border-line bg-field px-3 text-[15px] font-bold disabled:opacity-50 ${focus}`;
 
@@ -78,6 +79,7 @@ export function WrittenPicker({
 export function WrittenField({ songId, initial, onSaved }: { songId: string | null; initial: Written; onSaved: (w: Written) => void }) {
   const [value, setValue] = useState(initial);
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" } | { kind: "error"; error: string }>({ kind: "idle" });
+  const live = useLive();
 
   async function save(w: Written) {
     if (!songId) return;
@@ -106,7 +108,7 @@ export function WrittenField({ songId, initial, onSaved }: { songId: string | nu
         <span id="twang-written" className="text-[15px] font-semibold">
           Written
         </span>
-        <WrittenPicker label="Written" value={value} onChange={(w) => void save(w)} disabled={!songId || status.kind === "saving"} />
+        <WrittenPicker label="Written" value={value} onChange={(w) => void save(w)} disabled={!live || !songId || status.kind === "saving"} />
         <span role="status" className="text-sm text-soft">
           {status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved ✓" : !songId ? "Once the song is saved" : ""}
         </span>
