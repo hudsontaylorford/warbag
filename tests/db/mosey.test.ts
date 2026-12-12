@@ -493,4 +493,16 @@ describeDb("Mosey trips", () => {
     await expect(setTripMembers(hudson, tripId, { groupIds: [], userIds: [sampleId] })).rejects.toBeInstanceOf(InputError);
     await expect(setTripOrganizers(hudson, tripId, [sampleId])).rejects.toBeInstanceOf(InputError);
   });
+
+  it("reorder: two organizers moving stops at once take turns (no deadlock, nothing lost)", async () => {
+    const day = "2027-06-07";
+    const ids: string[] = [];
+    for (const t of ["A", "B", "C", "D", "E", "F"]) ids.push((await addStop(hudson, tripId, { title: t, day })).id);
+    await setTripOrganizers(hudson, tripId, [molly.id]);
+    await Promise.all([moveStop(hudson, ids[1], "down"), moveStop(molly, ids[4], "up"), moveStop(hudson, ids[2], "up"), moveStop(molly, ids[3], "down")]);
+    const after = (await getTrip(hudson, tripId)).stops.filter((s) => s.day === day);
+    expect(after.map((s) => s.title).sort()).toEqual(["A", "B", "C", "D", "E", "F"]);
+    const positions = (await admin.query("select position from mosey_stops where trip_id = $1 and day = $2 order by position", [tripId, day])).rows.map((r) => r.position);
+    expect(positions).toEqual([0, 1, 2, 3, 4, 5]);
+  });
 });

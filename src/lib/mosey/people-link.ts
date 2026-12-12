@@ -19,6 +19,16 @@ export function nameKey(name: string): string {
   return name.replace(/\s+/g, "").toLowerCase();
 }
 
+/** linkJoiner that never fails the join: access is already granted, so a failed link is logged and left for an organizer. */
+export async function tryLinkJoiner(actor: Actor, tripId: string, userId: string, names: (string | null | undefined)[]): Promise<string | null> {
+  try {
+    return await linkJoiner(actor, tripId, userId, names);
+  } catch (err) {
+    console.error("mosey auto-link failed", tripId, err);
+    return null;
+  }
+}
+
 export async function linkJoiner(actor: Actor, tripId: string, userId: string, names: (string | null | undefined)[]): Promise<string | null> {
   const keys = [...new Set(names.filter((n): n is string => Boolean(n)).map(nameKey))].filter(Boolean);
   if (keys.length === 0) return null;

@@ -6,6 +6,7 @@ import { createTrip, createTripLink, getTrip, revokeTripLink, setTripOrganizers,
 import { approveTripJoin, declineTripJoin, inviteToTrip, requestToJoinTrip, requestToJoinTripById, TRIP_JOIN_LIMIT, tripJoinRequests } from "@/lib/mosey/invites";
 import { pool } from "@/lib/db";
 import { addPerson } from "@/lib/mosey/ledger";
+import { tryLinkJoiner } from "@/lib/mosey/people-link";
 
 // Made-up people only.
 let hudson: Actor, helper: Actor, outsider: Actor;
@@ -176,5 +177,10 @@ describeDb("Mosey: getting people into a trip", () => {
     await admin.query(`update "user" set name = 'Helper Person' where id = $1`, [helper.id]);
     await setTripOrganizers(hudson, tripId, [helper.id]);
     expect(await linked("Helper Person")).toBe(helper.id);
+  });
+
+  it("linking is best effort: a failure never fails the join", async () => {
+    // A broken trip id makes the database refuse; the join goes on unlinked.
+    expect(await tryLinkJoiner(hudson, "not-a-trip", helper.id, ["Anyone"])).toBeNull();
   });
 });

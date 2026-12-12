@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { isRealDay } from "./receipt-form";
 
 /**
  * Reads a receipt photo and suggests what to type into the expense form.
@@ -108,7 +109,9 @@ export async function readReceipt(image: Buffer, mediaType: "image/jpeg" | "imag
     if (response.stop_reason === "max_tokens" || !response.parsed_output) {
       return { draft: null, error: "Couldn't read this receipt. Fill it in by hand." };
     }
-    return { draft: response.parsed_output, error: null };
+    const draft = response.parsed_output;
+    // A date that isn't a real day ("2026-02-30", "Dec 20") counts as no date.
+    return { draft: isRealDay(draft.date) ? draft : { ...draft, date: "" }, error: null };
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return { draft: null, error: "Receipt reading is busy. Fill it in by hand, or try again in a minute." };
     if (err instanceof Anthropic.APIError) {

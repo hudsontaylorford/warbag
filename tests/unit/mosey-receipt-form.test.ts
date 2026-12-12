@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formFrom, sumMismatch, totalsFrom } from "@/lib/mosey/receipt-form";
+import { formFrom, sumMismatch, totalsFrom, isRealDay } from "@/lib/mosey/receipt-form";
 
 const line = (label: string, amount: string) => ({ label, amount });
 const row = (percent: string, tip: string, total: string, marked = false) => ({ percent, tip, total, marked });
@@ -130,5 +130,12 @@ describe("receipt suggestion to form", () => {
     expect(sumMismatch(draft({}))).toBeNull();
     expect(sumMismatch(draft({ printedLines: [line("Subtotal", "1.00")] }))).toBeNull();
     expect(sumMismatch(draft({ printedLines: [line("Subtotal", "1.00"), line("Tax", "")] }))).toBeNull();
+  });
+
+  it("a date that isn't a real day is no date", () => {
+    expect(isRealDay("2027-06-05")).toBe(true);
+    expect(isRealDay("2028-02-29")).toBe(true);
+    for (const bad of ["2026-02-30", "2027-13-01", "Dec 20", "12/20/2026", ""]) expect(isRealDay(bad)).toBe(false);
+    expect(formFrom(draft({ date: "2026-02-30" })).prefill?.spentOn).toBe("");
   });
 });

@@ -23,9 +23,10 @@ export function useToday(): string | null {
 /** A trip's first and last day, "YYYY-MM-DD". */
 export type TripDays = { start: string; end: string };
 
-/** The day a new expense or payment starts on: today if it's on the trip, else the trip's first day. */
+/** The day a new expense or payment starts on: today, kept within the trip (its first day before it, its last day after). */
 export function tripDay(today: string | null, start: string, end: string): string {
-  return today && today >= start && today <= end ? today : start;
+  if (!today || today < start) return start;
+  return today > end ? end : today;
 }
 
 /**

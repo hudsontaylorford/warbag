@@ -5,6 +5,7 @@ import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, atLeast, audit, itemRole, resolveShareLink, type Actor } from "../access";
 import { ownerOnly } from "./trips";
+import { nameKey } from "./people-link";
 
 /**
  * Joining a trip from its trip link, like chirk. The owner turns it on per
@@ -114,7 +115,11 @@ export async function joinByLink(
       ({ id: personId, name } = rows[0]);
     } else {
       name = cleanName(input.name);
-      const same = await c.query<{ user_id: string | null }>("select user_id from mosey_people where trip_id = $1 and lower(name) = lower($2)", [trip.id, name]);
+      // Adults only (kids aren't offered to pick), compared the way auto-link compares names.
+      const same = await c.query<{ user_id: string | null }>(
+        "select user_id from mosey_people where trip_id = $1 and not kid and lower(regexp_replace(name, '\\s+', '', 'g')) = $2",
+        [trip.id, nameKey(name)],
+      );
       if (same.rows[0]) {
         throw new InputError(
           same.rows[0].user_id ? `${name} is already on this trip. Use a different name, like adding a last initial.` : `${name} is already on the list. Pick it above.`,
