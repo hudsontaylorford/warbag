@@ -8,7 +8,7 @@ import { AccessDenied } from "@/lib/access";
 import { InputError } from "@/lib/errors";
 import {
   createFolder,
-  createSong,
+  startSong,
   deleteFolder,
   deleteSongForever,
   importSong,
@@ -49,9 +49,9 @@ async function quiet<T>(
 }
 
 /** Makes a song from what the page has so far and returns its id. */
-export async function createSongAction(fields: unknown): Promise<{ id?: string; error?: string }> {
-  const r = await quiet((actor) => createSong(actor, fields));
-  return r.ok ? { id: r.value } : { error: r.error };
+export async function createSongAction(fields: unknown): Promise<{ id?: string; updatedAt?: string; error?: string }> {
+  const r = await quiet((actor) => startSong(actor, fields));
+  return r.ok ? r.value : { error: r.error };
 }
 
 /**

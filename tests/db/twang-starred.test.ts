@@ -52,6 +52,8 @@ describeDb("Twang starred words", () => {
       [writer.id, MAX_STARRED],
     );
     await expect(setStarred(writer, "ember", true)).rejects.toThrow(`You can star up to ${MAX_STARRED.toLocaleString("en-US")} words.`);
+    // Starring one that's already starred, at the limit, changes nothing and isn't refused.
+    expect((await setStarred(writer, "wb", true)).length).toBe(MAX_STARRED);
     expect((await setStarred(writer, "wb", false)).length).toBe(MAX_STARRED - 1);
     expect(await setStarred(writer, "ember", true)).toContain("ember");
   });

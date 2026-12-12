@@ -8,6 +8,12 @@ import { getVersion, MAX_VERSIONS, restoreVersion, versionsFor } from "@/lib/twa
 
 const song = (title: string, lyrics = "", folderId: string | null = null) => ({ title, lyrics, folderId });
 
+/** Saves from the copy the server has now, as an open page would. */
+const saveNow = async (who: Parameters<typeof saveSong>[0], id: string, f: Parameters<typeof saveSong>[2]) => {
+  const { rows } = await admin.query<{ updated_at: Date }>("select updated_at from twang_songs where id = $1", [id]);
+  return saveSong(who, id, f, { base: rows[0]?.updated_at.toISOString() ?? null });
+};
+
 describeDb("Twang versions", () => {
   afterAll(async () => {
     await pool.end();
@@ -32,40 +38,40 @@ describeDb("Twang versions", () => {
     const id = await createSong(writer, song("Draft One", "First line"));
     expect(await versionsFor(writer, id)).toEqual([]);
 
-    await saveSong(writer, id, song("Draft One", "First line  \n")); // only spaces at the end: unchanged
+    await saveNow(writer, id, song("Draft One", "First line  \n")); // only spaces at the end: unchanged
     expect(await versionsFor(writer, id)).toEqual([]);
 
-    await saveSong(writer, id, song("Draft Two", "Second line"));
+    await saveNow(writer, id, song("Draft Two", "Second line"));
     const [v] = await versionsFor(writer, id);
     expect(v).toMatchObject({ title: "Draft One", firstLine: "First line", kind: "edit" });
 
     // Within 10 minutes: no more versions, however many saves.
-    await saveSong(writer, id, song("Draft Three", "Third line"));
-    await saveSong(writer, id, song("Draft Four", "Fourth line"));
+    await saveNow(writer, id, song("Draft Three", "Third line"));
+    await saveNow(writer, id, song("Draft Four", "Fourth line"));
     expect(await titles(writer, id)).toEqual(["Draft One"]);
 
     // Later: the text as it was then is kept, newest first.
     await age(id);
-    await saveSong(writer, id, song("Draft Five", "Fifth line"));
+    await saveNow(writer, id, song("Draft Five", "Fifth line"));
     expect(await titles(writer, id)).toEqual(["Draft Four", "Draft One"]);
 
     // Changing only the folder keeps nothing.
     await age(id);
     const before = (await versionsFor(writer, id)).length;
     const { rows } = await pool.query<{ id: string }>("insert into twang_folders (owner_id, name) values ($1, 'Demos') returning id", [writer.id]);
-    await saveSong(writer, id, song("Draft Five", "Fifth line", rows[0].id));
+    await saveNow(writer, id, song("Draft Five", "Fifth line", rows[0].id));
     expect(await versionsFor(writer, id)).toHaveLength(before);
 
     // A new song's first words don't keep the blank start.
     const blank = await createSong(writer, song("", ""));
-    await saveSong(writer, blank, song("Now", "words"));
+    await saveNow(writer, blank, song("Now", "words"));
     expect(await versionsFor(writer, blank)).toEqual([]);
   });
 
   it("only the owner, with Twang, sees or restores versions; a guessed id reads as gone", async () => {
     const { hudson, writer, other } = await people();
     const id = await createSong(writer, song("Mine", "secret line"));
-    await saveSong(writer, id, song("Mine", "new line"));
+    await saveNow(writer, id, song("Mine", "new line"));
     const [v] = await versionsFor(writer, id);
     expect((await getVersion(writer, id, v.id)).lyrics).toBe("secret line");
 
@@ -89,7 +95,7 @@ describeDb("Twang versions", () => {
   it("restoring keeps the current text as a version first, so nothing is lost", async () => {
     const { writer } = await people();
     const id = await createSong(writer, song("Old", "old words"));
-    await saveSong(writer, id, song("New", "new words")); // keeps "Old"
+    await saveNow(writer, id, song("New", "new words")); // keeps "Old"
     const [old] = await versionsFor(writer, id);
 
     // Straight away (inside 10 minutes): the restore still keeps "New" first.
@@ -129,7 +135,7 @@ describeDb("Twang versions", () => {
       [id, writer.id, MAX_VERSIONS],
     );
     // The oldest is v200 (200 hours ago), the newest v1.
-    await saveSong(writer, id, song("Many", "changed"));
+    await saveNow(writer, id, song("Many", "changed"));
     const list = await versionsFor(writer, id);
     expect(list).toHaveLength(MAX_VERSIONS);
     expect(list[0].title).toBe("Many");
@@ -140,7 +146,7 @@ describeDb("Twang versions", () => {
   it("an imported song's starting text becomes its first version; versions go with the song when it's deleted forever", async () => {
     const { writer } = await people();
     const { id } = await importSong(writer, { key: "424242", title: "From Master Writer", lyrics: "as it came in" });
-    await saveSong(writer, id, song("From Master Writer", "changed in Twang"));
+    await saveNow(writer, id, song("From Master Writer", "changed in Twang"));
     const list = await versionsFor(writer, id);
     expect(list.map((v) => v.title)).toEqual(["From Master Writer"]);
     expect((await getVersion(writer, id, list[0].id)).lyrics).toBe("as it came in");

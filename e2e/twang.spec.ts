@@ -513,3 +513,83 @@ test("a save that fails after you've moved on is kept and offered back; Written 
   await expect(page.getByRole("complementary", { name: "Words" })).toBeHidden();
   await context.close();
 });
+
+test("nothing is lost when you move on: an edit held back by another tab's change, a new song that couldn't be made, a song reopened mid-save", async ({ browser }) => {
+  const tag = randomUUID().slice(0, 4);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  const page = await context.newPage();
+  await signIn(page, OWNER);
+  const lyrics = page.getByRole("textbox", { name: "Lyrics" });
+  const songs = page.getByRole("region", { name: "Songs" });
+  const make = async (title: string, words: string) => {
+    await page.goto("/twang/new");
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await page.waitForURL(/\/twang\/[0-9a-f-]{36}/);
+    await lyrics.fill(words);
+    await expect(page.getByText("Saved ✓")).toBeVisible();
+    return new URL(page.url()).pathname;
+  };
+  const alpha = await make(`Alpha ${tag}`, "alpha one");
+  const beta = await make(`Beta ${tag}`, "beta one");
+  const open = async (name: string, path: string) => {
+    await songs.getByRole("link", { name: new RegExp(name) }).click();
+    await page.waitForURL(`**${path}`);
+  };
+
+  // 1. Another tab changes Alpha; this tab's edit is held back, then you open Beta.
+  await open(`Alpha ${tag}`, alpha);
+  const other = await context.newPage();
+  await other.goto(alpha);
+  await other.getByRole("textbox", { name: "Lyrics" }).fill("from the other tab");
+  await expect(other.getByText("Saved ✓")).toBeVisible();
+  await other.close();
+  await lyrics.fill("held back but kept");
+  await expect(page.getByText(/changed somewhere else/)).toBeVisible();
+  await open(`Beta ${tag}`, beta);
+  await expect(songs.getByText(new RegExp(`Your last change to “Alpha ${tag}” isn.t saved yet`))).toBeVisible();
+  await songs.getByRole("link", { name: "Open it and try again" }).click();
+  await page.waitForURL(`**${alpha}`);
+  await expect(lyrics).toHaveValue("held back but kept");
+  await expect(page.getByText(/changed somewhere else/)).toBeVisible();
+  await page.getByRole("button", { name: "Save this one instead" }).click();
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await page.reload();
+  await expect(lyrics).toHaveValue("held back but kept");
+
+  // 2. A new song that can't be made (no connection), then you open another song.
+  await page.route("**/twang/**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await songs.getByRole("link", { name: "New song" }).click();
+  await page.waitForURL("**/twang/new");
+  await page.getByRole("textbox", { name: "Title" }).fill(`Brand New ${tag}`);
+  await lyrics.fill("first lines of a new one");
+  await expect(page.getByText(/Not saved\. Check your connection/)).toBeVisible();
+  await open(`Beta ${tag}`, beta);
+  await expect(songs.getByText(new RegExp(`Your last change to “Brand New ${tag}” isn.t saved yet`))).toBeVisible();
+  await page.unroute("**/twang/**");
+  await songs.getByRole("link", { name: "Open it and try again" }).click();
+  await page.waitForURL(/\/twang\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Brand New ${tag}`);
+  await expect(lyrics).toHaveValue("first lines of a new one");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await expect(songs.getByText(/isn.t saved yet/)).toHaveCount(0);
+  await expect(songs.getByRole("link", { name: new RegExp(`Brand New ${tag}`) })).toHaveCount(1);
+
+  // 3. Saves are slow; edit Alpha, open Beta, and come straight back before the save lands.
+  await open(`Alpha ${tag}`, alpha);
+  await page.route("**/twang/**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await lyrics.fill("typed just before switching");
+  await open(`Beta ${tag}`, beta);
+  await open(`Alpha ${tag}`, alpha);
+  await expect(lyrics).toHaveValue("typed just before switching");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await lyrics.fill("typed just before switching\nand after");
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  await expect(page.getByText(/changed somewhere else/)).toHaveCount(0);
+  await page.unroute("**/twang/**");
+  await page.reload();
+  await expect(lyrics).toHaveValue("typed just before switching\nand after");
+  await context.close();
+});
