@@ -133,16 +133,21 @@ async function roomFor(actor: Actor) {
 
 /** A new song. Returns its id. */
 export async function createSong(actor: Actor, raw: unknown): Promise<string> {
+  return (await startSong(actor, raw)).id;
+}
+
+/** Makes a song and says when, so the page's next save can say which copy it started from. */
+export async function startSong(actor: Actor, raw: unknown): Promise<{ id: string; updatedAt: string }> {
   await requireApp(actor);
   const f = cleanFields(raw);
   await checkFolder(actor, f.folderId);
   await roomFor(actor);
-  const { rows } = await pool.query<{ id: string }>(
-    "insert into twang_songs (owner_id, folder_id, title, lyrics) values ($1, $2, $3, $4) returning id",
+  const { rows } = await pool.query<{ id: string; updated_at: Date }>(
+    "insert into twang_songs (owner_id, folder_id, title, lyrics) values ($1, $2, $3, $4) returning id, updated_at",
     [actor.id, f.folderId, f.title, f.lyrics],
   );
   await audit(pool, actor.id, "twang.song.create", `${APP}/song/${rows[0].id}`);
-  return rows[0].id;
+  return { id: rows[0].id, updatedAt: rows[0].updated_at.toISOString() };
 }
 
 export type ImportedSong = {
@@ -230,8 +235,11 @@ export async function saveSong(actor: Actor, id: string, raw: unknown, { base, f
     const was = rows[0];
     if (!was) throw new AccessDenied();
     if (was.trashed_at) throw new InputError("This song is in the Trash. Restore it to change it.");
-    // Milliseconds, as the page has them.
-    const newer = Number.isFinite(baseTime) && Math.floor(was.updated_at.getTime()) > baseTime;
+    // Milliseconds, as the page has them. A save that doesn't say which copy
+    // it started from is checked against the song as it was first made, so it
+    // can't overwrite a change made since without asking.
+    const since = Number.isFinite(baseTime) ? baseTime : Math.floor(was.created_at.getTime());
+    const newer = Math.floor(was.updated_at.getTime()) > since;
     if (newer && !force) throw new StaleCopy();
     await keepVersion(client, { id: was.id, ownerId: actor.id, savedAt: was.updated_at }, was, f, { now: newer });
     const { rows: done } = await client.query<{ updated_at: Date }>(

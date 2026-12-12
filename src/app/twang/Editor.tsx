@@ -7,7 +7,7 @@ import { MAX_TITLE, type Folder, type Song } from "@/lib/twang/song";
 import { Alert } from "@/components/ui/Alert";
 import { focus, washPill } from "@/components/ui/look";
 import { trashSongAction } from "./actions";
-import { useDesk } from "./Workspace";
+import { NEW_DRAFT, useDesk } from "./Workspace";
 import { Recordings } from "./Recordings";
 import type { Recording } from "@/lib/twang/recordings";
 import { Lyrics } from "./Lyrics";
@@ -90,25 +90,42 @@ export function Editor({
   // Counts confirmed saves, so an open Versions list can refresh.
   const [saves, setSaves] = useState(0);
   // This page's copy, unless the workspace has a newer one (the browser can
-  // show a kept copy of a page on Back) or a draft whose save failed.
+  // show a kept copy of a page on Back), this tab's own save of it is still
+  // under way, or there's a draft whose save failed (a new song's too).
   const [start] = useState(() => {
     const own = song ? { fields: { title: song.title, lyrics: song.lyrics, folderId: song.folderId }, updatedAt: song.updatedAt } : null;
-    const kept = song ? desk.copies[song.id] : undefined;
-    if (kept?.draft) return { fields: own!.fields, base: kept.updatedAt, draft: kept.fields };
-    if (kept?.updatedAt && own && kept.updatedAt > own.updatedAt) return { fields: kept.fields, base: kept.updatedAt, draft: null };
-    return { fields: own?.fields ?? { title: "", lyrics: "", folderId }, base: own?.updatedAt ?? null, draft: null };
+    const blank = { title: "", lyrics: "", folderId };
+    const newKey = params.get("draft")?.startsWith(NEW_DRAFT) ? params.get("draft")! : `${NEW_DRAFT}${crypto.randomUUID()}`;
+    if (!song) {
+      const kept = desk.copies[newKey];
+      return { fields: blank, base: null, draft: kept?.draft ? kept.fields : null, wait: null, newKey };
+    }
+    const going = desk.pending(song.id);
+    if (going) return { fields: going.fields, base: own!.updatedAt, draft: null, wait: going.done, newKey };
+    const kept = desk.copies[song.id];
+    if (kept?.draft) return { fields: own!.fields, base: kept.updatedAt, draft: kept.fields, wait: null, newKey };
+    if (kept?.updatedAt && kept.updatedAt > own!.updatedAt) return { fields: kept.fields, base: kept.updatedAt, draft: null, wait: null, newKey };
+    return { fields: own!.fields, base: own!.updatedAt, draft: null, wait: null, newKey };
   });
   const { id, fields, update, replace, keepMine, loadNewer, state, retry, flush } = useSongSaver(song?.id ?? null, start.fields, {
     base: start.base,
     draft: start.draft,
+    wait: start.wait,
+    newKey: start.newKey,
     onLost: desk.lost,
+    onLeave: desk.leave,
     onSaved: (savedId, f, updatedAt) => {
       desk.saved(savedId, f, updatedAt);
       setSaves((n) => n + 1);
     },
     // A new song gets its own address, unless Twang has already moved on.
+    // A kept draft it came from is done with.
     onCreated: (newId, onScreen) => {
-      if (onScreen) window.history.replaceState(null, "", `/twang/${newId}${window.location.search}`);
+      desk.forget(start.newKey);
+      if (!onScreen) return;
+      const q = new URLSearchParams(window.location.search);
+      q.delete("draft");
+      window.history.replaceState(null, "", `/twang/${newId}${q.size ? `?${q}` : ""}`);
     },
   });
   const isNew = !id && !hasWords(fields);

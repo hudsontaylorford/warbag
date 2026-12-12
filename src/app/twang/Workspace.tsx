@@ -8,14 +8,21 @@ import { choicePill, choicePillOn, focus, inkPill, sectionLabel, washPill } from
 import { Alert } from "@/components/ui/Alert";
 import { createFolderAction, lookupWordAction } from "./actions";
 import { Words, type WordsState } from "./Words";
+import type { Left } from "./useSongSaver";
 
 type Desk = {
   /** Looks a word up in the Words pane (and shows the pane on a phone). */
   lookUp: (word: string, line?: number | null) => void;
   /** A save the server confirmed, so the song's row shows it straight away. */
   saved: (id: string, fields: SongFields, updatedAt: string | null) => void;
-  /** A save that failed after its editor closed: kept here and offered back. */
+  /** A change that couldn't be saved after its editor closed: kept here and offered back. `id` can be a new song's draft key. */
   lost: (id: string, fields: SongFields, base: string | null, error: string) => void;
+  /** A song's editor closed while its save was under way. */
+  leave: (id: string, fields: SongFields, done: Promise<Left>) => void;
+  /** That save, if it's still under way: a song opened again waits for it. */
+  pending: (id: string) => { fields: SongFields; done: Promise<Left> } | undefined;
+  /** Drops a kept draft (a new song's, once it's made). */
+  forget: (id: string) => void;
   /**
    * The newest copy of a song this page has (what the server last confirmed,
    * or a draft whose save failed). A song page the browser kept (Back) can
@@ -27,6 +34,9 @@ type Desk = {
   /** A song's recordings changed (added or deleted). */
   recordings: (id: string, n: number) => void;
 };
+
+/** Kept drafts of songs not made yet have keys that start with this. */
+export const NEW_DRAFT = "new-";
 
 export type Copy = { fields: SongFields; updatedAt: string | null; draft?: { error: string } };
 
@@ -114,6 +124,22 @@ export function Workspace({
   const lost = useCallback((id: string, f: SongFields, base: string | null, error: string) => {
     setCopies((all) => ({ ...all, [id]: { fields: f, updatedAt: base, draft: { error } } }));
   }, []);
+  const forget = useCallback((id: string) => {
+    setCopies((all) => {
+      const { [id]: gone, ...rest } = all;
+      return gone ? rest : all;
+    });
+  }, []);
+  // Saves still under way from editors that have closed, by song.
+  const inflight = useRef(new Map<string, { fields: SongFields; done: Promise<Left> }>());
+  const leave = useCallback((id: string, f: SongFields, done: Promise<Left>) => {
+    const entry = { fields: f, done };
+    inflight.current.set(id, entry);
+    void done.finally(() => {
+      if (inflight.current.get(id) === entry) inflight.current.delete(id);
+    });
+  }, []);
+  const pending = useCallback((id: string) => inflight.current.get(id), []);
   const written = useCallback((ids: string[], w: Written) => ids.forEach((id) => patch(id, { written: w })), [patch]);
   const recordings = useCallback((id: string, n: number) => patch(id, { recordings: n }), [patch]);
 
@@ -151,8 +177,8 @@ export function Workspace({
     setWords(r.help ? { kind: "done", help: r.help, line } : { kind: "error", word: w, line, error: r.error ?? "Couldn't look that word up. Try again." });
   }, [setQuery]);
   const desk = useMemo(
-    () => ({ lookUp: (w: string, line?: number | null) => void lookUp(w, line), saved, lost, copies, written, recordings }),
-    [lookUp, saved, lost, copies, written, recordings],
+    () => ({ lookUp: (w: string, line?: number | null) => void lookUp(w, line), saved, lost, leave, pending, forget, copies, written, recordings }),
+    [lookUp, saved, lost, leave, pending, forget, copies, written, recordings],
   );
 
   const current = folderId ? folders.find((f) => f.id === folderId) : null;
@@ -189,7 +215,7 @@ export function Workspace({
             if (open === "new") setFresh((n) => n + 1);
           }}
           lost={Object.entries(copies)
-            .filter(([id, c]) => c.draft && id !== open)
+            .filter(([id, c]) => c.draft && id !== open && !(open === "new" && params.get("draft") === id))
             .map(([id, c]) => ({ id, title: c.fields.title }))}
           sort={sort}
           audioOnly={audioOnly}
@@ -197,7 +223,8 @@ export function Workspace({
           query={linkQuery}
         />
         <main className={`${view === "list" ? "hidden" : ""} ${view === "page" ? "lg:col-span-2" : ""} min-w-0 px-4 py-5 lg:relative lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
-          <Fragment key={fresh}>{children}</Fragment>
+          {/* A new song's kept draft opens on a fresh page too. */}
+          <Fragment key={`${fresh}:${params.get("draft") ?? ""}`}>{children}</Fragment>
         </main>
         <aside
           ref={wordsPane}
@@ -396,6 +423,13 @@ function SongsPane({
     const out = p.toString();
     router.replace(`${pathname}${out ? `?${out}` : ""}`, { scroll: false });
   };
+  // A kept draft of a song not made yet opens as a new song with that draft.
+  const lostHref = (id: string) => {
+    if (!id.startsWith(NEW_DRAFT)) return `/twang/${id}${q}`;
+    const p = new URLSearchParams(q);
+    p.set("draft", id);
+    return `/twang/new?${p}`;
+  };
   const Title = view === "list" ? "h1" : "h2";
   return (
     <section
@@ -420,7 +454,7 @@ function SongsPane({
           <Alert>
             Your last change to &ldquo;{songName(l.title)}&rdquo; isn&apos;t saved yet. It&apos;s kept on this page.
           </Alert>
-          <Link href={`/twang/${l.id}${q}`} className="min-h-11 content-center text-[15px] text-accent underline underline-offset-4">
+          <Link href={lostHref(l.id)} className="min-h-11 content-center text-[15px] text-accent underline underline-offset-4">
             Open it and try again
           </Link>
         </div>

@@ -20,6 +20,7 @@ import {
   setWritten,
   songsFor,
   StaleCopy,
+  startSong,
   trashCount,
   trashFor,
   trashSong,
@@ -28,6 +29,12 @@ import { lookupWord } from "@/lib/twang/words";
 import { versionsFor } from "@/lib/twang/versions";
 
 const song = (title: string, lyrics = "", folderId: string | null = null) => ({ title, lyrics, folderId });
+
+/** Saves from the copy the server has now, as an open page would. */
+const saveNow = async (who: Parameters<typeof saveSong>[0], id: string, f: Parameters<typeof saveSong>[2]) => {
+  const { rows } = await admin.query<{ updated_at: Date }>("select updated_at from twang_songs where id = $1", [id]);
+  return saveSong(who, id, f, { base: rows[0]?.updated_at.toISOString() ?? null });
+};
 
 describeDb("Twang", () => {
   afterAll(async () => {
@@ -61,7 +68,7 @@ describeDb("Twang", () => {
     const { writer } = await people();
     const a = await createSong(writer, song("Dusty Road", "[Verse]\nDown the dusty road\n"));
     const b = await createSong(writer, song("", "only lyrics"));
-    await saveSong(writer, a, song("Dusty Road", "[Verse]\nDown the long road\n"));
+    await saveNow(writer, a, song("Dusty Road", "[Verse]\nDown the long road\n"));
     const list = await songsFor(writer);
     expect(list.map((s) => s.id)).toEqual([a, b]);
     expect(list[0].firstLine).toBe("Down the long road");
@@ -87,7 +94,7 @@ describeDb("Twang", () => {
     const folder = await createFolder(writer, "Demos");
     for (const who of [other, hudson]) {
       await expect(getSong(who, id)).rejects.toBeInstanceOf(AccessDenied);
-      await expect(saveSong(who, id, song("Taken"))).rejects.toBeInstanceOf(AccessDenied);
+      await expect(saveNow(who, id, song("Taken"))).rejects.toBeInstanceOf(AccessDenied);
       await expect(trashSong(who, id)).rejects.toBeInstanceOf(AccessDenied);
       await expect(restoreSong(who, id)).rejects.toBeInstanceOf(AccessDenied);
       await expect(deleteSongForever(who, id)).rejects.toBeInstanceOf(AccessDenied);
@@ -111,9 +118,26 @@ describeDb("Twang", () => {
     await expect(createSong(writer, song("Sneaky", "", theirs))).rejects.toBeInstanceOf(InputError);
     const id = await createSong(writer, song("Mine"));
     // Someone else's folder (or one deleted elsewhere) reads as no folder: the save goes through, in no folder.
-    expect((await saveSong(writer, id, song("Mine", "", theirs))).folderId).toBeNull();
+    expect((await saveNow(writer, id, song("Mine", "", theirs))).folderId).toBeNull();
     expect((await getSong(writer, id)).folderId).toBeNull();
     expect((await songsFor(other, theirs))).toEqual([]);
+  });
+
+  it("checks the first save after making a song like any other, so a change made elsewhere in between isn't overwritten", async () => {
+    const { writer } = await people();
+    const made = await startSong(writer, song("Fresh", "typed on the laptop"));
+    expect((await getSong(writer, made.id)).updatedAt).toBe(made.updatedAt);
+    // The phone opens it and changes it within the same 10 minutes.
+    await saveSong(writer, made.id, song("Fresh", "changed on the phone"), { base: made.updatedAt });
+    // The laptop's next save, from the copy it made: asked, not overwritten.
+    await expect(saveSong(writer, made.id, song("Fresh", "laptop again"), { base: made.updatedAt })).rejects.toBeInstanceOf(StaleCopy);
+    // A save that doesn't say which copy it's from is checked against when the song was made.
+    await expect(saveSong(writer, made.id, song("Fresh", "no base"))).rejects.toBeInstanceOf(StaleCopy);
+    expect((await getSong(writer, made.id)).lyrics).toBe("changed on the phone");
+    // Untouched since it was made: a save with no copy time goes through.
+    const other = await startSong(writer, song("Untouched"));
+    await saveSong(writer, other.id, song("Untouched", "first words"));
+    expect((await getSong(writer, other.id)).lyrics).toBe("first words");
   });
 
   it("refuses a save from an older copy of the song, unless asked to keep it, and loses nothing either way", async () => {
@@ -124,10 +148,12 @@ describeDb("Twang", () => {
     // Tab B still has the copy from before A's save.
     await expect(saveSong(writer, id, song("Two Tabs", "from tab B"), { base: loaded })).rejects.toBeInstanceOf(StaleCopy);
     expect((await getSong(writer, id)).lyrics).toBe("from tab A");
-    // Saving from the newest copy is fine, and so is a save with no copy time (older pages).
+    // Saving from the newest copy is fine. A save that doesn't say which copy it
+    // started from counts as starting from the song as first made, so it's refused now.
     const a2 = await saveSong(writer, id, song("Two Tabs", "from tab A again"), { base: a.updatedAt });
     expect(Date.parse(a2.updatedAt)).toBeGreaterThanOrEqual(Date.parse(a.updatedAt));
-    await saveSong(writer, id, song("Two Tabs", "no base"));
+    await expect(saveSong(writer, id, song("Two Tabs", "no base"))).rejects.toBeInstanceOf(StaleCopy);
+    await saveSong(writer, id, song("Two Tabs", "no base"), { base: a2.updatedAt });
     // "Save this one instead": B's text wins, and A's newer text is kept as a version.
     await saveSong(writer, id, song("Two Tabs", "from tab B"), { base: loaded, force: true });
     expect((await getSong(writer, id)).lyrics).toBe("from tab B");
@@ -141,7 +167,7 @@ describeDb("Twang", () => {
     const id = await createSong(writer, song("Filed", "words", folder));
     await deleteFolder(writer, folder);
     // The page still has the old folder id.
-    const saved = await saveSong(writer, id, song("Filed", "more words", folder));
+    const saved = await saveNow(writer, id, song("Filed", "more words", folder));
     expect(saved.folderId).toBeNull();
     expect(await getSong(writer, id)).toMatchObject({ lyrics: "more words", folderId: null });
   });
@@ -162,7 +188,7 @@ describeDb("Twang", () => {
     expect(await songsFor(writer)).toEqual([]);
     expect((await trashFor(writer)).map((s) => s.id)).toEqual([id]);
     expect(await trashCount(writer)).toBe(1);
-    await expect(saveSong(writer, id, song("Edited"))).rejects.toBeInstanceOf(InputError);
+    await expect(saveNow(writer, id, song("Edited"))).rejects.toBeInstanceOf(InputError);
     // A year in the Trash and it's still there.
     await admin.query("update twang_songs set trashed_at = now() - interval '400 days' where id = $1", [id]);
     expect((await trashFor(writer)).map((s) => s.id)).toEqual([id]);
@@ -266,7 +292,7 @@ describeDb("Twang", () => {
     expect(await getSong(writer, first.id)).toMatchObject({ title: "Gravel Road", lyrics: "[Verse]\nDown the gravel road", folderId: null });
 
     // Edited in Twang, then imported again: skipped, the edit stays.
-    await saveSong(writer, first.id, song("Gravel Road (new)", "edited"));
+    await saveNow(writer, first.id, song("Gravel Road (new)", "edited"));
     const again = await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "old" });
     expect(again).toMatchObject({ id: first.id, created: false, inTrash: false });
     expect((await getSong(writer, first.id)).lyrics).toBe("edited");
