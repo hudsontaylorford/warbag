@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-12 · Twang imports go into their own folder; Apple Notes by Shortcut (Hudson)
+
+Hudson, in the Twang chat: "Probably should have imports go to an import folder" and "really like the apple shortcut idea i say we start on it". Imports now go into a folder made once and reused ("Master Writer", the zip's name, or "Imported"), replacing the 2026-12-09 rule that imported songs have no folder. Apple Notes comes in through an Apple Shortcut that saves song notes as dated text files; a dated file name sets the written month and year (PR 223).
+
 ## 2026-12-12 · Scheduled jobs run from GitHub Actions; warbag email is done (Hudson)
 
 Hudson (multiple choice): CLAUDE.md now says scheduled jobs run from GitHub Actions calling a `CRON_SECRET`-protected route (as Jot reminders already do), replacing "Vercel Cron for daily jobs". ROADMAP's "Later: email on warbag.rodeo" meant sending from warbag.rodeo, live since PR 151, so it's removed.
