@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Alert } from "@/components/ui/Alert";
@@ -59,7 +60,16 @@ const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "sh
 
 /** Room Tuner for one setup: play, record, upload, read the fix, keep presets. */
 export function Tuner({ initial, links, siteUrl }: { initial: LoadedSetup; links: { id: string; token: string }[]; siteUrl: string }) {
-  const { setup: s, update, state, retry, keepMine, loadNewer } = useSaver(initial);
+  const { setup: s, update, state, retry, keepMine, loadNewer, flush } = useSaver(initial);
+  const router = useRouter();
+
+  /** Links inside Room Tuner finish saving first, so the next page loads this setup as it is now. If the save fails, stay: the error is on this page. */
+  async function leave(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    // A new tab or window: let the browser do it.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (await flush()) router.push(href);
+  }
   const [roundId, setRoundId] = useState<string | null>(null);
   const [during, setDuring] = useState<number[]>(() => initial.currentEq.slice());
   const [vol, setVol] = useState(initial.lastLevel.vol);
@@ -182,7 +192,7 @@ export function Tuner({ initial, links, siteUrl }: { initial: LoadedSetup; links
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <Link href="/roomtune" className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline">
+        <Link href="/roomtune" onClick={(e) => leave(e, "/roomtune")} className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline">
           ‹ Setups
         </Link>
         <h1 className="title break-words">{s.name}</h1>
@@ -525,6 +535,7 @@ export function Tuner({ initial, links, siteUrl }: { initial: LoadedSetup; links
             </p>
             <Link
               href={`/roomtune/${s.id}/bands`}
+              onClick={(e) => leave(e, `/roomtune/${s.id}/bands`)}
               className="inline-flex min-h-11 w-fit items-center text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
             >
               Edit EQ layout

@@ -147,3 +147,33 @@ test("two tabs: an older copy isn't saved over a newer one until you choose", as
   await expect(page.getByLabel("Phone height (in)")).toHaveValue("");
   await expect(page.getByText("Saved to your account ✓")).toBeVisible();
 });
+
+test("going straight to the EQ layout saves the change first, and the layout saves without a prompt", async ({ page }) => {
+  const name = `Quick ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await newSetup(page, name);
+
+  await page.locator("summary", { hasText: "Manage" }).click();
+  // Type and leave at once, well inside the save's 700 ms wait.
+  await page.getByLabel("What the phone sits on").fill("bookshelf");
+  await page.getByRole("link", { name: "Edit EQ layout" }).click();
+  await expect(page).toHaveURL(/\/bands$/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/This setup was changed somewhere else/)).toHaveCount(0);
+  await expect(page.getByLabel("What the phone sits on")).toHaveValue("bookshelf");
+  await page.reload();
+  await expect(page.getByLabel("What the phone sits on")).toHaveValue("bookshelf");
+});
+
+test("a view link's preview image isn't cached for long", async ({ page, request }) => {
+  const name = `Preview ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await newSetup(page, name);
+  await page.locator("summary", { hasText: "Manage" }).click();
+  await page.getByRole("button", { name: "Make a view link" }).click();
+  const url = await page.getByLabel("View link").inputValue();
+  const res = await request.get(`${new URL(url).pathname}/og`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["cache-control"]).toBe("private, no-store");
+});
