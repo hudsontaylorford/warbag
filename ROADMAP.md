@@ -43,4 +43,4 @@ External links in the launcher from day one: **Chirk** (chirk.fyi) and **Crewmax
 - **Passkeys:** Face ID / Touch ID sign-in alongside email codes; no passwords (Better Auth passkey plugin).
 - **Assistant access** (Instinct, agent browsers): today an agent can have its own non-admin account and be a trip's co-organizer (Hudson, 2026-11-23); the account is marked **Assistant account** and can't be made admin (PR 201). Later: a dedicated assistant identity with revocable tokens and an audit trail, so it needn't sign in by email code on every run (an agent's browser starts from a fresh profile each run). For read-only review, a Mosey trip link (`/m/…`) needs no sign-in.
 
-Later: email on warbag.rodeo (hosted provider, not self-hosted), Chirk integration.
+Later: Chirk integration. (Email from warbag.rodeo is live since PR 151.)

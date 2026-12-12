@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-12 · Scheduled jobs run from GitHub Actions; warbag email is done (Hudson)
+
+Hudson (multiple choice): CLAUDE.md now says scheduled jobs run from GitHub Actions calling a `CRON_SECRET`-protected route (as Jot reminders already do), replacing "Vercel Cron for daily jobs". ROADMAP's "Later: email on warbag.rodeo" meant sending from warbag.rodeo, live since PR 151, so it's removed.
+
 ## 2026-12-12 · Fixes from the overnight audit (Hudson)
 
 Hudson approved all four fix batches (multiple choice). Decisions inside them:
