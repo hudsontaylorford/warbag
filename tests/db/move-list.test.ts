@@ -89,6 +89,16 @@ describeDb("moving a list to someone else (admins)", () => {
     expect(row.rows[0].former_recipient_ids).toEqual([mom.id]);
   });
 
+  it("moves a list to a kid whose parents have no account yet: the admin keeps it", async () => {
+    const list = await startMyGroupList(aunt, groupId, year);
+    const kid = await addKid(hudson, groupId, "Juniper Moveplace", { underParent: "Cousin Placeholder" });
+    expect((await moveTargets(hudson, list)).targets.map((t) => t.value)).toContain(`kid:${kid}`);
+    expect(await moveList(hudson, list, `kid:${kid}`)).toEqual({ name: "Juniper Moveplace" });
+    const row = await admin.query("select owner_id from gyfte_lists where id = $1", [list]);
+    expect(row.rows[0].owner_id).toBe(hudson.id);
+    expect(await kidsOfList(list)).toEqual([kid]);
+  });
+
   it("is for admins in the family only, and only for people in it", async () => {
     const list = await startMyGroupList(mom, groupId, year);
     await expect(moveList(aunt, list, `user:${aunt.id}`)).rejects.toBeInstanceOf(AccessDenied);

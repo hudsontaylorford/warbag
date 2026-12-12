@@ -522,7 +522,14 @@ export async function setAssistant(actor: Actor, userId: string, on: boolean): P
     const person = await roleTarget(pool, userId);
     if (person.isAdmin) throw new InputError("Remove their admin access first. An assistant can't be an admin.");
   }
-  const { rowCount } = await pool.query(`update "user" set "isAssistant" = $2, "updatedAt" = now() where id = $1 and "isAssistant" <> $2`, [userId, on]);
+  // "not isAdmin" in the update itself, so a parallel "Make admin" can't leave them both.
+  const { rowCount } = await pool.query(
+    `update "user" set "isAssistant" = $2, "updatedAt" = now() where id = $1 and "isAssistant" <> $2 and not ($2 and "isAdmin")`,
+    [userId, on],
+  );
+  if (!rowCount && on && (await roleTarget(pool, userId)).isAdmin) {
+    throw new InputError("Remove their admin access first. An assistant can't be an admin.");
+  }
   if (rowCount) await audit(pool, actor.id, on ? "person.assistant.on" : "person.assistant.off", `user/${userId}`);
 }
 

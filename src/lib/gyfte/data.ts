@@ -725,14 +725,33 @@ export function receivedAllowed(occasionDate: string, day = today()): boolean {
 }
 
 /**
+ * The day on the person's own phone (sent with the form), so "I received
+ * this" opens at their midnight, not UTC's. Taken only when it's a real date
+ * within a day of UTC's (every time zone is); otherwise UTC's day.
+ */
+export function localToday(sent?: string | null, now = new Date()): string {
+  const utc = isoDay(now);
+  if (!sent || !/^\d{4}-\d{2}-\d{2}$/.test(sent)) return utc;
+  const t = Date.parse(`${sent}T00:00:00Z`);
+  if (Number.isNaN(t) || isoDay(new Date(t)) !== sent) return utc;
+  return Math.abs(t - Date.parse(`${utc}T00:00:00Z`)) <= 86_400_000 ? sent : utc;
+}
+
+/**
  * "I received this": received gifts move into the Received tray and stay as
  * history. Records who marked it and when (shown to the list's managers),
  * and audits both ways. Refused before the list's day; undo always works.
  */
-export async function setReceived(actor: Actor, itemId: string, received: boolean, opts: EditOpts = {}): Promise<void> {
+export async function setReceived(
+  actor: Actor,
+  itemId: string,
+  received: boolean,
+  opts: EditOpts = {},
+  localDay?: string | null,
+): Promise<void> {
   const { list } = await itemWithRole(actor, itemId, "manage");
   assertEditable(list, opts);
-  if (received && !receivedAllowed(list.occasion_date)) {
+  if (received && !receivedAllowed(list.occasion_date, localToday(localDay))) {
     throw new InputError("Gifts can be marked received from the day itself.");
   }
   await pool.query(

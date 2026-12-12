@@ -79,7 +79,7 @@ export async function setStarredAction(_: FormState, form: FormData): Promise<Fo
 }
 
 export async function setReceivedAction(_: FormState, form: FormData): Promise<FormState> {
-  return runAction((actor) => setReceived(actor, text(form, "id"), text(form, "received") === "true", hist(form)));
+  return runAction((actor) => setReceived(actor, text(form, "id"), text(form, "received") === "true", hist(form), text(form, "today")));
 }
 
 export async function deleteItemAction(_: FormState, form: FormData): Promise<FormState> {

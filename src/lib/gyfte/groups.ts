@@ -668,14 +668,6 @@ export async function emailMeSignIn(actor: Actor, groupId: string, headers: Head
   const { rows } = await pool.query<{ email: string }>(`select email from "user" where id = $1`, [actor.id]);
   const email = rows[0]?.email;
   if (!email || email.endsWith(`@${SAMPLE_EMAIL_DOMAIN}`)) throw new AccessDenied();
-  const { rows: recent } = await pool.query<{ mine: number; all: number }>(
-    `select count(*) filter (where user_id = $1)::int as mine, count(*)::int as all
-     from sign_in_link_sends where group_id = $2 and sent_at > now() - make_interval(mins => $3)`,
-    [actor.id, group.id, THIS_IS_ME_LIMIT.minutes],
-  );
-  if (recent[0].mine >= THIS_IS_ME_LIMIT.perPerson || recent[0].all >= THIS_IS_ME_LIMIT.perGroup) {
-    throw new InputError("A sign-in link was just sent. Check your email, or try again in 15 minutes.");
-  }
   await emailSignInLink(group, actor.id, email, headers);
 }
 
@@ -700,22 +692,36 @@ export async function sendThisIsMe(
   const person = rows[0];
   if (!person || person.email.endsWith(`@${SAMPLE_EMAIL_DOMAIN}`)) throw new InputError("That person isn't in this group.");
 
-  const { rows: recent } = await pool.query<{ mine: number; all: number }>(
-    `select count(*) filter (where user_id = $1)::int as mine, count(*)::int as all
-     from sign_in_link_sends where group_id = $2 and sent_at > now() - make_interval(mins => $3)`,
-    [userId, group.id, THIS_IS_ME_LIMIT.minutes],
-  );
-  if (recent[0].mine >= THIS_IS_ME_LIMIT.perPerson || recent[0].all >= THIS_IS_ME_LIMIT.perGroup) {
-    throw new InputError("A sign-in link was just sent. Check your email, or try again in 15 minutes.");
-  }
-
   await emailSignInLink(group, userId, person.email, headers, fromListId);
   return { name: displayName(person.name, person.email) };
 }
 
-/** Sends a family's one-tap sign-in link and records it (it counts toward This is me's limits). */
+/**
+ * Sends a family's one-tap sign-in link and records it (it counts toward
+ * This is me's limits). The count and the record happen under a lock on the
+ * person, so parallel taps can't get past the limit.
+ */
 async function emailSignInLink(group: { id: string; name: string }, userId: string, email: string, headers: Headers, fromListId?: string) {
-  await pool.query("insert into sign_in_link_sends (user_id, group_id) values ($1, $2)", [userId, group.id]);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [`gyfte-sign-in-link:${userId}`]);
+    const { rows: recent } = await client.query<{ mine: number; all: number }>(
+      `select count(*) filter (where user_id = $1)::int as mine, count(*)::int as all
+       from sign_in_link_sends where group_id = $2 and sent_at > now() - make_interval(mins => $3)`,
+      [userId, group.id, THIS_IS_ME_LIMIT.minutes],
+    );
+    if (recent[0].mine >= THIS_IS_ME_LIMIT.perPerson || recent[0].all >= THIS_IS_ME_LIMIT.perGroup) {
+      throw new InputError("A sign-in link was just sent. Check your email, or try again in 15 minutes.");
+    }
+    await client.query("insert into sign_in_link_sends (user_id, group_id) values ($1, $2)", [userId, group.id]);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
   await auth.api.signInMagicLink({
     body: { email, callbackURL: await returnPath(group.id, fromListId), metadata: { group: group.name } },
     headers,

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { InputError } from "@/lib/errors";
 import { sendThisIsMe } from "@/lib/gyfte/groups";
 import { enterByPersonalLink } from "@/lib/gyfte/personal-links";
-import { currentUser } from "@/lib/session";
+import { currentActor } from "@/lib/session";
 import { requestToJoin } from "@/lib/gyfte/join";
 import type { FormState } from "@/components/ui/form-state";
 
@@ -53,8 +53,8 @@ export async function askToJoinAction(_: FormState, form: FormData): Promise<For
 export async function openPersonalLinkAction(_: FormState, form: FormData): Promise<FormState> {
   let path: string | null = null;
   try {
-    const me = await currentUser({ allow: "gyfte" });
-    path = await enterByPersonalLink(String(form.get("token") ?? ""), await headers(), me?.id ?? null);
+    const me = await currentActor({ allow: "gyfte" });
+    path = await enterByPersonalLink(String(form.get("token") ?? ""), await headers(), me);
   } catch (err) {
     console.error("personal link failed", err);
     return { error: "Couldn't open your lists. Try again in a minute." };
