@@ -10,16 +10,29 @@ export const hasWords = (f: SongFields) => Boolean(f.title.trim() || f.lyrics.tr
 /** `stale`: the song changed somewhere else since this page loaded; nothing was saved. */
 export type SaveState = { kind: "saved" | "saving" | "unsaved" | "error"; error?: string; stale?: boolean };
 
+/** How a save that was still under way when the editor closed ended. */
+export type Left = { updatedAt: string } | { failed: true; base: string | null };
+
 type Options = {
   /** When the song last changed as this page knows it (null for a new song). */
   base?: string | null;
   /** Start with these changes waiting to be saved (a draft whose save failed earlier). */
   draft?: SongFields | null;
+  /** This tab's own save of the song, still under way when it was reopened: wait for it first. */
+  wait?: Promise<Left> | null;
+  /** What a new song's draft is kept under if it's lost before the song is made. */
+  newKey?: string;
   onCreated?: (id: string, onScreen: boolean) => void;
   /** The server confirmed this text, changed at `updatedAt`. */
   onSaved?: (id: string, fields: SongFields, updatedAt: string | null) => void;
-  /** A save failed after the editor had closed: the workspace keeps the draft and says so. */
+  /**
+   * A change couldn't be saved after the editor had closed (it failed, or the
+   * song had changed somewhere else): the workspace keeps the draft and says so.
+   * `id` is the song's, or `newKey` for a song not made yet.
+   */
   onLost?: (id: string, fields: SongFields, base: string | null, error: string) => void;
+  /** The editor closed while a save was under way (or about to start): `done` says how it ended. */
+  onLeave?: (id: string, fields: SongFields, done: Promise<Left>) => void;
 };
 
 /**
@@ -31,23 +44,29 @@ type Options = {
  * from, so an old copy (another tab, or a page the browser kept) can't
  * overwrite newer writing without asking.
  */
-export function useSongSaver(initialId: string | null, initial: SongFields, { base = null, draft = null, onCreated, onSaved, onLost }: Options = {}) {
+export function useSongSaver(
+  initialId: string | null,
+  initial: SongFields,
+  { base = null, draft = null, wait = null, newKey, onCreated, onSaved, onLost, onLeave }: Options = {},
+) {
   const [fields, setFields] = useState(draft ?? initial);
   const [id, setId] = useState(initialId);
-  const [state, setState] = useState<SaveState>(draft ? { kind: "unsaved" } : { kind: "saved" });
+  const [state, setState] = useState<SaveState>(wait ? { kind: "saving" } : draft ? { kind: "unsaved" } : { kind: "saved" });
   const latest = useRef(draft ?? initial);
   const idRef = useRef(initialId);
   const baseRef = useRef(base);
+  const waiting = useRef(wait);
   const dirty = useRef(Boolean(draft));
   const busy = useRef(false);
   const force = useRef(false);
   // Set when the server said the song changed elsewhere: nothing more is sent until the person chooses.
   const stale = useRef(false);
+  const lastError = useRef("");
   const timer = useRef<number | undefined>(undefined);
-  const handlers = useRef({ onCreated, onSaved, onLost });
+  const handlers = useRef({ onCreated, onSaved, onLost, onLeave, newKey });
   const onScreen = useRef(true);
   useEffect(() => {
-    handlers.current = { onCreated, onSaved, onLost };
+    handlers.current = { onCreated, onSaved, onLost, onLeave, newKey };
   });
   useEffect(() => {
     onScreen.current = true;
@@ -58,11 +77,28 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { ba
 
   const running = useRef<Promise<boolean> | null>(null);
 
+  /** Hands what isn't saved to the workspace, which keeps it and offers it back. */
+  const lose = useCallback((error: string) => {
+    const key = idRef.current ?? (hasWords(latest.current) ? handlers.current.newKey : undefined);
+    if (key) handlers.current.onLost?.(key, latest.current, baseRef.current, error);
+  }, []);
+
   /** Sends what's waiting. True once the server has everything; a save already under way is joined. */
   const flush = useCallback((): Promise<boolean> => {
     async function send(): Promise<boolean> {
-      if (stale.current && !force.current) return false;
       busy.current = true;
+      // Reopened while this tab was still saving the song: start from how that ended.
+      const w = waiting.current;
+      if (w) {
+        const r = await w;
+        waiting.current = null;
+        baseRef.current = "updatedAt" in r ? r.updatedAt : r.base;
+        if ("failed" in r) dirty.current = true;
+      }
+      if (stale.current && !force.current) {
+        busy.current = false;
+        return false;
+      }
       while (dirty.current) {
         // A new song waits for its first words.
         if (!idRef.current && !hasWords(latest.current)) break;
@@ -94,6 +130,9 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { ba
             if (r.id) {
               idRef.current = r.id;
               setId(r.id);
+              // The next save says it started from this copy, like any other.
+              updatedAt = r.updatedAt ?? null;
+              baseRef.current = updatedAt;
               // The song gets its address, so reloading or going back finds it
               // (unless Twang has already moved on to another song).
               if (handlers.current.onCreated) handlers.current.onCreated(r.id, onScreen.current);
@@ -106,9 +145,10 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { ba
         if (error) {
           dirty.current = true;
           busy.current = false;
+          lastError.current = error;
           setState({ kind: "error", error, stale: held });
           // Closed already (another song was opened): hand the draft to the workspace so it isn't lost.
-          if (!onScreen.current && idRef.current) handlers.current.onLost?.(idRef.current, latest.current, baseRef.current, error);
+          if (!onScreen.current) lose(error);
           return false;
         }
         if (idRef.current) handlers.current.onSaved?.(idRef.current, { ...sent, folderId: latest.current.folderId }, updatedAt);
@@ -124,7 +164,7 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { ba
     });
     running.current = p;
     return p;
-  }, []);
+  }, [lose]);
 
   const update = useCallback(
     (change: Partial<SongFields>, now = false) => {
@@ -142,17 +182,26 @@ export function useSongSaver(initialId: string | null, initial: SongFields, { ba
   );
 
   // A draft whose save failed earlier: try it again as soon as the song opens.
+  // Or this tab's own save, still under way: wait for it.
   useEffect(() => {
-    if (dirty.current) void flush();
+    if (dirty.current || waiting.current) void flush();
   }, [flush]);
 
   // Switching songs inside Twang unmounts the editor without leaving the
-  // page: send what's waiting. The save carries on after the switch.
+  // page: send what's waiting. The save carries on after the switch; if the
+  // song is opened again before it ends, that editor waits for it.
   useEffect(
     () => () => {
-      if (dirty.current) void flush();
+      // Held because the song changed somewhere else: nothing will be sent, so keep the draft.
+      if (stale.current && !force.current) {
+        if (dirty.current) lose(lastError.current);
+        return;
+      }
+      if (!dirty.current && !running.current) return;
+      const done = flush().then((ok): Left => (ok && baseRef.current ? { updatedAt: baseRef.current } : { failed: true, base: baseRef.current }));
+      if (idRef.current) handlers.current.onLeave?.(idRef.current, latest.current, done);
     },
-    [flush],
+    [flush, lose],
   );
 
   // Don't lose an edit when leaving the page.

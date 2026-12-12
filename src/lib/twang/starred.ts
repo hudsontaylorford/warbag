@@ -20,8 +20,12 @@ export async function setStarred(actor: Actor, raw: unknown, on: boolean): Promi
   if (!(await canUseTwang(actor))) throw new AccessDenied();
   const word = cleanWord(raw);
   if (on) {
-    const { rows } = await pool.query<{ n: number }>("select count(*)::int as n from twang_starred_words where owner_id = $1", [actor.id]);
-    if (rows[0].n >= MAX_STARRED) throw new InputError(`You can star up to ${MAX_STARRED.toLocaleString("en-US")} words. Unstar some first.`);
+    const { rows } = await pool.query<{ n: number; has: boolean }>(
+      "select count(*)::int as n, coalesce(bool_or(word = $2), false) as has from twang_starred_words where owner_id = $1",
+      [actor.id, word],
+    );
+    // Starring a word that's already starred changes nothing, even at the limit.
+    if (!rows[0].has && rows[0].n >= MAX_STARRED) throw new InputError(`You can star up to ${MAX_STARRED.toLocaleString("en-US")} words. Unstar some first.`);
     await pool.query("insert into twang_starred_words (owner_id, word) values ($1, $2) on conflict do nothing", [actor.id, word]);
   } else {
     await pool.query("delete from twang_starred_words where owner_id = $1 and word = $2", [actor.id, word]);

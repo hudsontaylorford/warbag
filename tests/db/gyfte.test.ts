@@ -14,6 +14,7 @@ import {
   listsFor,
   reuseSources,
   setReceived,
+  localToday,
   setStarred,
   suggestedDate,
   updateItem,
@@ -117,6 +118,24 @@ describeDb("gyfte lists and items", () => {
     const gift = await addItem(molly, id, "Scarf");
     expect((await getList(molly, id)).canMarkReceived).toBe(false);
     await expect(setReceived(molly, gift, true)).rejects.toBeInstanceOf(InputError);
+
+    // The phone's own date counts when it's within a day of UTC's (US evenings, Asia mornings).
+    const utc = new Date().toISOString().slice(0, 10);
+    const shift = (n: number) => new Date(Date.parse(`${utc}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    expect(localToday(shift(-1))).toBe(shift(-1));
+    expect(localToday(shift(1))).toBe(shift(1));
+    expect(localToday(shift(2))).toBe(utc);
+    expect(localToday("2026-02-30")).toBe(utc);
+    expect(localToday("yesterday")).toBe(utc);
+    await admin.query("update gyfte_lists set occasion_date = $2 where id = $1", [id, shift(1)]);
+    // Tomorrow in UTC, but today on a phone ahead of UTC: allowed there, refused on a phone behind.
+    const gloves = await addItem(molly, id, "Gloves");
+    await expect(setReceived(molly, gloves, true, {}, utc)).rejects.toBeInstanceOf(InputError);
+    // A date further out than any time zone is ignored.
+    await expect(setReceived(molly, gloves, true, {}, shift(2))).rejects.toBeInstanceOf(InputError);
+    await setReceived(molly, gloves, true, {}, shift(1));
+    await admin.query("delete from gyfte_items where id = $1", [gloves]);
+    await admin.query("delete from audit_events where target = $1", [`gyfte/item/${gloves}`]);
 
     // On the day itself.
     const today = new Date().toISOString().slice(0, 10);

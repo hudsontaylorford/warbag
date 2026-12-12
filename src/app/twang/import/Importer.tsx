@@ -4,16 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type JSZip from "jszip";
 import { songFromRtf, songsInExport, type ImportSong } from "@/lib/twang/master-writer";
-import { nameFromFile } from "@/lib/twang/song";
+import { MAX_LYRICS, MAX_TITLE, nameFromFile } from "@/lib/twang/song";
 import { Alert } from "@/components/ui/Alert";
 import { card, groupCard, groupRows, mainPill, washPill } from "@/components/ui/look";
 import { addRecordingAction, importSongAction } from "../actions";
 
 const MAX_RECORDING = 4 * 1024 * 1024;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** What was cut from a song too long for Twang. */
+const cutNote = (cut: ("title" | "lyrics")[]) =>
+  [
+    cut.includes("title") && `the title was cut to ${MAX_TITLE} characters`,
+    cut.includes("lyrics") && `the lyrics were cut to ${MAX_LYRICS.toLocaleString("en-US")} characters`,
+  ]
+    .filter(Boolean)
+    .join(" and ") + ".";
 
 type Found = { zip: JSZip; songs: ImportSong[] };
-type Tally = { songs: number; skipped: number; recordings: number; problems: string[] };
+type Tally = { songs: number; skipped: number; recordings: number; problems: string[]; cut: string[] };
 type Step =
   | { kind: "pick" }
   | { kind: "reading" }
@@ -67,17 +75,19 @@ export function Importer() {
   }
 
   async function run(found: Found) {
-    const tally: Tally = { songs: 0, skipped: 0, recordings: 0, problems: [] };
+    const tally: Tally = { songs: 0, skipped: 0, recordings: 0, problems: [], cut: [] };
     for (let n = 0; n < found.songs.length; n++) {
       const s = found.songs[n];
       setStep({ kind: "importing", found, at: n, tally: { ...tally } });
       let title = s.folderTitle;
       try {
         let lyrics = "";
+        let cut: ("title" | "lyrics")[] = [];
         if (s.lyricsPath) {
           const song = songFromRtf(await found.zip.file(s.lyricsPath)!.async("string"), s.folderTitle);
           title = song.title;
           lyrics = song.lyrics;
+          cut = song.cut ?? [];
         }
         const r = await importSongAction({ key: s.key, title, lyrics });
         if (!r.song) {
@@ -86,6 +96,7 @@ export function Importer() {
         }
         if (r.song.created) tally.songs++;
         else tally.skipped++;
+        if (r.song.created && cut.length) tally.cut.push(`“${title}”: ${cutNote(cut)}`);
         if (r.song.inTrash) continue;
         const have = new Set(r.song.recordings);
         for (const a of s.audio) {
@@ -108,7 +119,7 @@ export function Importer() {
   }
 
   if (step.kind === "done") {
-    const { songs, skipped, recordings, problems } = step.tally;
+    const { songs, skipped, recordings, problems, cut } = step.tally;
     return (
       <div className="flex flex-col gap-4">
         <div className={card}>
@@ -118,6 +129,16 @@ export function Importer() {
           {skipped > 0 && <p className="text-[15px] text-soft">{plural(skipped, "song was", "songs were")} already here from an earlier import, so they were skipped.</p>}
           <p className="text-[15px] text-soft">They&apos;re under All songs, not in a folder.</p>
         </div>
+        {cut.length > 0 && (
+          <div className={card}>
+            <p className="text-[15px] font-bold">{plural(cut.length, "song was", "songs were")} cut to fit:</p>
+            <ul className="list-disc pl-5 text-[15px] text-soft">
+              {cut.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {problems.length > 0 && (
           <div role="alert" className="rounded-[var(--radius-control)] bg-red-50 px-4 py-3 text-sm text-red-800">
             <p>{plural(problems.length, "thing")} didn&apos;t come in:</p>

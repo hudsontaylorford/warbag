@@ -26,6 +26,7 @@ export function ItemRow({
   picture = false,
   flat = false,
   canMarkReceived = true,
+  receivedFrom,
 }: {
   item: Item;
   store: string;
@@ -40,6 +41,8 @@ export function ItemRow({
   flat?: boolean;
   /** "I received this" is offered from the list's day on; undo always. */
   canMarkReceived?: boolean;
+  /** The list's day: when given, "I received this" follows the phone's own date, not the server's. */
+  receivedFrom?: string;
 }) {
   const [open, setOpen] = useState(false);
   // Mounted from the first More on, so closing the sheet keeps a half-typed edit.
@@ -153,6 +156,7 @@ export function ItemRow({
             item={item}
             received={received}
             canMarkReceived={canMarkReceived}
+            receivedFrom={receivedFrom}
             history={history}
             onSaved={() => {
               setOpen(false);
@@ -179,6 +183,7 @@ function EditItem({
   item,
   received,
   canMarkReceived,
+  receivedFrom,
   history,
   onSaved,
   onDone,
@@ -186,6 +191,7 @@ function EditItem({
   item: Item;
   received: boolean;
   canMarkReceived: boolean;
+  receivedFrom?: string;
   history: boolean;
   /** After the server confirms a save: the sheet closes. */
   onSaved: () => void;
@@ -205,6 +211,9 @@ function EditItem({
   const [delState, delAction, deleting] = useActionState(deleteItemAction, {});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const links = [...item.links, ""].slice(0, 5);
+  // Only mounted after a tap, so the phone's date is safe to read here.
+  const today = localDay();
+  const canMark = receivedFrom ? receivedFrom <= today : canMarkReceived;
 
   return (
     <div className="flex flex-col gap-4">
@@ -259,9 +268,10 @@ function EditItem({
 
       <div className="flex flex-wrap gap-3 border-t border-line pt-4">
         {/* Only from the list's day on: before it a gift can't have arrived (and it read as "OK"). */}
-        {(received || canMarkReceived) && (
+        {(received || canMark) && (
           <form action={gotAction} className="flex-1">
             <input type="hidden" name="id" value={item.id} />
+            <input type="hidden" name="today" value={today} />
             {history && <input type="hidden" name="history" value="1" />}
             <input type="hidden" name="received" value={String(!received)} />
             <Button type="submit" variant="quiet" disabled={gotPending}>
@@ -311,4 +321,10 @@ function GotMark() {
       <span className="sr-only">Received: </span>
     </>
   );
+}
+
+/** Today on this phone, as YYYY-MM-DD. */
+function localDay(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

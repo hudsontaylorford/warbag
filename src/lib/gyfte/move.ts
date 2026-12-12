@@ -11,7 +11,8 @@ import { kidsOfMembers } from "./kids";
  * filed it under the wrong one. The list keeps its gifts, claims, date and
  * group; who it's for, who owns it and who can edit it follow the new person:
  *   user:<id>        someone in the list's group (they own it)
- *   kid:<id>[,<id>]  a kid, or kids together (owned by a parent of them all)
+ *   kid:<id>[,<id>]  a kid, or kids together (owned by a parent of them all,
+ *                    or the admin while their parents have no account)
  *   name:<text>      just a name, managed by the admin
  * Refuses when that person already has a list for the same occasion and
  * date, rather than leave two lists for one Christmas.
@@ -110,7 +111,9 @@ export async function moveList(actor: Actor, listId: string, target: string, typ
     const kids = (await kidsOfMembers(list.access_group_id, false, list.group_id)).filter((k) => kidIds.includes(k.id));
     if (kidIds.length === 0 || kids.length !== kidIds.length || kidIds.length > 6) throw new InputError("Pick a kid in this family.");
     const common = kids[0].parentIds.find((p) => kids.every((k) => k.parentIds.includes(p)));
-    owner = common ?? kids[0].parentIds[0];
+    // Kids whose parents have no account yet: the admin keeps the list,
+    // as with other lists for them (Hudson, 2026-12-01).
+    owner = common ?? kids.flatMap((k) => k.parentIds)[0] ?? actor.id;
     name = kids
       .map((k) => k.name)
       .sort()

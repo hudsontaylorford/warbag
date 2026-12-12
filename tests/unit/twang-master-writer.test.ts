@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rtfToText, songFromRtf, songsInExport } from "@/lib/twang/master-writer";
+import { MAX_LYRICS, MAX_TITLE } from "@/lib/twang/song";
 import { mwRtf } from "../support/master-writer";
 
 describe("rtfToText", () => {
@@ -23,6 +24,14 @@ describe("songFromRtf", () => {
   it("falls back to the folder's title", () => {
     expect(songFromRtf(mwRtf("", ["la la"]), "From the folder").title).toBe("From the folder");
     expect(songFromRtf(mwRtf("Just a title", []), "x")).toEqual({ title: "Just a title", lyrics: "" });
+  });
+
+  it("cuts a title or lyrics too long for Twang to fit, and says which", () => {
+    const long = songFromRtf(mwRtf("T".repeat(MAX_TITLE + 5), ["la ".repeat(MAX_LYRICS)]), "x");
+    expect(long.title).toHaveLength(MAX_TITLE);
+    expect(long.lyrics.length).toBeLessThanOrEqual(MAX_LYRICS);
+    expect(long.cut).toEqual(["title", "lyrics"]);
+    expect(songFromRtf(mwRtf("Short", ["la la"]), "x").cut).toBeUndefined();
   });
 });
 

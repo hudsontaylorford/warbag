@@ -22,13 +22,14 @@ function Row({ stop, index, first, last }: { stop: Stop; index: number; first: b
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
   // Where the row sat when an arrow was tapped, and which arrow.
-  const anchor = useRef<{ top: number; index: number; direction: Direction } | null>(null);
+  const anchor = useRef<{ top: number; index: number; direction: Direction; state: typeof state } | null>(null);
 
   useLayoutEffect(() => {
     const a = anchor.current;
     if (!a || pending) return;
-    // Wait for the new order, unless the move was refused.
-    if (index === a.index && !state.error) return;
+    // Wait for the new order, unless the move was refused, or saved without
+    // moving (already first or last): then there's nothing to follow.
+    if (index === a.index && !state.error && state === a.state) return;
     anchor.current = null;
     const row = rowRef.current;
     if (row) window.scrollBy({ top: row.getBoundingClientRect().top - a.top, behavior: "instant" });
@@ -39,7 +40,7 @@ function Row({ stop, index, first, last }: { stop: Stop; index: number; first: b
   }, [index, pending, state]);
 
   const move = (direction: Direction) => {
-    anchor.current = { top: rowRef.current?.getBoundingClientRect().top ?? 0, index, direction };
+    anchor.current = { top: rowRef.current?.getBoundingClientRect().top ?? 0, index, direction, state };
     const form = new FormData();
     form.set("id", stop.id);
     form.set("direction", direction);

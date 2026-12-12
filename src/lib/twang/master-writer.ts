@@ -108,8 +108,9 @@ export function rtfToText(rtf: string): string {
  * A song from its RTF: the first line is the title, a "Version <n>" line
  * after it is dropped, and the rest is the lyrics, without blank lines at
  * the start or end. Falls back to the folder's title when the RTF has none.
+ * A title or lyrics longer than Twang holds are cut to fit, and `cut` says which.
  */
-export function songFromRtf(rtf: string, folderTitle: string): { title: string; lyrics: string } {
+export function songFromRtf(rtf: string, folderTitle: string): { title: string; lyrics: string; cut?: ("title" | "lyrics")[] } {
   const lines = rtfToText(rtf)
     .replace(/ /g, " ")
     .split("\n")
@@ -119,7 +120,10 @@ export function songFromRtf(rtf: string, folderTitle: string): { title: string; 
   if (/^version\s*\d+$/i.test(lines[0]?.trim() ?? "")) lines.shift();
   if (!title) title = folderTitle;
   const lyrics = lines.join("\n").replace(/^\s*\n/, "").replace(/\s+$/, "");
-  return { title: title.slice(0, MAX_TITLE), lyrics: lyrics.slice(0, MAX_LYRICS) };
+  const cut: ("title" | "lyrics")[] = [];
+  if (title.length > MAX_TITLE) cut.push("title");
+  if (lyrics.length > MAX_LYRICS) cut.push("lyrics");
+  return { title: title.slice(0, MAX_TITLE), lyrics: lyrics.slice(0, MAX_LYRICS), ...(cut.length ? { cut } : {}) };
 }
 
 const AUDIO = /\.(mp3|m4a|wav)$/i;

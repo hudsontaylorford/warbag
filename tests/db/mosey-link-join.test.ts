@@ -227,4 +227,13 @@ describeDb("Mosey: joining from the trip link", () => {
     const { listPeople } = await import("@/lib/people");
     expect((await listPeople(owner)).some((p) => p.id === g.id)).toBe(false);
   });
+
+  it("a typed name is checked against adults only, ignoring case and spaces", async () => {
+    await setLinkOptions(owner, tripId, { join: true, money: false });
+    // An adult named like a kid on the list can still join by typing it.
+    const kit = await joinAs("Kit");
+    expect((await admin.query("select count(*)::int as n from mosey_people where trip_id = $1 and name = 'Kit' and user_id = $2 and not kid", [tripId, kit.id])).rows[0].n).toBe(1);
+    // An adult already on the list, typed with odd spaces or case: pick it instead.
+    await expect(joinByLink(null, token, { name: "a  NN" })).rejects.toThrow(/already on the list/);
+  });
 });

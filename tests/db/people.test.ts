@@ -274,6 +274,15 @@ describeDb("people and groups (admin)", () => {
     await setAssistant(hudson, agent.id, false);
     await setAdmin(hudson, agent.id, true);
     expect((await getPerson(hudson, agent.id))!.isAdmin).toBe(true);
+    // "Make admin" and "Assistant account" at the same moment can't leave both.
+    const racer = await makeUser();
+    await Promise.allSettled([setAdmin(hudson, racer.id, true), setAssistant(hudson, racer.id, true)]);
+    const both = await admin.query(`select "isAdmin" and "isAssistant" as both from "user" where id = $1`, [racer.id]);
+    expect(both.rows[0].both).toBe(false);
+    // Already an admin by the time the update runs: refused, not silently skipped.
+    const late = await makeUser();
+    await admin.query(`update "user" set "isAdmin" = true where id = $1`, [late.id]);
+    await expect(setAssistant(hudson, late.id, true)).rejects.toThrow("admin");
     // Guests and sample people are never marked.
     const guest = await makeUser();
     await admin.query(`update "user" set "isGuest" = true where id = $1`, [guest.id]);

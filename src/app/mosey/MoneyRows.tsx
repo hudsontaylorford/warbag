@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
+import type { FormState } from "@/components/ui/form-state";
 import { addPaymentAction, deleteExpenseAction, deletePaymentAction } from "./actions";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -108,19 +109,36 @@ export function PaymentRow({ p, people, canEdit }: { p: Pay; people: P[]; canEdi
 /** Money one person already gave another (a share paid up front, or a settle-up payment). */
 export function PaymentForm({ tripId, people, me, tripDays }: { tripId: string; people: P[]; me: string | null; tripDays: TripDays }) {
   const defaultDay = useTripDay(tripDays.start, tripDays.end);
-  const [state, formAction, pending] = useActionState(addPaymentAction, {});
+  // A typed date never resets; until then, the default (this phone's date once known).
+  const [typedDay, setTypedDay] = useState<string | null>(null);
+  const adults = people.filter((p) => !p.kid);
+  // What was last sent, to send again as-is if it looks recorded already.
+  const last = useRef<FormData | null>(null);
+  const [state, formAction, pending] = useActionState(async (prev: FormState, form: FormData) => {
+    last.current = form;
+    const next = await addPaymentAction(prev, form);
+    if (next.ok) setTypedDay(null);
+    return next;
+  }, {});
+  const looksRecorded = state.message === "again" && Boolean(state.error);
+  const recordAgain = () => {
+    if (!last.current) return;
+    const form = new FormData();
+    last.current.forEach((v, k) => form.append(k, v));
+    form.set("again", "1");
+    startTransition(() => formAction(form));
+  };
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={tripId} />
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Who paid</span>
-          <select name="from" required defaultValue={me ?? ""} className="min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-3 text-base">
+          <select name="from" required defaultValue={adults.some((p) => p.id === me) ? me! : ""} className="min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-3 text-base">
             <option value="" disabled>
               Pick…
             </option>
-            {people
-              .filter((p) => !p.kid)
+            {adults
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -146,10 +164,17 @@ export function PaymentForm({ tripId, people, me, tripDays }: { tripId: string; 
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Amount ($)" name="amount" inputMode="decimal" required placeholder="0.00" />
-        <Field key={defaultDay} label="Date" name="paidOn" type="date" required defaultValue={defaultDay} />
+        <Field label="Date" name="paidOn" type="date" required value={typedDay ?? defaultDay} onChange={(e) => setTypedDay(e.target.value)} />
       </div>
       <Field label="Note" name="note" maxLength={200} placeholder="My share of the rental" hint="Optional" />
       {state.error && <Alert>{state.error}</Alert>}
+      {looksRecorded && !pending && (
+        <div className="max-w-xs">
+          <Button type="button" variant="quiet" onClick={recordAgain}>
+            Record it again
+          </Button>
+        </div>
+      )}
       {state.ok && !pending && (
         <p role="status" className="text-sm text-soft">
           Recorded ✓

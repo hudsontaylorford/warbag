@@ -1,6 +1,13 @@
 import { parseDollars } from "./money";
 import type { ReceiptDraft } from "./receipt-ai";
 
+/** A real calendar day "YYYY-MM-DD" (not "2026-02-30" or "Dec 20"). */
+export function isRealDay(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const d = new Date(`${raw}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === raw;
+}
+
 /** Turning the reader's suggestion into what the expense form shows. No server code. */
 
 export const PERSONAL_DOCUMENT_WARNING = "This photo also shows an ID or a card. Only trip members can see it, but you can discard it and retake the photo without it.";
@@ -88,7 +95,7 @@ export function formFrom(d: ReceiptDraft | null) {
       // When asking, the person picks the total; nothing is pre-filled.
       amount: !ask && totals[0] ? totals[0].amount : "",
       // Any real date is fine (pre-trip shopping counts); an unreadable one stays empty.
-      spentOn: /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : "",
+      spentOn: isRealDay(d.date) ? d.date : "",
       notes: [d.merchant && d.merchant !== d.description ? d.merchant : "", d.note].filter(Boolean).join(". "),
     },
   };

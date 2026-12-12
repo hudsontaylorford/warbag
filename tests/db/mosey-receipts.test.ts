@@ -189,4 +189,14 @@ describeDb("Mosey receipts", () => {
     expect(readdirSync(dir)).toHaveLength(0);
     expect((await admin.query("select count(*)::int as n from mosey_receipts where trip_id = $1", [tripId])).rows[0].n).toBe(0);
   });
+
+  it("a date that isn't a real day doesn't stop the photo saving (no duplicate check on it)", async () => {
+    await addExpense(org, tripId, { description: "Groceries", amount: "42.50", spentOn: "2027-06-05", paidBy: ann, participants: [ann] });
+    for (const date of ["2026-02-30", "Dec 20"]) {
+      vi.mocked(readReceipt).mockResolvedValueOnce({ draft: { ...fakeDraft, date }, error: null });
+      const r = await uploadReceipt(mem, tripId, png(date.length));
+      expect(r.receiptId).toBeTruthy();
+      expect(r.warnings).toEqual([]);
+    }
+  });
 });
