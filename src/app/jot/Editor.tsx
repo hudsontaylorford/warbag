@@ -224,9 +224,9 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
           href="/jot"
           onClick={async (e) => {
             // Finish saving first, so the board shows this note as it is now.
+            // A failed or refused save keeps the note open with its message.
             e.preventDefault();
-            await flush();
-            router.push("/jot");
+            if (await flush()) router.push("/jot");
           }}
           className="min-h-11 content-center self-start text-accent underline-offset-4 hover:underline"
         >

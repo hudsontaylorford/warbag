@@ -40,52 +40,74 @@ export function useNoteSaver(initialId: string | null, initial: NoteFields, { ba
     onCreatedRef.current = onCreated;
   });
 
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (busy.current || (stale.current && !force.current)) return;
-    busy.current = true;
-    while (dirty.current) {
-      // A new note waits for its first words.
-      if (!idRef.current && !latest.current.body.trim()) break;
-      dirty.current = false;
-      setState({ kind: "saving" });
-      let error: string | undefined;
-      let held = false;
-      try {
-        if (idRef.current) {
-          const r = await saveNoteAction(idRef.current, latest.current, baseRef.current, force.current);
-          error = r.error;
-          held = Boolean(r.stale);
-          stale.current = held;
-          if (r.updatedAt) {
-            force.current = false;
-            baseRef.current = r.updatedAt;
-          }
-        } else {
-          const r = await createNoteAction(latest.current);
-          error = r.error;
-          if (r.id) {
-            idRef.current = r.id;
-            setId(r.id);
-            // On the board the card says so; on its own page the note gets
-            // its address, so reloading or going back finds it.
-            if (onCreatedRef.current) onCreatedRef.current(r.id);
-            else window.history.replaceState(null, "", `/jot/${r.id}`);
-          }
+  const running = useRef<Promise<boolean> | null>(null);
+
+  /**
+   * Sends what's waiting. Resolves true once the server has everything
+   * (nothing to save counts), false after a failed or refused save. A save
+   * already under way is joined, not skipped, so a caller can wait for it.
+   */
+  const flush = useCallback((): Promise<boolean> => {
+    async function send(): Promise<boolean> {
+      if (stale.current && !force.current) return false;
+      busy.current = true;
+      while (dirty.current) {
+        // A new note waits for its first words; an empty one has nothing to save.
+        if (!idRef.current && !latest.current.body.trim()) {
+          dirty.current = false;
+          break;
         }
-      } catch {
-        error = "Not saved. Check your connection, then tap Try again.";
+        dirty.current = false;
+        setState({ kind: "saving" });
+        let error: string | undefined;
+        let held = false;
+        try {
+          if (idRef.current) {
+            const r = await saveNoteAction(idRef.current, latest.current, baseRef.current, force.current);
+            error = r.error;
+            held = Boolean(r.stale);
+            stale.current = held;
+            if (r.updatedAt) {
+              force.current = false;
+              baseRef.current = r.updatedAt;
+            }
+          } else {
+            const r = await createNoteAction(latest.current);
+            error = r.error;
+            if (r.id) {
+              idRef.current = r.id;
+              // Later saves are checked against this copy, like any other.
+              baseRef.current = r.updatedAt ?? null;
+              setId(r.id);
+              // On the board the card says so; on its own page the note gets
+              // its address, so reloading or going back finds it.
+              if (onCreatedRef.current) onCreatedRef.current(r.id);
+              else window.history.replaceState(null, "", `/jot/${r.id}`);
+            }
+          }
+        } catch {
+          error = "Not saved. Check your connection, then tap Try again.";
+        }
+        if (error) {
+          dirty.current = true;
+          busy.current = false;
+          setState({ kind: "error", error, stale: held });
+          return false;
+        }
       }
-      if (error) {
-        dirty.current = true;
-        busy.current = false;
-        setState({ kind: "error", error, stale: held });
-        return;
-      }
+      busy.current = false;
+      setState(dirty.current ? { kind: "unsaved" } : { kind: "saved" });
+      return !dirty.current;
     }
-    busy.current = false;
-    setState(dirty.current ? { kind: "unsaved" } : { kind: "saved" });
+    window.clearTimeout(timer.current);
+    if (running.current) return running.current;
+    const p = send().finally(() => {
+      running.current = null;
+    });
+    running.current = p;
+    return p;
   }, []);
+
 
   const update = useCallback(
     (change: Partial<NoteFields>, now = false) => {
@@ -113,10 +135,12 @@ export function useNoteSaver(initialId: string | null, initial: NoteFields, { ba
 
   /** After "changed somewhere else": save this page's copy over the newer one. */
   const keepMine = useCallback(async () => {
+    // Clicking the button may have started an ordinary save (a blur): let it finish first.
+    if (running.current) await running.current;
     force.current = true;
     stale.current = false;
     dirty.current = true;
-    await flush();
+    return flush();
   }, [flush]);
 
   /** After "changed somewhere else": drop this page's change and load the newer copy. */

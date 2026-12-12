@@ -18,6 +18,7 @@ import {
   trashCount,
   trashFor,
   trashNote,
+  createNoteAt,
 } from "@/lib/jot/notes";
 
 const sent: { to: string; subject: string; text: string }[] = [];
@@ -27,6 +28,18 @@ vi.mock("@/lib/email", () => ({
     sent.push(m);
   },
 }));
+// The audit line after a reminder email can be made to fail, to show it can't cause a second email.
+const auditFails = { reminder: false };
+vi.mock("@/lib/access", async (original) => {
+  const real = await original<typeof import("@/lib/access")>();
+  return {
+    ...real,
+    audit: async (...args: Parameters<typeof real.audit>) => {
+      if (auditFails.reminder && args[2] === "jot.reminder.email") throw new Error("audit table down");
+      return real.audit(...args);
+    },
+  };
+});
 const { sendDueReminders } = await import("@/lib/jot/reminders");
 
 const note = (body: string, extra: Record<string, unknown> = {}) => ({ body, colour: "yellow", importance: "none", remindAt: null, ...extra });
@@ -256,5 +269,63 @@ describeDb("Jot", () => {
     await admin.query("update jot_notes set body = 'fine now' where id = $1", [id]);
     await sendDueReminders();
     expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(1);
+  });
+
+  it("never emails a reminder twice when the audit line fails after the email", async () => {
+    const { friend } = await people();
+    const id = await createNote(friend, note("Audit trouble", { remindAt: minutes(60) }));
+    await admin.query("update jot_notes set remind_at = now() - interval '1 minute' where id = $1", [id]);
+    auditFails.reminder = true;
+    try {
+      const r = await sendDueReminders();
+      expect(r.sent).toBeGreaterThanOrEqual(1);
+    } finally {
+      auditFails.reminder = false;
+    }
+    await sendDueReminders();
+    expect(sent.filter((m) => m.to === `${friend.id}@example.test`)).toHaveLength(1);
+    const { rows } = await admin.query("select reminded_at, reminder_claimed_at from jot_notes where id = $1", [id]);
+    expect(rows[0].reminded_at).not.toBeNull();
+    expect(rows[0].reminder_claimed_at).toBeNull();
+  });
+
+  it("sends a reminder a dead run had claimed, once its claim runs out, and not before", async () => {
+    const { friend } = await people();
+    const old = await createNote(friend, note("Claimed by a run that died", { remindAt: minutes(60) }));
+    const fresh = await createNote(friend, note("Claimed just now", { remindAt: minutes(60) }));
+    await admin.query("update jot_notes set remind_at = now() - interval '30 minutes', reminder_claimed_at = now() - interval '11 minutes' where id = $1", [old]);
+    await admin.query("update jot_notes set remind_at = now() - interval '30 minutes', reminder_claimed_at = now() - interval '2 minutes' where id = $1", [fresh]);
+    await sendDueReminders();
+    const mine = sent.filter((m) => m.to === `${friend.id}@example.test`).map((m) => m.subject);
+    expect(mine).toEqual(["Reminder: Claimed by a run that died"]);
+  });
+
+  it("a failed email doesn't hold up the reminders after it", async () => {
+    const { friend } = await people();
+    const bad = await createNote(friend, note("FAIL first", { remindAt: minutes(60) }));
+    const good = await createNote(friend, note("Then this one", { remindAt: minutes(60) }));
+    await admin.query("update jot_notes set remind_at = now() - interval '10 minutes' where id = $1", [bad]);
+    await admin.query("update jot_notes set remind_at = now() - interval '5 minutes' where id = $1", [good]);
+    const r = await sendDueReminders();
+    expect(r.failed).toBeGreaterThanOrEqual(1);
+    expect(sent.filter((m) => m.to === `${friend.id}@example.test`).map((m) => m.subject)).toEqual(["Reminder: Then this one"]);
+    const { rows } = await admin.query("select reminded_at, reminder_claimed_at from jot_notes where id = $1", [bad]);
+    expect(rows[0]).toEqual({ reminded_at: null, reminder_claimed_at: null });
+  });
+
+  it("checks the first save after creating, and a save with no time, against the note as made", async () => {
+    const { friend } = await people();
+    const made = await createNoteAt(friend, note("Made here"));
+    // Another device edits it before this page's first save.
+    const other = await getNote(friend, made.id);
+    await saveNote(friend, made.id, { ...other, body: "Edited on the phone" }, { base: other.updatedAt });
+    await expect(saveNote(friend, made.id, note("This page's first save"), { base: made.updatedAt })).rejects.toBeInstanceOf(StaleCopy);
+    // A page that never learned a time (null) is checked against when the note was made.
+    await expect(saveNote(friend, made.id, note("No time sent"), { base: null })).rejects.toBeInstanceOf(StaleCopy);
+    expect((await getNote(friend, made.id)).body).toBe("Edited on the phone");
+    // An untouched note saves fine with no time.
+    const untouched = await createNote(friend, note("Untouched"));
+    await saveNote(friend, untouched, note("Saved with no time"), { base: null });
+    expect((await getNote(friend, untouched)).body).toBe("Saved with no time");
   });
 });

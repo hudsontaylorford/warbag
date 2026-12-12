@@ -9,8 +9,9 @@ import { firstLine } from "../notes";
 /**
  * Sends Jot reminders that are due. Run by the scheduler (a GitHub Actions
  * schedule that calls `/api/jot/reminders`; GitHub often runs it hours
- * late). Each reminder goes out once: it's marked sent before the email,
- * and unmarked if the email fails so the next run tries again. A reminder
+ * late). Each reminder goes out once: a run claims one at a time, sends
+ * it, then marks it sent; a failed email is let go and tried again next
+ * run, and a claim from a run that died runs out after 10 minutes. A reminder
  * that goes out more than an hour after its time still goes out, and the
  * email says it's late and by how much (nothing is dropped silently, Hudson
  * 2026-12-11). Nothing goes out for a note in the Trash, for a show-only
@@ -23,6 +24,7 @@ const LATE_AFTER_MINUTES = 60;
 const BATCH = 100;
 
 type Due = { id: string; owner_id: string; body: string; email: string; is_admin: boolean; email_it: boolean; remind_at: Date };
+
 
 /** "3 hours", "1 day", "2 days": how late, in plain words (no time zone needed). */
 export function lateBy(ms: number): string {
@@ -57,51 +59,76 @@ export function reminderEmail(body: string, noteUrl: string, lateMs = 0): Email 
   };
 }
 
-export async function sendDueReminders(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {
-  const client = await pool.connect();
-  let due: Due[];
-  try {
-    await client.query("begin");
-    // Claim due reminders, so two runs at once can't both send one.
-    const { rows } = await client.query<Due>(
-      `update jot_notes n set reminded_at = $1
-       from "user" u
-       where n.id in (
-         select id from jot_notes
-         where reminded_at is null and trashed_at is null and remind_at <= $1
-         order by remind_at limit ${BATCH} for update skip locked
-       ) and u.id = n.owner_id
-       returning n.id, n.owner_id, n.body, n.remind_at, u.email, coalesce(u."isAdmin", false) as is_admin,
-         (n.remind_by = 'email') as email_it`,
-      [now],
-    );
-    await client.query("commit");
-    due = rows;
-  } catch (e) {
-    await client.query("rollback");
-    throw e;
-  } finally {
-    client.release();
-  }
+/** A claim older than this is from a run that died: the reminder is claimed again. */
+const CLAIM_MINUTES = 10;
+/** Stop starting new sends after this, so a run ends well inside the function's time limit. */
+const RUN_BUDGET_MS = 45_000;
 
+/**
+ * One reminder that's due, claimed for this run so two runs at once can't
+ * both send it. The claim runs out after CLAIM_MINUTES; it isn't marked
+ * sent until the email has gone out.
+ */
+async function claimNext(now: Date): Promise<Due | null> {
+  const { rows } = await pool.query<Due>(
+    `update jot_notes n set reminder_claimed_at = $1
+     from "user" u
+     where n.id = (
+       select id from jot_notes
+       where reminded_at is null and trashed_at is null and remind_at <= $1
+         and (reminder_claimed_at is null or reminder_claimed_at < $1::timestamptz - make_interval(mins => ${CLAIM_MINUTES}))
+       order by remind_at limit 1 for update skip locked
+     ) and u.id = n.owner_id
+     returning n.id, n.owner_id, n.body, n.remind_at, u.email, coalesce(u."isAdmin", false) as is_admin,
+       (n.remind_by = 'email') as email_it`,
+    [now],
+  );
+  return rows[0] ?? null;
+}
+
+/** Marks a claimed reminder done (sent, or nothing to send), or lets it go to be tried again. */
+async function settle(id: string, claimedAt: Date, done: boolean) {
+  await pool.query(
+    `update jot_notes set reminder_claimed_at = null${done ? ", reminded_at = $2" : ""} where id = $1 and reminder_claimed_at = $2`,
+    [id, claimedAt],
+  );
+}
+
+export async function sendDueReminders(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {
+  const started = Date.now();
   let sent = 0;
   let skipped = 0;
   let failed = 0;
-  for (const d of due) {
+  // Failed this run: held until the run ends, so the run moves on to the
+  // others, then let go to be tried again next run.
+  const failedIds: string[] = [];
+  for (let n = 0; n < BATCH && Date.now() - started < RUN_BUDGET_MS; n++) {
+    const d = await claimNext(now);
+    if (!d) break;
     // A show-only reminder has turned its note red, which is all it does.
     if (!d.email_it || !(await canUseApp({ id: d.owner_id, isAdmin: d.is_admin }, "jot"))) {
+      await settle(d.id, now, true);
       skipped++;
       continue;
     }
     try {
       await sendEmail({ to: d.email, ...reminderEmail(d.body, `${siteUrl()}/jot/${d.id}`, now.getTime() - d.remind_at.getTime()) });
-      await audit(pool, null, "jot.reminder.email", `jot/note/${d.id}`);
-      sent++;
     } catch (e) {
       console.error("jot reminder email failed", d.id, e);
-      await pool.query("update jot_notes set reminded_at = null where id = $1 and reminded_at = $2", [d.id, now]);
+      failedIds.push(d.id);
       failed++;
+      continue;
+    }
+    // The email is out: mark it sent. The audit line is kept apart, so
+    // a failure there can never send the reminder a second time.
+    await settle(d.id, now, true);
+    sent++;
+    try {
+      await audit(pool, null, "jot.reminder.email", `jot/note/${d.id}`);
+    } catch (e) {
+      console.error("jot reminder audit failed", d.id, e);
     }
   }
+  for (const id of failedIds) await settle(id, now, false);
   return { sent, skipped, failed };
 }

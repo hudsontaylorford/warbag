@@ -231,3 +231,33 @@ test("an older copy in another tab asks before it overwrites newer text", async 
   await page.getByRole("button", { name: "Load the newer copy" }).click();
   await expect(page.getByLabel("Note")).toHaveValue(`${word} from the second tab`);
 });
+
+test("‹ Notes stays on the note when its save is refused, and a new note's first save is checked too", async ({ page, context }) => {
+  const word = `Firstsave ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot/new");
+  await page.getByLabel("Note").fill(word);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const url = page.url();
+
+  // Another tab changes the note before this page saves again.
+  const other = await context.newPage();
+  await other.goto(url);
+  await other.getByLabel("Note").fill(`${word} from the other tab`);
+  await expect(other.getByText("Saved ✓")).toBeVisible();
+
+  // This page's next save (its first after creating) is refused, not saved over the other tab.
+  await page.getByLabel("Note").fill(`${word} from the first page`);
+  await expect(page.getByRole("button", { name: "Load the newer copy" })).toBeVisible();
+
+  // ‹ Notes doesn't leave: the note and its choice stay.
+  await page.getByRole("link", { name: "‹ Notes" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByLabel("Note")).toHaveValue(`${word} from the first page`);
+  await expect(page.getByRole("button", { name: "Save this one instead" })).toBeVisible();
+
+  // The other tab's text is what's saved.
+  const third = await context.newPage();
+  await third.goto(url);
+  await expect(third.getByLabel("Note")).toHaveValue(`${word} from the other tab`);
+});

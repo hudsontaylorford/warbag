@@ -129,16 +129,21 @@ const sentIfPast = (remindAt: string | null) => (remindAt && Date.parse(remindAt
 
 /** A new note at the top of the board. Returns its id. */
 export async function createNote(actor: Actor, raw: unknown): Promise<string> {
+  return (await createNoteAt(actor, raw)).id;
+}
+
+/** Same, with when it was saved: the page's copy to check later saves against. */
+export async function createNoteAt(actor: Actor, raw: unknown): Promise<{ id: string; updatedAt: string }> {
   await requireApp(actor);
   await roomFor(actor, 1);
   const f = cleanFields(raw);
-  const { rows } = await pool.query<{ id: string }>(
+  const { rows } = await pool.query<{ id: string; updated_at: Date }>(
     `insert into jot_notes (owner_id, body, colour, importance, remind_at, remind_by, reminded_at, position, size, font)
-     values ($1, $2, $3, $4, $5, $6, ${sentIfPast(f.remindAt)}, $7, $8, $9) returning id`,
+     values ($1, $2, $3, $4, $5, $6, ${sentIfPast(f.remindAt)}, $7, $8, $9) returning id, updated_at`,
     [actor.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, await topPosition(pool, actor), f.size, f.font],
   );
   await audit(pool, actor.id, "jot.note.create", `${APP}/note/${rows[0].id}`);
-  return rows[0].id;
+  return { id: rows[0].id, updatedAt: rows[0].updated_at.toISOString() };
 }
 
 /** The note changed somewhere else (another tab or device) since the page loaded it; nothing was saved. */
@@ -150,7 +155,10 @@ export class StaleCopy extends Error {}
  * Trash can't be changed (restore first).
  * - `base` is when the note last changed as the page knows it. If it has
  *   changed since, the save is refused (StaleCopy) so an old copy can't
- *   overwrite newer text. `force` saves anyway: the person chose this
+ *   overwrite newer text. A page that sends `null` (it never learned a
+ *   time) is checked against when the note was made, so a changed note is
+ *   refused then too. Left out (`undefined`) is for server code and tests
+ *   only: no check. `force` saves anyway: the person chose this
  *   page's copy over the newer one (Jot keeps no versions, so the newer
  *   text is replaced).
  */
@@ -164,6 +172,7 @@ export async function saveNote(
   if (r.trashed_at) throw new InputError("This note is in the Trash. Restore it to change it.");
   const f = cleanFields(raw);
   const baseTime = base ? Date.parse(base) : NaN;
+  const checkFromMade = base === null;
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -173,11 +182,13 @@ export async function saveNote(
     if (!was) throw new AccessDenied();
     if (was.trashed_at) throw new InputError("This note is in the Trash. Restore it to change it.");
     // Milliseconds, as the page has them.
-    if (!force && Number.isFinite(baseTime) && Math.floor(was.updated_at.getTime()) > baseTime) throw new StaleCopy();
+    const since = checkFromMade ? Math.floor(was.created_at.getTime()) : baseTime;
+    if (!force && Number.isFinite(since) && Math.floor(was.updated_at.getTime()) > since) throw new StaleCopy();
     const timeChanged = (was.remind_at?.toISOString() ?? null) !== f.remindAt;
     const { rows: done } = await client.query<{ updated_at: Date }>(
       `update jot_notes set body = $2, colour = $3, importance = $4, remind_at = $5, remind_by = $6, size = $7, font = $8,
-         reminded_at = ${timeChanged ? sentIfPast(f.remindAt) : "reminded_at"}, updated_at = now()
+         reminded_at = ${timeChanged ? sentIfPast(f.remindAt) : "reminded_at"},
+         reminder_claimed_at = ${timeChanged ? "null" : "reminder_claimed_at"}, updated_at = now()
        where id = $1 returning updated_at`,
       [r.id, f.body, f.colour, f.importance, f.remindAt, f.remindBy, f.size, f.font],
     );

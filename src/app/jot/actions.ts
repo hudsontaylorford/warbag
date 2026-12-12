@@ -6,7 +6,7 @@ import type { FormState } from "@/components/ui/form-state";
 import { currentActor } from "@/lib/session";
 import { AccessDenied } from "@/lib/access";
 import { InputError } from "@/lib/errors";
-import { StaleCopy, createNote, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setOrder, trashNote } from "@/lib/jot/notes";
+import { StaleCopy, createNoteAt, emptyTrash, importStickies, moveNote, restoreNote, saveNote, setOrder, trashNote } from "@/lib/jot/notes";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 
@@ -25,9 +25,9 @@ async function quiet<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof curr
 }
 
 /** Makes a note from what the page has so far and returns its id. */
-export async function createNoteAction(fields: unknown): Promise<{ id?: string; error?: string }> {
-  const r = await quiet((actor) => createNote(actor, fields));
-  return r.ok ? { id: r.value } : { error: r.error };
+export async function createNoteAction(fields: unknown): Promise<{ id?: string; updatedAt?: string; error?: string }> {
+  const r = await quiet((actor) => createNoteAt(actor, fields));
+  return r.ok ? { id: r.value.id, updatedAt: r.value.updatedAt } : { error: r.error };
 }
 
 /**
