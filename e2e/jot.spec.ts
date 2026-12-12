@@ -261,3 +261,31 @@ test("‹ Notes stays on the note when its save is refused, and a new note's fir
   await third.goto(url);
   await expect(third.getByLabel("Note")).toHaveValue(`${word} from the other tab`);
 });
+
+test("typing before the note page is live can't mix the new text with the old", async ({ page, context }) => {
+  const word = `Early ${randomUUID().slice(0, 4)}`;
+  await signIn(page, OWNER);
+  await page.goto("/jot/new");
+  await page.getByLabel("Note").fill(word);
+  await expect(page.getByText("Saved ✓")).toBeVisible();
+  const url = page.url();
+
+  // A slow phone: the page shows before its scripts have run.
+  const slow = await context.newPage();
+  await slow.route("**/_next/static/**", async (r) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await r.continue();
+  });
+  await slow.goto(url, { waitUntil: "domcontentloaded" });
+  await expect(slow.getByLabel("Note")).toHaveValue(word);
+  await expect(slow.getByLabel("Note")).not.toBeEditable();
+  // fill() waits until the box can be typed in, as a person would have to.
+  await slow.getByLabel("Note").fill(`${word} typed early`);
+  await expect(slow.getByText("Saved ✓")).toBeVisible();
+  await expect(slow.getByLabel("Note")).toHaveValue(`${word} typed early`);
+
+  const check = await context.newPage();
+  await check.goto(url);
+  await expect(check.getByLabel("Note")).toHaveValue(`${word} typed early`);
+});
+
