@@ -12,7 +12,7 @@ import { Field } from "@/components/ui/Field";
 import { SaveStatus, useAutosave } from "@/components/ui/forms";
 import { dayLabel } from "./format";
 import { useToday } from "./useToday";
-import { DAY_PART_LABEL, dayHeadings, dayPartOf } from "@/lib/mosey/day-line";
+import { DAY_PART_LABEL, dayHeadings, dayPartOf, stayingShown } from "@/lib/mosey/day-line";
 
 type Row = { stop: Stop; canEdit: boolean };
 
@@ -115,6 +115,8 @@ export function DayCard({
   const underAt: (string | undefined)[] = [];
   headings.reduce<string | undefined>((cur, h, i) => (underAt[i] = h ? DAY_PART_LABEL[h] : cur), undefined);
   const isToday = day === today;
+  // Where it changes, and always on today's card: tonight's answer is one glance away.
+  const stayingLine = stayingShown(day, today, staying, info?.staying);
   const underway = today !== null && days[0] <= today && today <= days[days.length - 1];
   const open = openChoice ?? !(underway && day < today!);
   const bodyId = `day-body-${day}`;
@@ -141,7 +143,7 @@ export function DayCard({
               {isToday && <span className="rounded bg-ember px-1.5 text-xs leading-5 font-semibold text-page">Today</span>}
             </span>
             <span className="text-sm break-words text-soft">{meta}</span>
-            {staying && <span className="text-sm break-words text-soft">Staying: {staying}</span>}
+            {stayingLine && <span className="text-sm break-words text-soft">Staying: {stayingLine}</span>}
           </span>
           <span className="flex shrink-0 items-center gap-2 pt-1 text-sm text-soft">
             {!open && <span>{count === 0 ? "Nothing yet" : `${count} planned`}</span>}

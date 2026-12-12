@@ -22,6 +22,7 @@ function createPool(): Pool {
   // Connection failures are retried; see the rule in ./db-retry.ts.
   return makeResilient(pool, {
     delaysMs: DEFAULT_DELAYS_MS,
+    onClientError: (err) => console.warn(`[db] connection in use closed: ${err.message}`),
     onRetry: (err, attempt) => console.warn(`[db] connection failed, retry ${attempt}: ${err instanceof Error ? err.message : String(err)}`),
   });
 }

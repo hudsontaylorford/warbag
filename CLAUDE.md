@@ -37,7 +37,7 @@ Clarity over cleverness. Correctness over speed. Privacy over convenience. One c
 - Each app's data is separate even in one database (its own tables and ownership checks).
 - Never put private app names, health data or personal content in public HTML, the sitemap or indexed pages. Everything except the public homepage is `noindex`.
 - Admin (invites, people, groups, grants, revoking links) is done in the app, not by editing database rows. Admins can make someone a **people manager** (invites, groups, app access; not removing people, deleting groups, admins, or their own access) or another **admin** (Hudson, 2026-11-27: on the person's page after a confirm; never yourself, never a guest or sample person, always at least one admin, logged).
-- Assistant access (an AI agent, Instinct): its own revocable, non-admin account, never Hudson's session or a shared password. Hudson decides how much it can do (2026-11-23: full control of the trips he makes it co-organizer of, and "people manager": invite people, manage groups and app access, never its own access or an admin's). It never gets admin. A dedicated read-only, audited assistant identity is on the roadmap.
+- Assistant access (an AI agent, Instinct): its own revocable, non-admin account, never Hudson's session or a shared password. Hudson decides how much it can do (2026-11-23: full control of the trips he makes it co-organizer of, and "people manager": invite people, manage groups and app access, never its own access or an admin's). It never gets admin. An admin marks its account **Assistant account** on the person's page; the server then refuses to make it an admin (PR 201). A dedicated read-only, audited assistant identity is on the roadmap.
 
 ## Design and copy
 
@@ -64,7 +64,7 @@ Clarity over cleverness. Correctness over speed. Privacy over convenience. One c
 
 Hudson may work on warbag in individual chats rather than a project (2026-11-30), so this repo carries the context on its own. In a fresh session:
 
-1. Read this file, then `STATUS.md` (what's live, what's left and whose step it is), then `ROADMAP.md`. Read `docs/DECISIONS.md` (newest first) before changing a rule, `docs/DESIGN.md` before a visual change, `docs/LANGUAGE.md` before writing a label. Per-app docs: `docs/ROOMTUNE.md`, `docs/JOT.md`.
+1. Read this file, then `STATUS.md` (what's live, what's left and whose step it is), then `ROADMAP.md`. Read `docs/DECISIONS.md` (newest first) before changing a rule, `docs/DESIGN.md` before a visual change, `docs/LANGUAGE.md` before writing a label. Per-app docs: `docs/ROOMTUNE.md`, `docs/JOT.md`, `docs/TWANG.md`, `docs/GYFTE-UX-PLAN.md`.
 2. Check open PRs and the last few merges (`gh api repos/hudsontaylorford/warbag/pulls?state=all&per_page=10`), so you don't redo shipped work. Know your role: this repo is worked by one **main chat** and **lane chats** (see "Working in several chats" below).
 3. Only when Hudson asks: check "Warbag — AI Handoffs" for recent notes, and "00 — AI Projects Handoff Index" (in "AI Projects") for the next unused `WRB-YYYYMMDD-NN`.
 4. After shipping, `STATUS.md` (and `ROADMAP.md` or `docs/DECISIONS.md` if they changed) is updated: by the main chat when it merges, from the lane's PR-ready report. That's the handoff to the next chat.
@@ -73,7 +73,7 @@ Working notes:
 - **Local checks:** Postgres 16 is often preinstalled in cloud containers (`pg_ctlcluster 16 main start`); point `TEST_DATABASE_URL` at a throwaway database (the tests wipe it). `npm run build` needs a local `BETTER_AUTH_SECRET` (any value).
 - **Trip guests are user rows with `isGuest`:** any new query that lists people (People, pickers, emails) must exclude them.
 - **Family-link sign-ins are Gyfte-only** (session `scope` `gyfte:<group id>`, `actor.familyOnly`): `currentUser`, `requireUser`, `currentActor` and `runAction` treat them as signed out unless the caller passes `{ allow: "gyfte" }`. Only Gyfte does. Inside Gyfte they reach that family's lists only (`inFamilyScope`), and sharing changes and deletions call `requireFullSignIn`.
-- **Old app sources** (Stickies, song_writer, apartment_watch zips and the intake notes) are in Drive "Warbag — Project Archive". Room Tuner's original files are already ported (docs/ROOMTUNE.md).
+- **Old app sources** (Stickies, song_writer, apartment_watch zips and the intake notes) are in Drive "Warbag — Project Archive". Room Tuner, Stickies (now Jot) and song_writer (now Twang) are already ported (see their docs).
 - Screenshots go to Drive with the handoff note they belong to, made-up data only.
 
 ## Working in several chats
@@ -89,8 +89,8 @@ Rules for every chat:
 - **Check PR and main state on GitHub** (REST API: `gh api repos/hudsontaylorford/warbag/...`), never a possibly stale local ref. Fetch with explicit refspecs: `git fetch origin +main:refs/remotes/origin/main`.
 - **When another PR lands** and causes a conflict or stale generated files (`rm -rf .next/types .next/dev/types`), the lane merges main into its own branch, reruns checks, and pushes once. **Never force-push. Never push to another chat's branch.**
 - **A lane fixes its own red check** without being asked.
-- **Migrations:** the next free number with a name that says what it does (`0036_gyfte_…`). Files are tracked by full name, so two lanes picking the same number don't collide. Additive only (merge or migrate rows, never drop), safe to run twice (`if not exists`, `on conflict`). Merging runs it in production.
-- **Shared docs:** lanes don't edit `STATUS.md` or `docs/DECISIONS.md`; they put the status line and decision note in the PR-ready report, and the main chat writes them in. Lanes do update their own app's doc (`docs/ROOMTUNE.md`, `docs/JOT.md`, …) and `docs/LANGUAGE.md` / `docs/DESIGN.md` entries for words or rules they change.
+- **Migrations:** the next free number with a name that says what it does (`0045_gyfte_…`). Files are tracked by full name, so two lanes picking the same number don't collide. Additive only (merge or migrate rows, never drop), safe to run twice (`if not exists`, `on conflict`). Merging runs it in production.
+- **Shared docs:** lanes don't edit `STATUS.md` or `docs/DECISIONS.md`; they put the status line and decision note in the PR-ready report, and the main chat writes them in. Lanes do update their own app's doc (`docs/ROOMTUNE.md`, `docs/JOT.md`, `docs/TWANG.md`, …) and `docs/LANGUAGE.md` / `docs/DESIGN.md` entries for words or rules they change.
 - **Hudson decides scope.** A brief from the main chat says "approved by Hudson (date)"; without that, a lane asks.
 
 Talking between chats:

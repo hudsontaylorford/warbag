@@ -2,6 +2,19 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-11 · Twang sends the Datamuse key (Hudson)
+
+Datamuse issued Hudson a key and asked for it as a `k` parameter on each request. It lives only in Vercel Production as `DATAMUSE_API_KEY` (server-only) and goes on every request (PR 207). Refusals (401, 403, 429) fall back to warbag's lists and are logged with the status and query type only, never the word, URL or key. Attribution to the Datamuse API stays in Twang's credit line. Supersedes the 2026-12-09 note that the key isn't sent.
+
+## 2026-12-11 · Fixes from the full audit (Hudson)
+
+Hudson asked for a check-in of every app; four read-only reviews found gaps, and he approved all four fix batches (multiple choice).
+- **Security (PR 201):** an assistant account (e.g. Instinct) is marked by an admin on the person's page ("Assistant account"); the server refuses to make it an admin, and an admin can't be marked. Deleting a warbag group that backs a Gyfte family is refused. The public sign-in page names an app only if that app already has public link pages (Mosey, Gyfte, Room Tuner).
+- **Mosey (PR 199):** kids can't start a household; a kid's household must have an adult, and settle-up refuses a kids-only share. Dates default to the phone's date. Joining a trip links the account to the one unlinked adult with the same name (case and spaces ignored); with no match or several, it stays unlinked for an organizer (PR 202). Instinct linked the trip's nine adults by hand (Hudson chose "Both").
+- **Gyfte (PR 200):** import, deleting a gift and Add to {year} need a full sign-in; Start my list from a family link with a list outside the family offers an email sign-in; dead links get a plain page (still 404) naming no family; one CopyButton that never fails silently; a list's former recipients never see its claims. "(together)" is the joint-list word everywhere.
+- **Jot (PR 197):** late reminders are always sent, marked late after an hour, never dropped (replaces the 2026-11-25 "never more than a day late" rule). "Save this one instead" replaces the newer copy, since Jot keeps no versions.
+- **Room Tuner (PR 198):** view links follow the owner's access. "Save this one instead" replaces the newer copy (no versions, unlike Twang).
+
 ## 2026-12-10 · Mosey: small layout fixes during the trial (Hudson)
 
 Hudson lifted "no Mosey look changes before the trial" for three items only ("Now, before the trial"): a TBD meal starts at its meal's usual hour and stays movable (PR 192); a wider page on desktop, not two columns yet, with a stop's More renamed Edit and "More for this day" renamed Day options (PR 193); one Reorder for the whole Plan, not one per day, where the moved stop keeps its place on screen (PR 194). The shared AppHeader stays narrower than the wide Mosey page on desktop, as in Jot; widening it is a shared change that needs Hudson's go.

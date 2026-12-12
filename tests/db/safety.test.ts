@@ -69,7 +69,7 @@ describeDb("safety fixes", () => {
     await addItem(molly, mine, "Scarf");
     const kid = await createList(molly, { forMe: false, recipientName: "Kid", occasion: "christmas", date: "" });
     await addItem(molly, kid, "Blocks");
-    expect(await removalImpact(hudson, molly.id)).toEqual({ lists: 2, claims: 0, trips: 0 });
+    expect(await removalImpact(hudson, molly.id)).toMatchObject({ lists: 2, claims: 0, trips: 0 });
 
     await removePerson(hudson, molly.id);
     const { rows } = await admin.query(
@@ -86,7 +86,7 @@ describeDb("safety fixes", () => {
   it("frees the gifts a removed person claimed, and says so first", async () => {
     const { id, item } = await mollysSharedList();
     await claimItem(aunt, item);
-    expect(await removalImpact(hudson, aunt.id)).toEqual({ lists: 0, claims: 1, trips: 0 });
+    expect(await removalImpact(hudson, aunt.id)).toMatchObject({ lists: 0, claims: 1, trips: 0 });
     await removePerson(hudson, aunt.id);
     expect((await getList(hudson, id)).items[0].claim).toBeNull();
   });
@@ -96,7 +96,7 @@ describeDb("safety fixes", () => {
     const trip = await createTrip(molly, { name: "Lake week", start: "2027-06-05", end: "2027-06-07" });
     const ann = await addPerson(molly, trip, { name: "Ann", userId: molly.id });
     await addExpense(molly, trip, { description: "Groceries", amount: "60", spentOn: "2027-06-05", paidBy: ann, participants: [ann] });
-    expect(await removalImpact(hudson, molly.id)).toEqual({ lists: 0, claims: 0, trips: 1 });
+    expect(await removalImpact(hudson, molly.id)).toMatchObject({ lists: 0, claims: 0, trips: 1 });
 
     await removePerson(hudson, molly.id);
     expect((await admin.query("select owner_id from mosey_trips where id = $1", [trip])).rows[0].owner_id).toBe(hudson.id);

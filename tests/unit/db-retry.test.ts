@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
+import net from "node:net";
 import pg from "pg";
 import type { PoolClient } from "pg";
-import { connectWithRetry, explicitSslMode, isConnectionError, isPlainRead, makeResilient, queryWithRetry } from "@/lib/db-retry";
+import { connectWithRetry, explicitSslMode, guardWhileOut, isConnectionError, isPlainRead, makeResilient, queryWithRetry } from "@/lib/db-retry";
 import { describeDb } from "../support/db";
 
 const noWait = { delaysMs: [1, 1], sleep: async () => {} };
@@ -192,3 +194,103 @@ describeDb("a real pool", () => {
     }
   });
 });
+
+describe("a connection that breaks while checked out", () => {
+  it("is listened to until released, so its error can't crash the process", () => {
+    const client = Object.assign(new EventEmitter(), { release: vi.fn() }) as unknown as PoolClient;
+    const seen: string[] = [];
+    guardWhileOut(client, (err) => seen.push(err.message));
+    expect(() => client.emit("error", terminated())).not.toThrow();
+    expect(seen).toEqual(["Connection terminated unexpectedly"]);
+    client.release(true);
+    expect((client as unknown as EventEmitter).listenerCount("error")).toBe(0);
+  });
+});
+
+/** A TCP proxy in front of the test database that can drop every connection, like a network blip. */
+async function dropProxy(target: URL) {
+  const sockets = new Set<net.Socket>();
+  let connections = 0;
+  const server = net.createServer((client) => {
+    connections++;
+    const upstream = net.connect(Number(target.port || 5432), target.hostname);
+    for (const s of [client, upstream]) {
+      sockets.add(s);
+      s.on("error", () => {});
+      s.on("close", () => sockets.delete(s));
+    }
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as net.AddressInfo).port;
+  const url = new URL(target.href);
+  url.hostname = "127.0.0.1";
+  url.port = String(port);
+  return {
+    url: url.href,
+    connections: () => connections,
+    dropAll: () => {
+      for (const s of sockets) s.destroy();
+    },
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+describeDb("a real pool whose connection drops mid-query", () => {
+  async function setup() {
+    const proxy = await dropProxy(new URL(process.env.TEST_DATABASE_URL!));
+    const pool = new pg.Pool({ connectionString: proxy.url, max: 2 });
+    pool.on("error", () => {});
+    const clientErrors: string[] = [];
+    makeResilient(pool, { ...noWait, onClientError: (err) => clientErrors.push(err.message) });
+    // Drop every connection while the next query is running.
+    const dropSoon = () => setTimeout(proxy.dropAll, 150);
+    return { proxy, pool, clientErrors, dropSoon };
+  }
+
+  it("retries a plain read, without an uncaught error", async () => {
+    const { proxy, pool, clientErrors, dropSoon } = await setup();
+    try {
+      dropSoon();
+      const { rows } = await pool.query<{ n: number }>("select 1 as n from pg_sleep(0.6)");
+      expect(rows[0].n).toBe(1);
+      expect(proxy.connections()).toBe(2);
+      expect(clientErrors.length).toBeGreaterThan(0);
+    } finally {
+      await pool.end();
+      await proxy.close();
+    }
+  });
+
+  it("never retries a write that was sent", async () => {
+    const { proxy, pool, dropSoon } = await setup();
+    try {
+      await pool.query("create table if not exists retry_probe (n int)");
+      const before = proxy.connections();
+      dropSoon();
+      await expect(pool.query("insert into retry_probe select 1 from pg_sleep(0.6)")).rejects.toThrow(/terminated/i);
+      expect(proxy.connections()).toBe(before);
+    } finally {
+      await pool.end();
+      await proxy.close();
+    }
+  });
+
+  it("a transaction's client (pool.connect) breaking doesn't crash either", async () => {
+    const { proxy, pool, clientErrors, dropSoon } = await setup();
+    try {
+      const client = await pool.connect();
+      await client.query("begin");
+      dropSoon();
+      await expect(client.query("select pg_sleep(0.6)")).rejects.toThrow(/terminated/i);
+      client.release(true);
+      expect(clientErrors.length).toBeGreaterThan(0);
+      // The pool still works afterwards.
+      expect((await pool.query<{ one: number }>("select 1 as one")).rows[0].one).toBe(1);
+    } finally {
+      await pool.end();
+      await proxy.close();
+    }
+  });
+});
+

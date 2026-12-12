@@ -14,17 +14,13 @@ import { ExpenseForm } from "../../ExpenseForm";
 import { ExpenseRow, PaymentForm, PaymentRow } from "../../MoneyRows";
 import { PeopleManager } from "../../PeopleManager";
 import { ReceiptAdd } from "../../ReceiptAdd";
+import { LocalTime } from "../../LocalTime";
 import { receiptsByExpense, receiptsConfigured, unsavedReceipts } from "@/lib/mosey/receipts";
 
 export const metadata: Metadata = { title: "Money · Mosey", robots: { index: false, follow: false } };
 // Reading a receipt photo can take a while.
 export const maxDuration = 60;
 
-/** Today if it's on the trip, else the trip's first day. */
-function defaultDay(start: string, end: string) {
-  const today = new Date().toISOString().slice(0, 10);
-  return today >= start && today <= end ? today : start;
-}
 
 export default async function TripMoneyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,7 +41,8 @@ export default async function TripMoneyPage({ params }: { params: Promise<{ id: 
     receiptsByExpense(actor, id),
     photos ? unsavedReceipts(actor, id) : Promise.resolve([]),
   ]);
-  const day = defaultDay(trip.startDate, trip.endDate);
+  // New entries start on today by the phone's own date (the forms work it out).
+  const tripDays = { start: trip.startDate, end: trip.endDate };
   const people = l.people.map((p) => ({ id: p.id, name: p.name, kid: p.kid, householdId: p.householdId }));
   const myUnit = l.me ? l.units.find((u) => u.members.includes(l.me!)) : null;
 
@@ -85,8 +82,8 @@ export default async function TripMoneyPage({ params }: { params: Promise<{ id: 
         ) : (
           <section className="flex flex-col gap-3">
             <h2 className="heading">Add an expense</h2>
-            {photos && <ReceiptAdd tripId={trip.id} people={people} me={l.me} defaultDay={day} unsaved={unsaved} />}
-            <ExpenseForm tripId={trip.id} people={people} me={l.me} defaultDay={day} />
+            {photos && <ReceiptAdd tripId={trip.id} people={people} me={l.me} tripDays={tripDays} unsaved={unsaved} />}
+            <ExpenseForm tripId={trip.id} people={people} me={l.me} tripDays={tripDays} />
           </section>
         )}
 
@@ -96,7 +93,7 @@ export default async function TripMoneyPage({ params }: { params: Promise<{ id: 
             <ul className="divide-y divide-line border-y border-line">
               {l.expenses.map((e) => (
                 <li key={e.id}>
-                  <ExpenseRow e={e} people={people} me={l.me} canEdit={l.organizer || e.mine} defaultDay={day} receiptId={receipts.get(e.id)} />
+                  <ExpenseRow e={e} people={people} me={l.me} canEdit={l.organizer || e.mine} tripDays={tripDays} receiptId={receipts.get(e.id)} />
                 </li>
               ))}
             </ul>
@@ -121,7 +118,7 @@ export default async function TripMoneyPage({ params }: { params: Promise<{ id: 
                   ))}
                 </ul>
               )}
-              <PaymentForm tripId={trip.id} people={people} me={l.me} defaultDay={day} />
+              <PaymentForm tripId={trip.id} people={people} me={l.me} tripDays={tripDays} />
             </div>
           </details>
         )}
@@ -142,7 +139,7 @@ export default async function TripMoneyPage({ params }: { params: Promise<{ id: 
               {log.map((e, i) => (
                 <li key={i} className="text-soft">
                   <span className="text-ink">{e.who}</span> {e.summary} ·{" "}
-                  {new Date(e.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  <LocalTime iso={new Date(e.at).toISOString()} />
                 </li>
               ))}
             </ul>

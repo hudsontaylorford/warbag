@@ -73,11 +73,12 @@ describeDb("Twang word help with Datamuse", () => {
       family: [{ word: "embers", syllables: 2 }],
       familyFrom: "datamuse",
     });
-    // Only Datamuse, and only the word (the other values are Datamuse's own switches).
+    // Only Datamuse, and only the word (the other values are Datamuse's own switches, and the key as k).
     expect(asked.length).toBe(8);
     for (const url of asked) {
       expect(url.origin + url.pathname).toBe("https://api.datamuse.com/words");
-      const values = [...url.searchParams].filter(([k]) => !["md", "max", "qe"].includes(k)).map(([, v]) => v);
+      expect(url.searchParams.get("k")).toBe("made-up-key");
+      const values = [...url.searchParams].filter(([k]) => !["md", "max", "qe", "k"].includes(k)).map(([, v]) => v);
       expect(values).toHaveLength(1);
       expect(["ember", "ember *", "ember*"]).toContain(values[0]); // the word, or Datamuse's "starts with" pattern for it
     }

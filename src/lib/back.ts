@@ -14,7 +14,22 @@ export type Back = { href: string; label: string };
 export function safeFrom(raw: string | string[] | undefined): string | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.length > 300) return null;
+  // Browsers drop tabs and line breaks from a URL, so "/\t/evil.example" is //evil.example.
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+  // And it must still be this site once a browser reads it.
+  try {
+    const url = new URL(value, SAME);
+    if (url.origin !== SAME || !url.pathname.startsWith("/") || url.pathname.startsWith("//")) return null;
+  } catch {
+    return null;
+  }
   return value;
+}
+const SAME = "https://same.invalid";
+
+/** Where to go after signing in: a same-site path (as safeFrom), else home. */
+export function safeNext(raw: string | string[] | undefined): string {
+  return safeFrom(raw) ?? "/home";
 }
 
 const PLACES: [RegExp, string][] = [

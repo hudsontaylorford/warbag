@@ -64,6 +64,31 @@ describeDb("moving a list to someone else (admins)", () => {
     expect((await getList(hudson, list)).recipientName).toBe("Grandpa");
   });
 
+  it("the person a list was for still never sees its claims after it moves away from them", async () => {
+    const momsList = await startMyGroupList(mom, groupId, year);
+    const scarf = await addItem(mom, momsList, "Scarf");
+    await claimItem(aunt, scarf);
+    const before = await getList(mom, momsList);
+    expect(before.claims.visible).toBe(false);
+    expect(before.items[0].claim).toBeUndefined();
+
+    await moveList(hudson, momsList, "name:", "Grandpa");
+    // Mom still sees the list (it's in her family), but not who's getting what on it.
+    const after = await getList(mom, momsList);
+    expect(after.recipientName).toBe("Grandpa");
+    expect(after.claims.visible).toBe(false);
+    expect(after.items[0].claim).toBeUndefined();
+    await expect(claimItem(mom, scarf)).rejects.toBeInstanceOf(AccessDenied);
+    // Others still see the claim.
+    expect((await getList(aunt, momsList)).items[0].claim?.mine).toBe(true);
+    // Moving it again (to Dad) keeps hiding claims from Mom, and from Dad as the new recipient.
+    await moveList(hudson, momsList, `user:${dad.id}`);
+    expect((await getList(mom, momsList)).claims.visible).toBe(false);
+    expect((await getList(dad, momsList)).claims.visible).toBe(false);
+    const row = await admin.query<{ former_recipient_ids: string[] }>("select former_recipient_ids from gyfte_lists where id = $1", [momsList]);
+    expect(row.rows[0].former_recipient_ids).toEqual([mom.id]);
+  });
+
   it("is for admins in the family only, and only for people in it", async () => {
     const list = await startMyGroupList(mom, groupId, year);
     await expect(moveList(aunt, list, `user:${aunt.id}`)).rejects.toBeInstanceOf(AccessDenied);

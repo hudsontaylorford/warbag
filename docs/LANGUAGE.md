@@ -16,10 +16,14 @@
 | Invite | Ask someone to join warbag or a group. |
 | Send sign-in invite | On a person's page: email someone already on warbag the invite again (at most 3 an hour). |
 | Signed in / Invited Dec 4, 2:46 PM / Not signed in yet | A person's status on People: they've signed in normally (a family or personal link doesn't count), else when the last invite was emailed, else neither. |
+| Assistant account | On a person's page, admins only: marks an AI agent's account (like Instinct). It can be a people manager but never an admin. |
+| Something went wrong / This page isn't here | The plain error and not-found pages; the error page's one action is "Try again". |
 | Nothing sent: … | An email didn't go, and why (box unticked, made-up address, the hourly limit, the email failed). Never shown with ✓. |
 | View | Can see it. |
 | Contribute | Can add to it (e.g. add items, claim a gift). |
 | Manage | Can change settings and sharing. |
+| People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |
+| Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 
 ## Gyfte places
 
@@ -38,8 +42,17 @@
 | {Name} can't see what's claimed or by whom. | One quiet line under the name on someone else's current list, for shoppers only (Hudson, 2026-12-08). Never shown to the person the list is for. |
 | I received this / Undo received | On your own list (More), from the list's day on: the gift arrived. It moves to the "Received (3)" tray, which everyone sees under that name; the list's managers also see "Marked received by Molly, Dec 9". "Undo received" puts it back. Replaces "Got it / Undo Got it" (Dec 3, superseded 2026-12-09: "Got it" was read as "OK"). |
 | Edit gift | The sheet that More opens on your own gift. Close (or Esc) leaves without saving; Save closes it once saved. |
+| No list yet | A person with no list for the year you're looking at (Family, the family link, My list). "No account yet" instead for a parent without an account; "No gifts yet" for a list with nothing on it. |
+| Claim undone | What you see after Undo on "You're getting this" (on a list or in I'm getting). |
+| (together) | A joint list for kids, after their names: "Kit & Lou (together)" on Family and in Move. In the import's "Who this is for" it's "Together". Replaces "Both / all (joint list)" (2026-12-11). |
+| Email me a sign-in link | On Start my list, signed in from the family's link, when your list for that Christmas is outside the family: putting it in the family needs an email sign-in. |
+| Couldn't copy. Select the link and copy it. | When Copy link (or Copy) can't use the clipboard; for a personal link the link is shown, selected, to copy by hand. |
+| This link isn't working | A family link that was replaced or turned off, a share link that was turned off, or a replaced personal link: "It may have been replaced or turned off. Ask whoever sent it for the new one." |
 | Add gifts from 2025 / Add to 2026 | Reusing gifts across years, from either end: on a current list, pick gifts from an earlier one; on a past list, add its gifts to this year's. (Replaces "Bring forward" and "Copy to".) |
 | Show pictures from links | An Account setting, off by default: a small picture from each gift's shop page. |
+| People who haven't joined | Admins: a parent without an account and lists under just a name, as one row per name, each with one Connect. |
+| Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
+| N gifts · N received | A list's size: every gift, and how many are already received (was "N got it"). |
 
 ## Mosey plan words
 
@@ -55,11 +68,6 @@
 | Pick this / Your pick | Choosing one option for yourself; tap your pick again to clear it. |
 | Who picked what | Everyone's pick for a set of options. |
 | Ungroup | Turns options back into ordinary stops, keeping picks. |
-| People who haven't joined | Admins: a parent without an account and lists under just a name, as one row per name, each with one Connect. |
-| Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
-| N gifts · N received | A list's size: every gift, and how many are already received (was "N got it"). |
-| People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |
-| Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 | Trip link | A link to a trip anyone can open: the plan and ideas, never money or members-only details; they can ask to join. (Was "View link".) |
 | Ask to join / Asking to join | Leaving a name and email on a trip link, or (signed in) asking from a trip's own page; the owner adds or declines. On a Gyfte family link, also beside a name that hasn't joined. Adding emails them a sign-in link. |
 | Past years | The closed list of earlier years on a family page or family link; this year shows on its own. |
@@ -72,6 +80,7 @@
 | Share link / Copy link | Sending the trip link: Share opens the phone's share sheet; Copy puts it on the clipboard. |
 | Join / Joined by link | Joining a trip from its trip link by picking your name, without an account (when the owner allows it). |
 | Your link | A person's own private link to a trip they joined by link, to come back on another device. |
+| Not linked yet / Which name is you? | A signed-in trip member whose account isn't linked to a name on the trip's people list: organizers see "Not linked yet" in People and households; the member sees "Which name is you? Ask an organizer to link you." where "I'm going" would be. Joining links them on its own when exactly one adult on the trip has their name. |
 | Save with your email | For someone who joined by link: add an email (checked with a code) to sign in anywhere. Their old link then stops working. |
 | Turn off | Stops something working for good (a trip link, or someone who joined by link). |
 | Invite by email | Adding someone to warbag and a trip in one step from Manage. |
@@ -94,7 +103,8 @@
 | Preset | Saved slider values, to put on the speaker later. |
 | Off target | How far the sound is from the target curve, in dB (lower is better). |
 | Good fit | The latest round needs no change worth making: keep what's on the speaker. |
-| View link | Anyone with it sees one setup without signing in; can't change anything. |
+| View link | Anyone with it sees one setup without signing in; can't change anything. Stops working when it's turned off, or when its owner loses Room Tuner access or is removed. |
+| Load the newer copy, Save this one instead | When a setup changed in another tab or on another device: drop this page's changes and load the newer copy, or save this page's copy over it. Setups keep no versions, so the newer copy is replaced. |
 | Record on this phone | Records a spot on the setup's own page instead of in Voice Memos. Spots wait on that phone until **Save as Round N** or **Discard these recordings**. |
 | Recorded here | A recording made with Record on this phone. A round of them is "iPhone mic, recorded here". |
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import type { TripDays } from "./useToday";
 import { discardReceiptAction, uploadReceiptAction, type ReceiptState } from "./actions";
 import { ExpenseForm } from "./ExpenseForm";
 import { Alert } from "@/components/ui/Alert";
@@ -48,13 +49,13 @@ export function ReceiptAdd({
   tripId,
   people,
   me,
-  defaultDay,
+  tripDays,
   unsaved = [],
 }: {
   tripId: string;
   people: P[];
   me: string | null;
-  defaultDay: string;
+  tripDays: TripDays;
   /** Photos uploaded earlier and never saved as an expense. */
   unsaved?: UnsavedReceipt[];
 }) {
@@ -129,7 +130,7 @@ export function ReceiptAdd({
             tripId={tripId}
             people={people}
             me={me}
-            defaultDay={defaultDay}
+            tripDays={tripDays}
             prefill={prefill}
             totals={totals}
             receiptId={current.receiptId}

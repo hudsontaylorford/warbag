@@ -21,7 +21,10 @@ import { cleanSetup, setupsInFile, type Setup, type SetupDoc } from "./setup";
  * - A setup is private to its owner: only they open, change or delete it.
  *   Admins don't see other people's setups.
  * - The owner can make one view-only link per setup; anyone with it sees
- *   that setup, signed in or not, until it's turned off.
+ *   that setup, signed in or not, until it's turned off, or the owner loses
+ *   Room Tuner access or is removed (checked on every open).
+ * - Saves send when the page last saw the setup; an older copy can't
+ *   overwrite a newer one without the person choosing to.
  * Refusals are AccessDenied, which pages show as "not found".
  */
 
@@ -30,6 +33,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_SETUPS = 100;
 
 type Row = { id: string; owner_id: string; name: string; doc: SetupDoc; updated_at: Date };
+
+/** A setup as its page loads it: the setup and when it last changed (ISO, milliseconds). */
+export type LoadedSetup = Setup & { savedAt: string };
+
+/** The page's copy is older than the server's (changed in another tab or on another device). */
+export class StaleCopy extends Error {}
 
 export type SetupSummary = { id: string; name: string; bands: number; rounds: number; updatedAt: Date };
 
@@ -69,8 +78,9 @@ export async function setupsFor(actor: Actor): Promise<SetupSummary[]> {
   return rows.map((r) => ({ id: r.id, name: r.name, bands: r.bands, rounds: r.rounds, updatedAt: r.updated_at }));
 }
 
-export async function getSetup(actor: Actor, id: string): Promise<Setup> {
-  return toSetup(await own(actor, id));
+export async function getSetup(actor: Actor, id: string): Promise<LoadedSetup> {
+  const r = await own(actor, id);
+  return { ...toSetup(r), savedAt: r.updated_at.toISOString() };
 }
 
 async function insert(actor: Actor, doc: SetupDoc): Promise<string> {
@@ -95,11 +105,37 @@ export async function createSetup(actor: Actor, raw: unknown): Promise<string> {
   return id;
 }
 
-/** Replaces the whole setup with what the page sends (after cleaning it). */
-export async function saveSetup(actor: Actor, id: string, raw: unknown): Promise<void> {
+/**
+ * Replaces the whole setup with what the page sends (after cleaning it).
+ * `base` is when the setup last changed as the page knows it. If it has
+ * changed since (another tab or device), the save is refused (StaleCopy)
+ * so an old copy can't overwrite newer rounds or presets. `force` saves
+ * anyway, replacing the newer copy. Returns when it changed now.
+ */
+export async function saveSetup(actor: Actor, id: string, raw: unknown, { base, force = false }: { base?: string | null; force?: boolean } = {}): Promise<string> {
   const r = await own(actor, id);
   const doc = cleanSetup(raw);
-  await pool.query("update roomtune_setups set name = $2, doc = $3, updated_at = now() where id = $1", [r.id, doc.name, JSON.stringify(doc)]);
+  const baseTime = base ? Date.parse(base) : NaN;
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // Locked, so two saves at once can't both pass the check.
+    const { rows } = await client.query<{ updated_at: Date }>("select updated_at from roomtune_setups where id = $1 and owner_id = $2 for update", [r.id, actor.id]);
+    if (!rows[0]) throw new AccessDenied();
+    // Milliseconds, as the page has them.
+    if (!force && Number.isFinite(baseTime) && rows[0].updated_at.getTime() > baseTime) throw new StaleCopy();
+    const { rows: done } = await client.query<{ updated_at: Date }>(
+      "update roomtune_setups set name = $2, doc = $3, updated_at = now() where id = $1 returning updated_at",
+      [r.id, doc.name, JSON.stringify(doc)],
+    );
+    await client.query("commit");
+    return done[0].updated_at.toISOString();
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 export async function deleteSetup(actor: Actor, id: string): Promise<void> {
@@ -162,10 +198,18 @@ export async function revokeSetupLink(actor: Actor, id: string, linkId: string):
   await revokeShareLink(actor, ref(r), linkId);
 }
 
-/** What a view link shows, or null if the link is unknown, off or for something else. */
+/**
+ * What a view link shows, or null if the link is unknown, off or for
+ * something else, or its owner no longer exists or has lost Room Tuner
+ * access (removal takes effect on the next open).
+ */
 export async function setupByLink(token: string): Promise<Setup | null> {
   const link = await resolveShareLink(token);
   if (!link || link.app !== APP || link.type !== "setup") return null;
   const r = await row(link.id);
-  return r ? toSetup(r) : null;
+  if (!r) return null;
+  const { rows } = await pool.query<{ id: string; isAdmin: boolean | null }>(`select id, "isAdmin" from "user" where id = $1`, [r.owner_id]);
+  const owner = rows[0];
+  if (!owner || !(await canUseApp({ id: owner.id, isAdmin: owner.isAdmin === true }, APP))) return null;
+  return toSetup(r);
 }

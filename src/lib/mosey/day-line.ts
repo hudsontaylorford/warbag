@@ -82,3 +82,11 @@ export function stayingChanges(days: string[], info: Record<string, { staying?: 
   }
   return out;
 }
+
+/**
+ * The Staying line a day card shows: where it changes (stayingChanges), and
+ * always on today's card, even when tonight is the same as last night.
+ */
+export function stayingShown(day: string, today: string | null, changed: string | undefined, own: string | undefined): string {
+  return changed || (day === today ? own : "") || "";
+}

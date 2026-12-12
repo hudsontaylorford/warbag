@@ -1,6 +1,6 @@
 # Gyfte member experience: plan
 
-Proposed 2026-12-02. Each step needs Hudson's go before it's built. **Done:** PR 3 claims (warbag PR 121) and PR 6 reuse (warbag PR 122), both live 2026-12-02. PR 1 (warbag PR 123) and PR 2 (PR 125) built in the Gyfte chat; PR 4 built 2026-12-03. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
+Proposed 2026-12-02. **Done, all live:** PR 1 (123), PR 2 (125), PR 3 (121), PR 4 (127), PR 5 (129), PR 6 (122), PR 7 (131). Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
 
 Goal: before the family is invited, a member's Gyfte is as plain as Mosey: open the link, get in, see lists, add gifts, claim gifts. The organizer tools are still there, folded under **Manage**.
 
@@ -34,7 +34,7 @@ Three steps reverse a recorded decision. Hudson decides each one (marked **Decis
 
 Each PR is small and stands alone. Follow CLAUDE.md for every one: phone width first, side by side with live, LANGUAGE.md for labels, DESIGN.md and DECISIONS.md when a rule changes, tests for any access rule, and STATUS.md after shipping.
 
-### PR 1 · Family link: no dead ends (L1 + L2)
+### PR 1 · Family link: no dead ends (L1 + L2) · **Done** (PR 123)
 
 1. **The approval email.** Approving an Ask to join sends the This-is-me sign-in email to the person, reusing `sendThisIsMe`'s email from `src/lib/gyfte/groups.ts`. Like Mosey, approving always emails. The Ask-to-join confirmation says "We'll email you when you're in."
 2. **Rows without an account** get a quiet "Ask to join" link on the row. It opens the Ask form with the name filled in. If the name is a placeholder parent, the request carries the name, and approving it connects them to that placeholder with the Connect step from PR 110.
@@ -43,7 +43,7 @@ Each PR is small and stands alone. Follow CLAUDE.md for every one: phone width f
 
 Size S. Do it before inviting the family.
 
-### PR 2 · The list page: Manage list (P0-1)
+### PR 2 · The list page: Manage list (P0-1) · **Done** (PR 125)
 
 1. On your own list, keep showing: Add (with Paste a list), the gifts, Got it, and the sharing status line. Viewing anyone else's list stays exactly as it is (the brief says don't regress it).
 2. One `<details>` called **Manage list**, matching Mosey's and Family's "Manage" (LANGUAGE.md: "A closed section for organizer tools"). Inside it go sharing changes, Who it's for and Date, Copy to {year} (past lists), Move to someone else (admins) and Delete. Today these are four separate sections.
@@ -101,6 +101,8 @@ One pass with LANGUAGE.md:
 - One verb per action across Gyfte and Mosey: Add, Save, Undo, Delete.
 
 Size S. Any time.
+
+Superseded 2026-12-09: Got it became I received this (PR 157).
 
 ### Later · Email everyone their sign-in (L3) · **Replaced** by personal links texted from Family → Manage (2026-12-04)
 

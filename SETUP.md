@@ -92,10 +92,10 @@ Keep `BETTER_AUTH_SECRET` forever. Changing it signs everyone out.
 
 ## Part F · Check it works (2 minutes)
 
-1. On your phone, open **https://warbag.rodeo**. You should see "warbag · Coming soon" and a **Sign in** link.
+1. On your phone, open **https://warbag.rodeo**. You should see a cream W, "warbag" and a **Sign in** link on navy.
 2. Tap **Sign in**, enter your `OWNER_EMAIL`, tap **Send code**.
 3. Within a minute an email arrives from **warbag** (`hudson@warbag.rodeo`), subject "123456 is your sign-in code". Check spam the first time.
-4. Enter the code and tap **Sign in**. You should land on your warbag home showing "Signed in as" your email.
+4. Enter the code and tap **Sign in**. You should land on your warbag home: "Hi, Hudson" (or "Hi" if your account has no name yet) and your apps.
 
 If no email arrives: **Vercel → project `warbag` → Logs**, filter for "Email", and send Claude a screenshot.
 
@@ -141,7 +141,7 @@ To bring in your setups from the old page: **Room Tuner → Import setups →** 
 
 ## Part I · Jot (5 minutes once, then 1 minute per person)
 
-Jot uses the database it already has and sends reminders through the Resend email from Part C. A GitHub Actions schedule ("Jot reminders", every 5 minutes, often a few minutes late) asks warbag to send due reminders. One secret, saved in both Vercel and GitHub, makes sure only that schedule can.
+Jot uses the database it already has and sends reminders through the Resend email from Part C. A GitHub Actions schedule ("Jot reminders", asks for every 5 minutes, but GitHub often runs it hours late) asks warbag to send due reminders. One secret, saved in both Vercel and GitHub, makes sure only that schedule can.
 
 1. 🟢 PRODUCTION · make a secret: on a Mac, open Terminal and run `openssl rand -hex 32`. Copy the 64 letters and numbers it prints.
 2. 🟢 PRODUCTION · **Vercel → project `warbag` → Settings → Environment Variables → Add**. Key: `CRON_SECRET`. Value: the secret from step 1. Environments: **Production** only. **Save**.
@@ -156,6 +156,24 @@ Jot for someone:
 3. Check: they sign in and see **Jot** in their launcher. You always have it as an admin.
 
 To bring in your notes from the old Stickies: copy `data/notes.json` (and `data/trash.json`, if you want its Trash) from the old box, then **Jot → Import from Stickies →** pick the file **→ Import**. You should see "Imported N notes ✓" and your notes on the board, newest of the old order first.
+
+## Part J · Twang (2 minutes once, then 1 minute per person)
+
+Twang uses the database it already has. Voice memos use the Blob store from Part G (`BLOB_READ_WRITE_TOKEN`); nothing new to create.
+
+1. 🟢 PRODUCTION · **Vercel → project `warbag` → Settings → Environment Variables → Add.** Done 2026-12-11.
+
+| Key | Value | Environments | Sensitive |
+|---|---|---|---|
+| `DATAMUSE_API_KEY` | the key Datamuse emailed Hudson | Production only | On |
+
+2. Check: open a song and look up a word. Rhymes with no note under them came from Datamuse. "From warbag's own word lists." means Datamuse didn't answer; **Vercel → project `warbag` → Logs**, filter for "Datamuse refused", shows any refusal (status and query type only).
+
+Twang for someone:
+
+1. 🟢 PRODUCTION · **https://warbag.rodeo → People →** the person.
+2. Under **Apps**, tick **Twang** and tap **Save**.
+3. Check: they sign in and see **Twang** in their launcher. You always have it as an admin.
 
 ## Later
 

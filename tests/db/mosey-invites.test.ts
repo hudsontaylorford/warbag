@@ -5,6 +5,7 @@ import { InputError } from "@/lib/errors";
 import { createTrip, createTripLink, getTrip, revokeTripLink, setTripOrganizers, tripSharing } from "@/lib/mosey/trips";
 import { approveTripJoin, declineTripJoin, inviteToTrip, requestToJoinTrip, requestToJoinTripById, TRIP_JOIN_LIMIT, tripJoinRequests } from "@/lib/mosey/invites";
 import { pool } from "@/lib/db";
+import { addPerson } from "@/lib/mosey/ledger";
 
 // Made-up people only.
 let hudson: Actor, helper: Actor, outsider: Actor;
@@ -117,5 +118,63 @@ describeDb("Mosey: getting people into a trip", () => {
     await expect(requestToJoinTrip(link.token, { name: "B", email: "b@example.test" })).rejects.toThrow(/Try again in an hour/);
     await revokeTripLink(hudson, tripId, link.id);
     await expect(requestToJoinTrip(link.token, { name: "C", email: "c@example.test" })).rejects.toThrow(/isn't working/);
+  });
+
+  it("joining links them to the trip's person with the same name, only when it's certain", async () => {
+    const linkOf = async (trip: string, name: string) =>
+      (await admin.query("select user_id from mosey_people where trip_id = $1 and name = $2", [trip, name])).rows.map((r) => r.user_id as string | null);
+    const invite = async (name: string, trip = tripId) => {
+      const email = `${crypto.randomUUID()}@example.test`;
+      await inviteToTrip(hudson, trip, { name, email, role: "contribute", sendEmail: false });
+      return (await userByEmail(email))!;
+    };
+    const other = await createTrip(hudson, maine);
+    await addPerson(hudson, tripId, { name: "greg  FORD" }); // saved as "greg FORD";
+    await addPerson(hudson, other, { name: "Greg Ford" });
+    await addPerson(hudson, tripId, { name: "Ann" });
+    await addPerson(hudson, tripId, { name: "ann" });
+    await addPerson(hudson, tripId, { name: "Lily", kid: true });
+    await addPerson(hudson, tripId, { name: "Zoe", kid: true });
+    await addPerson(hudson, tripId, { name: "zoe" });
+
+    // One match, ignoring case and spaces; never the same name on another trip.
+    const greg = await invite("GregFord");
+    expect(await linkOf(tripId, "greg FORD")).toEqual([greg]);
+    expect(await linkOf(other, "Greg Ford")).toEqual([null]);
+    // Already linked on this trip: inviting again (by another name) changes nothing.
+    await addPerson(hudson, tripId, { name: "Gregory" });
+    await inviteToTrip(hudson, tripId, { name: "Gregory", email: (await admin.query(`select email from "user" where id = $1`, [greg])).rows[0].email, role: "contribute", sendEmail: false });
+    expect(await linkOf(tripId, "Gregory")).toEqual([null]);
+    // No match, or two: left for an organizer.
+    await invite("Bethany");
+    await invite("Ann");
+    expect([...(await linkOf(tripId, "Ann")), ...(await linkOf(tripId, "ann"))]).toEqual([null, null]);
+    // Kids are never linked; an adult with the same name is.
+    await invite("Lily");
+    expect(await linkOf(tripId, "Lily")).toEqual([null]);
+    const zoe = await invite("Zoe");
+    expect([...(await linkOf(tripId, "Zoe")), ...(await linkOf(tripId, "zoe"))]).toEqual([null, zoe]);
+    expect((await admin.query("select count(*)::int as n from mosey_people where user_id is not null and trip_id = any($1::uuid[])", [[tripId, other]])).rows[0].n).toBe(2);
+    // The money log says who linked whom.
+    const logged = await admin.query("select actor_id from mosey_money_log where trip_id = $1 and action = 'person.update'", [tripId]);
+    expect(logged.rows.map((r) => r.actor_id)).toEqual([hudson.id, hudson.id]);
+  });
+
+  it("Ask to join and adding a co-organizer link the same way", async () => {
+    await addPerson(hudson, tripId, { name: "Aunt May" });
+    await addPerson(hudson, tripId, { name: "Helper Person" });
+    await createTripLink(hudson, tripId);
+    const [link] = (await tripSharing(hudson, tripId)).links;
+    const email = `${crypto.randomUUID()}@example.test`;
+    await requestToJoinTrip(link.token, { name: "aunt may", email });
+    const [req] = await tripJoinRequests(hudson, tripId);
+    await approveTripJoin(hudson, req.id);
+    const aunt = await userByEmail(email);
+    const linked = async (name: string) => (await admin.query("select user_id from mosey_people where trip_id = $1 and name = $2", [tripId, name])).rows[0].user_id;
+    expect(await linked("Aunt May")).toBe(aunt);
+
+    await admin.query(`update "user" set name = 'Helper Person' where id = $1`, [helper.id]);
+    await setTripOrganizers(hudson, tripId, [helper.id]);
+    expect(await linked("Helper Person")).toBe(helper.id);
   });
 });

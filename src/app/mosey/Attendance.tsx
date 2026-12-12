@@ -91,6 +91,7 @@ export function Attendance({
           {open ? "Done" : summary}
         </button>
         {me && !open && <Choices stopId={stopId} person={me} state={stateOf.get(me.id) ?? null} labels={["I'm going", "Maybe"]} groupLabel="Are you going?" />}
+        {!me && !organizer && !open && people.length > 0 && <span className="text-soft">Which name is you? Ask an organizer to link you.</span>}
       </div>
       {open && (
         <div className="rounded-[var(--radius-control)] bg-wash px-3 py-1">

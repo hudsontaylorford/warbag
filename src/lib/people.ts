@@ -16,6 +16,7 @@ import type { PoolClient } from "pg";
 import { APPS } from "./apps";
 import { sendEmail, type Email } from "./email";
 import { renderEmail, WARBAG } from "./email-layout";
+import { removeRecordingFiles } from "./twang/recordings";
 import { siteUrl } from "./site";
 
 /**
@@ -111,6 +112,8 @@ export type Person = {
   name: string;
   isAdmin: boolean;
   peopleManager: boolean;
+  /** An assistant (AI agent) account: never an admin. */
+  isAssistant: boolean;
   groupIds: string[];
   apps: string[];
   signedInAt: Date | null;
@@ -122,20 +125,45 @@ export type Person = {
 /** When the last sign-in invite was emailed to `u` (audit 'person.invite.email'). */
 const INVITED_AT = `(select max(a.created_at) from audit_events a where a.action = 'person.invite.email' and a.target = 'user/' || u.id)`;
 
-/** One person, with their groups and the apps given to them directly. */
+/**
+ * One person, with their groups and the apps given to them directly. Trip
+ * guests aren't people here (they belong to their trips): null, like
+ * someone who doesn't exist.
+ */
 export async function getPerson(actor: Actor, userId: string): Promise<Person | null> {
   manager(actor);
   const { rows } = await pool.query(
-    `select u.id, u.email, u.name, u."isAdmin", u."isPeopleManager" as "peopleManager",
+    `select u.id, u.email, u.name, u."isAdmin", u."isPeopleManager" as "peopleManager", u."isAssistant",
        coalesce((select array_agg(group_id::text) from group_members where user_id = u.id), '{}') as "groupIds",
        coalesce((select array_agg(app) from app_grants where user_id = u.id), '{}') as apps,
        u."signedInAt", ${INVITED_AT} as "invitedAt",
        (coalesce(u."isGuest", false) or u.email like '%.invalid'
          or exists (select 1 from sample_people s where s.user_id = u.id)) as "noInvites"
-     from "user" u where u.id = $1`,
+     from "user" u where u.id = $1 and not coalesce(u."isGuest", false)`,
     [userId],
   );
   return rows[0] ?? null;
+}
+
+/**
+ * Someone who may hold a role (admin, people manager, assistant): a real
+ * person with their own sign-in. Never a trip guest, a made-up sample person
+ * or a made-up (.invalid) address.
+ */
+type RoleTarget = { email: string; isAdmin: boolean; isAssistant: boolean };
+async function roleTarget(db: Pick<PoolClient, "query">, userId: string, lock = false): Promise<RoleTarget> {
+  const { rows } = await db.query<RoleTarget & { isGuest: boolean | null; sample: boolean }>(
+    `select u.email, u."isAdmin", u."isAssistant", u."isGuest",
+       exists (select 1 from sample_people s where s.user_id = u.id) as sample
+     from "user" u where u.id = $1${lock ? " for update" : ""}`,
+    [userId],
+  );
+  const person = rows[0];
+  if (!person || person.isGuest) throw new InputError("That person isn't on warbag anymore.");
+  if (person.sample || person.email.toLowerCase().endsWith(".invalid")) {
+    throw new InputError("Only people with their own sign-in can have this.");
+  }
+  return person;
 }
 
 /** At most this many sign-in invites to one person an hour, so a double tap doesn't spam them. */
@@ -298,6 +326,7 @@ export async function renamePerson(actor: Actor, userId: string, name: string): 
 export async function removePerson(actor: Actor, userId: string): Promise<void> {
   requireAdmin(actor);
   if (userId === actor.id) throw new InputError("You can't remove yourself.");
+  let recordingFiles: string[] = [];
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -321,12 +350,18 @@ export async function removePerson(actor: Actor, userId: string): Promise<void> 
     // Mosey trips they organize move to the admin too, with their plans,
     // expenses, payments and statements; nothing about the trip is lost.
     const trips = await client.query("update mosey_trips set owner_id = $2, updated_at = now() where owner_id = $1", [userId, actor.id]);
+    // Their Jot notes, Twang songs and recordings and Room Tuner setups are
+    // deleted with them (on delete cascade). Twang audio lives in Blob, so
+    // note its files now and delete them once the removal has committed.
+    const files = await client.query<{ blob_path: string }>("select blob_path from twang_recordings where owner_id = $1", [userId]);
+    recordingFiles = files.rows.map((r) => r.blob_path);
     const { rows } = await client.query<{ email: string }>(`delete from "user" where id = $1 returning email`, [userId]);
     if (rows[0]) {
       await audit(client, actor.id, "person.remove", `user/${userId}`, {
         email: rows[0].email,
         gyfteListsMovedToActor: moved.rowCount ?? 0,
         moseyTripsMovedToActor: trips.rowCount ?? 0,
+        twangRecordingFilesDeleted: recordingFiles.length,
       });
     }
     await client.query("commit");
@@ -336,15 +371,23 @@ export async function removePerson(actor: Actor, userId: string): Promise<void> 
   } finally {
     client.release();
   }
+  // Best effort, after the commit: a failure is logged, the person is already gone.
+  if (recordingFiles.length) await removeRecordingFiles(recordingFiles);
 }
 
+export type RemovalImpact = { lists: number; claims: number; trips: number; notes: number; songs: number; recordings: number; setups: number };
+
 /** What removing someone would change, for the confirmation text. */
-export async function removalImpact(actor: Actor, userId: string): Promise<{ lists: number; claims: number; trips: number }> {
+export async function removalImpact(actor: Actor, userId: string): Promise<RemovalImpact> {
   requireAdmin(actor);
-  const { rows } = await pool.query<{ lists: number; claims: number; trips: number }>(
+  const { rows } = await pool.query<RemovalImpact>(
     `select (select count(*)::int from gyfte_lists where owner_id = $1) as lists,
             (select count(*)::int from gyfte_claims where claimer_id = $1 and item_id is not null) as claims,
-            (select count(*)::int from mosey_trips where owner_id = $1) as trips`,
+            (select count(*)::int from mosey_trips where owner_id = $1) as trips,
+            (select count(*)::int from jot_notes where owner_id = $1) as notes,
+            (select count(*)::int from twang_songs where owner_id = $1) as songs,
+            (select count(*)::int from twang_recordings where owner_id = $1) as recordings,
+            (select count(*)::int from roomtune_setups where owner_id = $1) as setups`,
     [userId],
   );
   return rows[0];
@@ -389,7 +432,14 @@ export async function listGroups(actor: Actor): Promise<GroupRow[]> {
   return rows;
 }
 
-export type Group = { id: string; name: string; memberIds: string[]; apps: string[] };
+export type Group = {
+  id: string;
+  name: string;
+  memberIds: string[];
+  apps: string[];
+  /** The Gyfte family this group is the people of, if any: deleted from Gyfte, never here. */
+  gyfteFamilyId: string | null;
+};
 
 export async function getGroup(actor: Actor, groupId: string): Promise<Group | null> {
   manager(actor);
@@ -397,7 +447,8 @@ export async function getGroup(actor: Actor, groupId: string): Promise<Group | n
   const { rows } = await pool.query(
     `select g.id, g.name,
        coalesce((select array_agg(user_id) from group_members where group_id = g.id), '{}') as "memberIds",
-       coalesce((select array_agg(app) from app_grants where group_id = g.id), '{}') as apps
+       coalesce((select array_agg(app) from app_grants where group_id = g.id), '{}') as apps,
+       (select f.id from gyfte_groups f where f.access_group_id = g.id) as "gyfteFamilyId"
      from groups g where g.id = $1`,
     [groupId],
   );
@@ -422,6 +473,11 @@ export async function setGroupMembers(actor: Actor, groupId: string, userIds: st
   const adding = [...want].filter((id) => !have.has(id));
   const removing = [...have].filter((id) => !want.has(id));
   for (const id of [...adding, ...removing]) await checkTarget(actor, id);
+  if (adding.length) {
+    // Only people on warbag: never a trip guest or someone who doesn't exist.
+    const { rows } = await pool.query<{ id: string }>(`select id from "user" where id = any($1) and not coalesce("isGuest", false)`, [adding]);
+    if (rows.length !== adding.length) throw new InputError("That person isn't on warbag anymore.");
+  }
   for (const id of adding) await addToGroup(as, groupId, id);
   for (const id of removing) await removeFromGroup(as, groupId, id);
 }
@@ -448,8 +504,32 @@ export async function newGroup(actor: Actor, name: string): Promise<string> {
 export async function setPeopleManager(actor: Actor, userId: string, on: boolean): Promise<void> {
   requireAdmin(actor);
   if (userId === actor.id) throw new InputError("You're an admin already.");
+  const person = await roleTarget(pool, userId);
+  if (on && person.isAdmin) throw new InputError("Admins can do all of this already.");
   await pool.query(`update "user" set "isPeopleManager" = $2, "updatedAt" = now() where id = $1`, [userId, on]);
   await audit(pool, actor.id, on ? "person.peopleManager.on" : "person.peopleManager.off", `user/${userId}`);
+}
+
+/**
+ * Marks an account as an assistant (an AI agent, like Instinct), or not.
+ * Admins only, never themselves, logged. An assistant is never an admin
+ * (CLAUDE.md): an admin can't be marked, and setAdmin refuses a marked one.
+ */
+export async function setAssistant(actor: Actor, userId: string, on: boolean): Promise<void> {
+  requireAdmin(actor);
+  if (userId === actor.id) throw new InputError("You can't mark your own account.");
+  if (on) {
+    const person = await roleTarget(pool, userId);
+    if (person.isAdmin) throw new InputError("Remove their admin access first. An assistant can't be an admin.");
+  }
+  const { rowCount } = await pool.query(`update "user" set "isAssistant" = $2, "updatedAt" = now() where id = $1 and "isAssistant" <> $2`, [userId, on]);
+  if (rowCount) await audit(pool, actor.id, on ? "person.assistant.on" : "person.assistant.off", `user/${userId}`);
+}
+
+async function adminRow(db: Pick<PoolClient, "query">, userId: string): Promise<RoleTarget> {
+  const { rows } = await db.query<RoleTarget>(`select email, "isAdmin", "isAssistant" from "user" where id = $1 for update`, [userId]);
+  if (!rows[0]) throw new InputError("That person isn't on warbag anymore.");
+  return rows[0];
 }
 
 /**
@@ -470,15 +550,10 @@ export async function setAdmin(actor: Actor, userId: string, on: boolean): Promi
     await client.query("begin");
     // Lock every admin row, so two admins removing each other at once can't leave nobody.
     await client.query(`select id from "user" where "isAdmin" for update`);
-    const { rows } = await client.query<{ email: string; isAdmin: boolean; isGuest: boolean | null }>(
-      `select email, "isAdmin", "isGuest" from "user" where id = $1 for update`,
-      [userId],
-    );
-    const person = rows[0];
-    if (!person) throw new InputError("That person isn't on warbag anymore.");
-    if (on && (person.isGuest || person.email.toLowerCase().endsWith(".invalid"))) {
-      throw new InputError("Only people with their own sign-in can be admins.");
-    }
+    // Making an admin: only a real person with their own sign-in, never an assistant.
+    // Removing admin works on any account that has it.
+    const person = on ? await roleTarget(client, userId, true) : await adminRow(client, userId);
+    if (on && person.isAssistant) throw new InputError("An assistant account can't be an admin.");
     if (!on && person.isAdmin) {
       const others = await client.query(`select count(*)::int as n from "user" where "isAdmin" and id <> $1`, [userId]);
       if (others.rows[0].n < 1) throw new InputError("warbag needs at least one admin.");

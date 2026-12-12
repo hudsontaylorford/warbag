@@ -104,8 +104,15 @@ function PersonRow({ tripId, p, households, accounts }: { tripId: string; p: Per
 /** Organizer: who's in the money, their households, and linked accounts. */
 export function PeopleManager({ tripId, people, households, accounts }: { tripId: string; people: Person[]; households: Household[]; accounts: Account[] }) {
   const [state, add, adding] = useActionState(addPersonAction, {});
+  // Signed-in members no name is linked to yet: they don't see "I'm going" or "You owe".
+  const unlinked = accounts.filter((a) => !people.some((p) => p.userId === a.id));
   return (
     <div className="flex flex-col gap-4">
+      {unlinked.length > 0 && (
+        <p className="text-sm">
+          <span className="font-semibold">Not linked yet:</span> {unlinked.map((a) => a.name).join(", ")}. Edit their name below and pick their sign-in.
+        </p>
+      )}
       {people.length > 0 && (
         <ul className="divide-y divide-line border-y border-line">
           {people.map((p) => (

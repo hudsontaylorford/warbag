@@ -2,7 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { pool } from "../db";
 import { InputError } from "../errors";
-import { AccessDenied, type Actor } from "../access";
+import { AccessDenied, requireFullSignIn, type Actor } from "../access";
 import { canUseGyfte } from "./data";
 import { giftKey, kidNamesKey, namesIn, readGiftSheet, type SheetImport } from "./sheet-import";
 import { applyPlan, type ImportPlan } from "./import-plan";
@@ -17,7 +17,13 @@ import { applyPlan, type ImportPlan } from "./import-plan";
 export const IMPORT_MAX_BYTES = 900_000; // under the 1 MB form limit
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Importing a spreadsheet makes lists and shares them with a family, so it
+ * needs a full sign-in: never from a family link (CLAUDE.md, family-link
+ * sign-ins). Every step below checks, not just the page.
+ */
 export async function createImportDraft(actor: Actor, fileName: string, bytes: ArrayBuffer): Promise<string> {
+  requireFullSignIn(actor);
   if (!(await canUseGyfte(actor))) throw new AccessDenied();
   if (bytes.byteLength === 0) throw new InputError("Choose a file first.");
   if (bytes.byteLength > IMPORT_MAX_BYTES) throw new InputError("That file is too big. Gift sheets are usually well under 1 MB.");
@@ -55,6 +61,7 @@ export type ImportDraft = {
 };
 
 async function loadDraft(actor: Actor, id: string) {
+  requireFullSignIn(actor);
   if (!UUID.test(id)) throw new AccessDenied();
   const { rows } = await pool.query(
     `select id, owner_id, file_name as "fileName", created_at as "createdAt", applied_at as "appliedAt", data
@@ -155,6 +162,7 @@ export async function getImportDraft(actor: Actor, id: string): Promise<ImportDr
 
 /** The person's open (not yet imported) draft, if any. */
 export async function openDraftId(actor: Actor): Promise<string | null> {
+  requireFullSignIn(actor);
   const { rows } = await pool.query<{ id: string }>(
     "select id from gyfte_imports where owner_id = $1 and applied_at is null order by created_at desc limit 1",
     [actor.id],
