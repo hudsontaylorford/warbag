@@ -23,6 +23,7 @@ import {
   publicGroupPage,
   returnPath,
   sendThisIsMe,
+  emailMeSignIn,
   setFamilyLink,
   startMyGroupList,
 } from "@/lib/gyfte/groups";
@@ -140,6 +141,18 @@ describeDb("family links and This is me", () => {
     for (let i = 0; i < 3; i++) await sendThisIsMe(token, aunt.id, headers());
     await expect(sendThisIsMe(token, aunt.id, headers())).rejects.toBeInstanceOf(InputError);
     await sendThisIsMe(token, molly.id, headers()); // others aren't blocked
+  });
+
+  it("parallel taps can't get past the limit, from This is me or Email me a sign-in link", async () => {
+    const token = (await setFamilyLink(hudson, groupId, true))!;
+    const results = await Promise.allSettled([
+      ...Array.from({ length: 6 }, () => sendThisIsMe(token, aunt.id, headers())),
+      ...Array.from({ length: 6 }, () => emailMeSignIn({ ...aunt, familyOnly: groupId }, groupId, headers())),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason instanceof InputError)).toBe(true);
+    const n = await admin.query("select count(*)::int as n from sign_in_link_sends where user_id = $1", [aunt.id]);
+    expect(n.rows[0].n).toBe(3);
   });
 
   it("sends members who open the link to the real group page", async () => {

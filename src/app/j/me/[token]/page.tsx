@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Monogram } from "@/components/ui/Monogram";
 import { previewMetadata } from "@/lib/preview";
-import { openPersonalLink } from "@/lib/gyfte/personal-links";
+import { alreadyInFor, openPersonalLink } from "@/lib/gyfte/personal-links";
 import { returnPath } from "@/lib/gyfte/groups";
-import { currentUser } from "@/lib/session";
+import { currentActor, currentUser } from "@/lib/session";
 import { OpenPersonalLink } from "../../OpenPersonalLink";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -26,8 +26,9 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  */
 export default async function PersonalLinkPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [link, user] = await Promise.all([openPersonalLink(token), currentUser({ allow: "gyfte" })]);
-  if (link && user?.id === link.userId) redirect(await returnPath(link.groupId));
+  const [link, user, me] = await Promise.all([openPersonalLink(token), currentUser({ allow: "gyfte" }), currentActor({ allow: "gyfte" })]);
+  // Straight in only if this phone is already them for this family (a sign-in for another family isn't).
+  if (link && alreadyInFor(me, link)) redirect(await returnPath(link.groupId));
   return (
     // Look B: the greeting fills the screen, the one button sits in thumb reach at the bottom.
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">

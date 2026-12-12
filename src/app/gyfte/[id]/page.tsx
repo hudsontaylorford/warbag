@@ -132,7 +132,7 @@ export default async function ListPage({
           <ul className={cards}>
             {wanted.map((item) => (
               <li key={item.id}>
-                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
+                <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} receivedFrom={list.occasionDate} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} />
               </li>
             ))}
           </ul>
@@ -146,7 +146,7 @@ export default async function ListPage({
             <ul className="divide-y divide-line border-t border-line">
               {received.map((item) => (
                 <li key={item.id}>
-                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} flat />
+                  <ItemRow item={item} store={item.links[0] ? storeName(item.links[0]) : ""} canEdit={canEdit} canClaim={list.claims.canClaim} canMarkReceived={list.canMarkReceived} receivedFrom={list.occasionDate} history={editHistory} readOnly={Boolean(previewName)} picture={pictures} flat />
                 </li>
               ))}
             </ul>

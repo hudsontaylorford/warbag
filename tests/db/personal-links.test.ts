@@ -54,7 +54,21 @@ describeDb("personal links", () => {
     expect(await enterByPersonalLink(token, headers(), null)).toBe(`/gyfte/groups/${groupId}`);
     expect(await sessions(robin.id)).toEqual([`gyfte:${groupId}`]);
     // Already them on this phone: straight in, no second session.
-    expect(await enterByPersonalLink(token, headers(), robin.id)).toBe(`/gyfte/groups/${groupId}`);
+    expect(await enterByPersonalLink(token, headers(), robin)).toBe(`/gyfte/groups/${groupId}`);
+    expect(await sessions(robin.id)).toHaveLength(1);
+  });
+
+  it("a personal link for another family signs in for that family, even when signed in from this one", async () => {
+    const second = await createGyfteGroup(hudson, "Ross Family");
+    await addToGroup(hudson, (await groupPage(hudson, second)).accessGroupId, robin.id);
+    const secondToken = (await personalLinksFor(hudson, second)).find((p) => p.userId === robin.id)!.token;
+    const robinFord = { ...robin, familyOnly: groupId };
+    // Scoped to the Ford family: the Ross link signs in for Ross, not a dead end.
+    expect(await enterByPersonalLink(secondToken, headers(), robinFord)).toBe(`/gyfte/groups/${second}`);
+    expect(await sessions(robin.id)).toEqual([`gyfte:${second}`]);
+    // Already in for this family, or fully signed in: straight in.
+    expect(await enterByPersonalLink(secondToken, headers(), { ...robin, familyOnly: second })).toBe(`/gyfte/groups/${second}`);
+    expect(await enterByPersonalLink(secondToken, headers(), robin)).toBe(`/gyfte/groups/${second}`);
     expect(await sessions(robin.id)).toHaveLength(1);
   });
 

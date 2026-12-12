@@ -118,11 +118,24 @@ export async function openPersonalLink(token: string): Promise<OpenLink | null> 
  * this family only, unless it's already signed in as them. Their name on
  * the family link is taken from then on (a tap there gets the email).
  */
-export async function enterByPersonalLink(token: string, headers: Headers, signedInAs: string | null): Promise<string | null> {
+/**
+ * Is this phone already in as that person, for that family? A full sign-in
+ * counts; a family-link sign-in only for the same family (one for family A
+ * can't open family B, so B's link must sign in for B).
+ */
+export function alreadyInFor(signedIn: Pick<Actor, "id" | "familyOnly"> | null, link: { userId: string; groupId: string }): boolean {
+  return !!signedIn && signedIn.id === link.userId && (!signedIn.familyOnly || signedIn.familyOnly === link.groupId);
+}
+
+export async function enterByPersonalLink(
+  token: string,
+  headers: Headers,
+  signedIn: Pick<Actor, "id" | "familyOnly"> | null,
+): Promise<string | null> {
   const link = await openPersonalLink(token);
   if (!link) return null;
   const path = await returnPath(link.groupId);
-  if (signedInAs === link.userId) return path;
+  if (alreadyInFor(signedIn, link)) return path;
   await pool.query(
     `insert into gyfte_family_entries (group_id, user_id, how) values ($1, $2, 'personal-link') on conflict do nothing`,
     [link.groupId, link.userId],
