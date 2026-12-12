@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { AccessDenied, audit, canUseApp, type Actor } from "../access";
@@ -161,17 +162,36 @@ export type ImportedSong = {
 };
 
 /**
- * Brings in one song from a Master Writer export, with no folder (Hudson,
- * 2026-12-09). `key` is Master Writer's id for the song: a song imported
- * before from the same export is left as it is (edits made in Twang stay).
+ * Brings in one imported song (Hudson, 2026-12-09; into an import folder
+ * since 2026-12-12). A song imported before is left as it is (edits made in
+ * Twang stay), wherever it is now:
+ * - from Master Writer, `key` is its id for the song;
+ * - from text files (Apple Notes through the Shortcut, or any .txt), the
+ *   song is known by its title and lyrics, and `written` can come with it.
+ * `folderId` is the import's folder (importFolder), or null.
  */
 export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSong> {
   await requireApp(actor);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const key = String(r.key ?? "");
-  if (!/^\d{1,20}$/.test(key)) throw new InputError("This song's Master Writer id couldn't be read.");
-  const importKey = `mw:${key}`;
-  const f = cleanFields({ title: r.title, lyrics: r.lyrics, folderId: null });
+  const fromText = r.source === "text";
+  const f = cleanFields({ title: r.title, lyrics: r.lyrics, folderId: r.folderId ?? null });
+  let importKey: string;
+  if (fromText) {
+    importKey = `txt:${createHash("sha256").update(`${f.title}\n${f.lyrics}`).digest("hex")}`;
+  } else {
+    const key = String(r.key ?? "");
+    if (!/^\d{1,20}$/.test(key)) throw new InputError("This song's Master Writer id couldn't be read.");
+    importKey = `mw:${key}`;
+  }
+  if (!f.title && !f.lyrics) throw new InputError("This song has no words, so it wasn't imported.");
+  // A date that doesn't fit is dropped: the song still comes in.
+  let written: Written = { year: null, month: null };
+  if (fromText) {
+    try {
+      written = cleanWritten(r.written ?? {});
+    } catch {}
+  }
+  await checkFolder(actor, f.folderId);
   const existing = async () => {
     const { rows } = await pool.query<{ id: string; trashed_at: Date | null }>(
       "select id, trashed_at from twang_songs where owner_id = $1 and import_key = $2",
@@ -183,9 +203,9 @@ export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSo
   if (!found) {
     await roomFor(actor);
     const { rows } = await pool.query<{ id: string }>(
-      `insert into twang_songs (owner_id, folder_id, title, lyrics, import_key) values ($1, null, $2, $3, $4)
+      `insert into twang_songs (owner_id, folder_id, title, lyrics, import_key, written_year, written_month) values ($1, $2, $3, $4, $5, $6, $7)
        on conflict (owner_id, import_key) where import_key is not null do nothing returning id`,
-      [actor.id, f.title, f.lyrics, importKey],
+      [actor.id, f.folderId, f.title, f.lyrics, importKey, written.year, written.month],
     );
     if (rows[0]) {
       await audit(pool, actor.id, "twang.song.import", `${APP}/song/${rows[0].id}`);
@@ -195,6 +215,23 @@ export async function importSong(actor: Actor, raw: unknown): Promise<ImportedSo
   }
   const { rows: names } = await pool.query<{ name: string }>("select name from twang_recordings where song_id = $1 and owner_id = $2", [found.id, actor.id]);
   return { id: found.id, created: false, inTrash: Boolean(found.trashed_at), recordings: names.map((n) => n.name) };
+}
+
+/**
+ * The folder an import puts its songs in, found by name (any case) among
+ * this person's folders, or made. Imports land there instead of mixing into
+ * All songs (Hudson, 2026-12-12).
+ */
+export async function importFolder(actor: Actor, rawName: unknown): Promise<{ id: string; name: string }> {
+  await requireApp(actor);
+  const name = cleanFolderName(rawName);
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    "select id, name from twang_folders where owner_id = $1 and lower(name) = lower($2) order by created_at limit 1",
+    [actor.id, name],
+  );
+  if (rows[0]) return { id: rows[0].id, name: rows[0].name };
+  const id = await createFolder(actor, name);
+  return { id, name };
 }
 
 /** What a save leaves on the server: the song's fields and when it last changed. */

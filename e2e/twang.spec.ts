@@ -215,13 +215,15 @@ test("add a recording to a song, play it, rename it and delete it for good", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("import a Master Writer export: songs with no folder, recordings, and a second import skips them", async ({ page }) => {
+test("import a Master Writer export: into its folder, with recordings, and a second import skips them", async ({ page }) => {
   const tag = randomUUID().slice(0, 4);
+  // Master Writer ids are digits; random ones keep reruns from matching earlier songs.
+  const id = String(Math.floor(Math.random() * 1e9));
   // A made-up export: two songs, one with a recording, plus Mac clutter.
   const zip = new JSZip();
-  zip.file(`Gravel Road ${tag}_9101/Lyrics/Gravel Road ${tag}_Version1.rtf`, mwRtf(`Gravel Road ${tag}`, ["[Verse]", "Down the gravel road", "Don\\'92t look back"]));
-  zip.file(`Gravel Road ${tag}_9101/Audio/New Recording 3.mp3`, fakeMp3());
-  zip.file(`Porch Light ${tag}_9102/Lyrics/Porch Light ${tag}_Version1.rtf`, mwRtf(`Porch Light ${tag}`, ["Leave the light on"]));
+  zip.file(`Gravel Road ${tag}_${id}1/Lyrics/Gravel Road ${tag}_Version1.rtf`, mwRtf(`Gravel Road ${tag}`, ["[Verse]", "Down the gravel road", "Don\\'92t look back"]));
+  zip.file(`Gravel Road ${tag}_${id}1/Audio/New Recording 3.mp3`, fakeMp3());
+  zip.file(`Porch Light ${tag}_${id}2/Lyrics/Porch Light ${tag}_Version1.rtf`, mwRtf(`Porch Light ${tag}`, ["Leave the light on"]));
   zip.file(`__MACOSX/._junk`, "x");
   const buffer = await zip.generateAsync({ type: "nodebuffer" });
 
@@ -230,28 +232,66 @@ test("import a Master Writer export: songs with no folder, recordings, and a sec
   await page.getByRole("link", { name: "Import" }).click();
   await expect(page.getByRole("heading", { name: "Import" })).toBeVisible();
 
-  await page.getByLabel("Choose the export zip").setInputFiles({ name: "photos.zip", mimeType: "application/zip", buffer: Buffer.from("not a zip") });
+  await page.getByLabel("Choose files").setInputFiles({ name: "photos.zip", mimeType: "application/zip", buffer: Buffer.from("not a zip") });
   await expect(page.getByText("This file couldn't be opened as a zip.", { exact: false })).toBeVisible();
 
-  await page.getByLabel("Choose the export zip").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
-  await expect(page.getByText("2 songs and 1 recording in this export")).toBeVisible();
+  await page.getByLabel("Choose files").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
+  await expect(page.getByText("2 songs and 1 recording found")).toBeVisible();
+  await expect(page.getByText("They'll go in the folder “Master Writer”.")).toBeVisible();
   await page.getByRole("button", { name: "Import 2 songs" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Imported 2 songs and 1 recording ✓" })).toBeVisible();
   await expect(page.getByText("didn't come in")).toHaveCount(0);
 
-  await page.getByRole("link", { name: "See your songs" }).click();
+  await page.getByRole("link", { name: "Open “Master Writer”" }).click();
   await page.getByRole("link", { name: new RegExp(`Gravel Road ${tag}`) }).click();
   await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("[Verse]\nDown the gravel road\nDon’t look back");
   await expect(page.getByRole("textbox", { name: "Recording name" })).toHaveValue("New Recording 3");
 
   // The same export again: both skipped, nothing doubled.
   await page.goto("/twang/import");
-  await page.getByLabel("Choose the export zip").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
+  await page.getByLabel("Choose files").setInputFiles({ name: "MW_export.zip", mimeType: "application/zip", buffer });
   await page.getByRole("button", { name: "Import 2 songs" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Imported 0 songs and 0 recordings ✓" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 0 songs ✓" })).toBeVisible();
   await expect(page.getByText("2 songs were already here from an earlier import")).toBeVisible();
   await page.goto("/twang");
   await expect(page.getByRole("link", { name: new RegExp(`Gravel Road ${tag}`) })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("import notes from the Apple Notes Shortcut, or text files, each into a folder with the note's date", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  // What the Shortcut saves: dated text files in a zip named "Apple Notes", plus Mac clutter.
+  const zip = new JSZip();
+  zip.file(`Apple Notes/2023-03-14 Gravel Lot ${tag}.txt`, `Gravel Lot ${tag}\n\n[Verse]\nDust on the boots\n`);
+  zip.file(`Apple Notes/2019-11-02 Tin Roof ${tag}.txt`, `Tin Roof ${tag}\nRain on the tin`);
+  zip.file(`__MACOSX/Apple Notes/._2019-11-02 Tin Roof ${tag}.txt`, "x");
+  const buffer = await zip.generateAsync({ type: "nodebuffer" });
+
+  await signIn(page, OWNER);
+  await page.goto("/twang/import");
+  await expect(page.getByText("Bring in songs from Apple Notes")).toBeVisible();
+  await page.getByLabel("Choose files").setInputFiles({ name: "Apple Notes.zip", mimeType: "application/zip", buffer });
+  await expect(page.getByText("2 songs found")).toBeVisible();
+  await expect(page.getByText("They'll go in the folder “Apple Notes”.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: `Gravel Lot ${tag}` })).toContainText("Mar 2023");
+  await page.getByRole("button", { name: "Import 2 songs" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 2 songs ✓" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Open “Apple Notes”" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`Tin Roof ${tag}`) })).toContainText("Nov 2019");
+  await page.getByRole("link", { name: new RegExp(`Gravel Lot ${tag}`) }).click();
+  await expect(page.getByRole("textbox", { name: "Lyrics" })).toHaveValue("[Verse]\nDust on the boots");
+
+  // Loose text files go to "Imported"; one already here is skipped.
+  await page.goto("/twang/import");
+  await page.getByLabel("Choose files").setInputFiles([
+    { name: `2023-03-14 Gravel Lot ${tag}.txt`, mimeType: "text/plain", buffer: Buffer.from(`Gravel Lot ${tag}\n\n[Verse]\nDust on the boots\n`) },
+    { name: `Porch Swing ${tag}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# Porch Swing ${tag}\nBack and forth`) },
+  ]);
+  await expect(page.getByText("They'll go in the folder “Imported”.")).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 songs" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 1 song ✓" })).toBeVisible();
+  await expect(page.getByText("1 song was already here from an earlier import")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

@@ -11,6 +11,7 @@ import {
   startSong,
   deleteFolder,
   deleteSongForever,
+  importFolder,
   importSong,
   renameFolder,
   restoreSong,
@@ -135,8 +136,16 @@ export async function deleteRecordingAction(id: string): Promise<{ ok?: boolean;
   return r.ok ? { ok: true } : { error: r.error };
 }
 
-/** Brings in one song from a Master Writer export (no folder; skipped if it was imported before). */
-export async function importSongAction(song: { key: string; title: string; lyrics: string }): Promise<{ song?: ImportedSong; error?: string }> {
+/** Brings in one imported song (into the import's folder; skipped if it was imported before). */
+/** The folder an import puts its songs in (found by name, or made). */
+export async function importFolderAction(name: string): Promise<{ folder?: { id: string; name: string }; error?: string }> {
+  const r = await quiet((actor) => importFolder(actor, name), "Twang isn't available to you any more.", "The import's folder couldn't be made. Try again.");
+  return r.ok ? { folder: r.value } : { error: r.error };
+}
+
+export async function importSongAction(
+  song: { source?: "mw"; key: string; title: string; lyrics: string; folderId: string | null } | { source: "text"; title: string; lyrics: string; folderId: string | null; written: Written | null },
+): Promise<{ song?: ImportedSong; error?: string }> {
   const r = await quiet((actor) => importSong(actor, song), "Twang isn't available to you any more.", "Something went wrong and this song wasn't imported. Try again.");
   return r.ok ? { song: r.value } : { error: r.error };
 }
