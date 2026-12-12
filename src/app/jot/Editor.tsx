@@ -216,6 +216,10 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
     : { body: "", colour: "yellow", importance: "none", remindAt: null, remindBy: "email", size: "normal", font: "plain" };
   const { id, fields, update, state, retry, flush, keepMine, loadNewer } = useNoteSaver(note?.id ?? null, initial, { base: note?.updatedAt ?? null });
   const isNew = !id && !fields.body.trim();
+  // Until the page is live, the text can't be typed in: a browser that let
+  // someone type into the server's copy would mix their words with the
+  // note's when the page took over, and save the mix (Dec 12 bug).
+  const live = useNow() !== null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -237,6 +241,8 @@ export function Editor({ note, email }: { note: Note | null; email: string }) {
         <textarea
           aria-label="Note"
           value={fields.body}
+          readOnly={!live}
+          aria-busy={!live}
           autoFocus={!note}
           onChange={(e) => update({ body: e.target.value })}
           onBlur={() => void flush()}
