@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import type { TripDays } from "./useToday";
 import { discardReceiptAction, uploadReceiptAction, type ReceiptState } from "./actions";
 import { ExpenseForm } from "./ExpenseForm";
+import { LocalTime } from "./LocalTime";
 import { Alert } from "@/components/ui/Alert";
 import type { ReceiptDraft } from "@/lib/mosey/receipt-ai";
 import { formFrom, PERSONAL_DOCUMENT_WARNING, totalsFrom } from "@/lib/mosey/receipt-form";
@@ -166,7 +167,7 @@ export function ReceiptAdd({
                   </span>
                   <span className="text-soft">
                     {u.uploadedBy ? `${u.uploadedBy}, ` : ""}
-                    {new Date(u.uploadedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}
+                    <LocalTime iso={u.uploadedAt} dayOnly />
                   </span>
                   <div className="flex flex-wrap gap-x-5">
                     <button

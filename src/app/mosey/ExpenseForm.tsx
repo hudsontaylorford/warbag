@@ -60,6 +60,12 @@ export function ExpenseForm({
   const fromPhoto = Boolean(receiptId) && !expense;
   const dateMissing = fromPhoto && !prefill?.spentOn;
   const [amount, setAmount] = useState(expense ? (expense.totalCents / 100).toFixed(2) : (prefill?.amount ?? ""));
+  // The date someone typed; until then the default (which turns into this
+  // phone's date once the page runs in the browser). A typed date never resets.
+  const [typedDay, setTypedDay] = useState<string | null>(null);
+  const day = typedDay ?? expense?.spentOn ?? (fromPhoto ? (prefill?.spentOn ?? "") : defaultDay);
+  // "Paid by" starts on you only if you can pay (not a kid); else "Pick who paid…".
+  const payer = expense?.paidBy ?? (adults.some((p) => p.id === me) ? me! : "");
   const [state, formAction, pending] = useActionState(async (prev: Parameters<typeof addExpenseAction>[0], form: FormData) => {
     const next = await (expense ? updateExpenseAction : addExpenseAction)(prev, form);
     if (next.ok && !expense) {
@@ -67,6 +73,7 @@ export function ExpenseForm({
       setOut([]);
       setKidsIn([]);
       setAmount("");
+      setTypedDay(null);
       setPick("");
       onAdded?.();
     }
@@ -101,19 +108,18 @@ export function ExpenseForm({
       <div className="grid grid-cols-2 items-start gap-3">
         <Field label="Amount ($)" name="amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
         <Field
-          // Re-set when the phone's date is known (the server renders the first day).
-          key={expense || fromPhoto ? "date" : defaultDay}
           label="Date"
           name="spentOn"
           type="date"
           required
-          defaultValue={expense?.spentOn ?? (fromPhoto ? (prefill?.spentOn ?? "") : defaultDay)}
+          value={day}
+          onChange={(e) => setTypedDay(e.target.value)}
           hint={dateMissing ? "Choose the date on the receipt." : undefined}
         />
       </div>
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Paid by</span>
-        <select name="paidBy" required defaultValue={expense?.paidBy ?? me ?? ""} className="min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-3 text-base">
+        <select name="paidBy" required defaultValue={payer} className="min-h-12 rounded-[var(--radius-control)] border border-line bg-field px-3 text-base">
           <option value="" disabled>
             Pick who paid…
           </option>

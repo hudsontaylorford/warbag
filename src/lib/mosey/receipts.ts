@@ -6,7 +6,7 @@ import { del, get, list, put } from "@vercel/blob";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import { AccessDenied, type Actor } from "../access";
-import { tripWithRole } from "./trips";
+import { parseDay, tripWithRole } from "./trips";
 import { parseDollars } from "./money";
 import { PERSONAL_DOCUMENT_WARNING } from "./receipt-form";
 import { readReceipt, receiptAiConfigured, type ReceiptDraft } from "./receipt-ai";
@@ -182,10 +182,12 @@ export async function uploadReceipt(actor: Actor, tripId: string, image: Buffer)
   if (draft?.personalDocument) warnings.push(PERSONAL_DOCUMENT_WARNING);
   if (same.rowCount) warnings.push("This exact photo was uploaded before. Check it isn't already an expense.");
   const cents = draft ? parseDollars(draft.total) : null;
-  if (cents && draft?.date) {
+  // Only a real day reaches the query: anything else counts as no date.
+  const day = draft?.date ? parseDay(draft.date) : null;
+  if (cents && day) {
     const dup = await pool.query<{ description: string }>(
       `select description from mosey_expenses where trip_id = $1 and deleted_at is null and total_cents = $2 and spent_on = $3 limit 1`,
-      [trip.id, cents, draft.date],
+      [trip.id, cents, day],
     );
     if (dup.rows[0]) warnings.push(`"${dup.rows[0].description}" on the same day for the same amount is already here. Check it isn't the same thing.`);
   }

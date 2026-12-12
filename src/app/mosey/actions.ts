@@ -28,6 +28,7 @@ import {
 import {
   addExpense,
   addPayment,
+  PaymentLooksRecorded,
   addPerson,
   deleteExpense,
   deletePayment,
@@ -287,17 +288,24 @@ export async function deleteExpenseAction(_: FormState, form: FormData): Promise
   return runAction((actor) => deleteExpense(actor, text(form, "id")));
 }
 
+/** "again" in the result's message: it looked recorded already, and the form asks before saving it again. */
 export async function addPaymentAction(_: FormState, form: FormData): Promise<FormState> {
-  return runAction(async (actor) => {
+  let looksRecorded = false;
+  const state = await runAction(async (actor) => {
     await addPayment(actor, text(form, "id"), {
       from: text(form, "from"),
       to: text(form, "to"),
       amount: text(form, "amount"),
       paidOn: text(form, "paidOn"),
       note: text(form, "note"),
+      again: text(form, "again") === "1",
+    }).catch((err) => {
+      looksRecorded = err instanceof PaymentLooksRecorded;
+      throw err;
     });
     return "Recorded";
   });
+  return looksRecorded ? { ...state, message: "again" } : state;
 }
 
 export async function deletePaymentAction(_: FormState, form: FormData): Promise<FormState> {

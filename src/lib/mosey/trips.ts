@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { parseWhen, type Part, type When } from "./when";
 import { removeReceiptImages } from "./receipts";
-import { accountName, linkJoiner } from "./people-link";
+import { accountName, tryLinkJoiner } from "./people-link";
 import { pool } from "../db";
 import { InputError } from "../errors";
 import {
@@ -392,6 +392,9 @@ export async function moveStop(actor: Actor, stopId: string, direction: "up" | "
   const client = await pool.connect();
   try {
     await client.query("begin");
+    // The trip first, like joining and linking, so two organizers reordering
+    // at once take turns instead of deadlocking or undoing each other.
+    await client.query("select 1 from mosey_trips where id = $1 for update", [trip.id]);
     const me = await client.query<{ day: string | null }>("select to_char(day, 'YYYY-MM-DD') as day from mosey_stops where id = $1 for update", [stopId]);
     const day = me.rows[0]?.day;
     if (!day) throw new InputError("Put it on a day first.");
@@ -889,7 +892,7 @@ export async function setTripMembers(actor: Actor, tripId: string, input: { grou
   const organizers = new Set((await listItemGrants(actor, r)).filter((g) => g.role === "manage" && g.userId).map((g) => g.userId!));
   const had = new Set(current.filter((g) => g.userId).map((g) => g.userId!));
   for (const id of userIds) if (!organizers.has(id)) await grantItem(actor, r, { userId: id }, "contribute");
-  for (const id of userIds) if (!had.has(id) && !organizers.has(id)) await linkJoiner(actor, trip.id, id, [await accountName(id)]);
+  for (const id of userIds) if (!had.has(id) && !organizers.has(id)) await tryLinkJoiner(actor, trip.id, id, [await accountName(id).catch(() => null)]);
 }
 /**
  * Co-organizers: people who can do everything on the trip that its owner can
@@ -908,7 +911,7 @@ export async function setTripOrganizers(actor: Actor, tripId: string, userIds: s
   }
   const had = new Set(current.filter((g) => g.userId).map((g) => g.userId!));
   for (const id of ids) await grantItem(actor, r, { userId: id }, "manage");
-  for (const id of ids) if (!had.has(id)) await linkJoiner(actor, trip.id, id, [await accountName(id)]);
+  for (const id of ids) if (!had.has(id)) await tryLinkJoiner(actor, trip.id, id, [await accountName(id).catch(() => null)]);
 }
 
 

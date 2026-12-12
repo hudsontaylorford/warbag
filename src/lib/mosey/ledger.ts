@@ -466,7 +466,21 @@ export async function deleteExpense(actor: Actor, expenseId: string): Promise<vo
 
 // ------------------------------------------------------------ payments
 
-export async function addPayment(actor: Actor, tripId: string, input: { from: string; to: string; amount: string; paidOn: string; note?: string }): Promise<string> {
+/** The same payment looks recorded already; the form asks before saving it again. */
+export class PaymentLooksRecorded extends InputError {}
+
+const shortDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * Records money one person gave another. If a payment between the same two
+ * people for the same amount is already there within a day of it (two people
+ * often record the same one), it asks first: `again` saves it anyway.
+ */
+export async function addPayment(
+  actor: Actor,
+  tripId: string,
+  input: { from: string; to: string; amount: string; paidOn: string; note?: string; again?: boolean },
+): Promise<string> {
   const { trip } = await member(actor, tripId);
   const amountCents = parseDollars(String(input.amount ?? ""));
   if (amountCents === null || amountCents <= 0 || amountCents > MAX_CENTS) throw new InputError("Enter the amount in dollars, like 40.");
@@ -483,6 +497,20 @@ export async function addPayment(actor: Actor, tripId: string, input: { from: st
       throw new InputError("Pick who they paid.");
     });
     if (from.kid || to.kid) throw new InputError("Kids don't pay or get paid in Mosey. Pick adults.");
+    if (!input.again) {
+      const same = await c.query<{ paid_on: string }>(
+        `select to_char(paid_on, 'YYYY-MM-DD') as paid_on from mosey_payments
+          where trip_id = $1 and from_person = $2 and to_person = $3 and amount_cents = $4 and deleted_at is null
+            and paid_on between $5::date - 1 and $5::date + 1
+          order by abs(paid_on - $5::date), created_at desc limit 1`,
+        [trip.id, input.from, input.to, amountCents, paidOn],
+      );
+      if (same.rows[0]) {
+        throw new PaymentLooksRecorded(
+          `This looks like a payment already recorded on ${shortDay(same.rows[0].paid_on)}: ${from.name} paid ${to.name} $${(amountCents / 100).toFixed(2)}. Record it again?`,
+        );
+      }
+    }
     const { rows } = await c.query<{ id: string }>(
       `insert into mosey_payments (trip_id, from_person, to_person, amount_cents, paid_on, note, created_by) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
       [trip.id, input.from, input.to, amountCents, paidOn, note, actor.id],

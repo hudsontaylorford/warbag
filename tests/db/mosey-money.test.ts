@@ -6,6 +6,7 @@ import { createTrip, createTripLink, deleteTrip, setTripMembers, tripByLink, tri
 import {
   addExpense,
   addPayment,
+  PaymentLooksRecorded,
   addPerson,
   deleteExpense,
   deletePayment,
@@ -236,5 +237,26 @@ describeDb("Mosey money", () => {
     );
     expect(left.rows[0]).toEqual({ people: 0, expenses: 0, payments: 0 });
     expect((await ledger(org, other)).expenses.map((e) => e.description)).toEqual(["Kept"]);
+  });
+
+  it("a payment that looks recorded already asks first; Record it again saves it", async () => {
+    const pay = (paidOn: string, amount = "120", extra: { again?: boolean } = {}) => addPayment(mem, tripId, { from: cal, to: ann, amount, paidOn, ...extra });
+    const first = await pay("2027-06-06");
+    const asked = await pay("2027-06-07").catch((e) => e);
+    expect(asked).toBeInstanceOf(PaymentLooksRecorded);
+    expect(asked.message).toBe("This looks like a payment already recorded on Jun 6: Cal paid Ann $120.00. Record it again?");
+    expect((await ledger(org, tripId)).payments).toHaveLength(1);
+    // Different amount, other direction, or days apart: no question.
+    await pay("2027-06-06", "60");
+    await addPayment(mem, tripId, { from: ann, to: cal, amount: "120", paidOn: "2027-06-06" });
+    await pay("2027-06-09");
+    // Saving it anyway.
+    await pay("2027-06-06", "120", { again: true });
+    expect((await ledger(org, tripId)).payments).toHaveLength(5);
+    // A deleted payment doesn't count.
+    await deletePayment(mem, first);
+    const ids = (await ledger(org, tripId)).payments.filter((p) => p.amountCents === 12000 && p.paidOn === "2027-06-06" && p.from === cal);
+    for (const p of ids) await deletePayment(org, p.id);
+    await pay("2027-06-06");
   });
 });

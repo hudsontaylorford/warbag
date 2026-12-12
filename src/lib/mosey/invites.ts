@@ -7,7 +7,7 @@ import { sendEmail, type Email } from "../email";
 import { MOSEY, renderEmail } from "../email-layout";
 import { siteUrl } from "../site";
 import { ownerOnly } from "./trips";
-import { accountName, linkJoiner } from "./people-link";
+import { accountName, tryLinkJoiner } from "./people-link";
 
 /**
  * Getting people into a trip, in one step: invite by email (owner, who must
@@ -77,7 +77,7 @@ async function addToTrip(
   const role = current.rows[0]?.role === "manage" ? "manage" : input.role;
   await grantItem(actor, { app: "mosey", type: "trip", id: trip.id, ownerId: trip.owner_id }, { userId }, role);
   // Their name on the trip's people list, when it's certain which one.
-  await linkJoiner(actor, trip.id, userId, [input.name, await accountName(userId)]);
+  await tryLinkJoiner(actor, trip.id, userId, [input.name, await accountName(userId).catch(() => null)]);
   if (input.sendEmail) {
     const from = await inviterName(actor.id);
     await sendEmail({ to: input.email, ...tripInviteEmail(from, { id: trip.id, name: trip.name, start: trip.start_date, end: trip.end_date }, input.email) });
