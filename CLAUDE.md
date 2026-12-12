@@ -23,7 +23,7 @@ This file is the rulebook. Durable decisions live in `docs/DECISIONS.md`; what's
 - **Better Auth** for sign-in: email + one-time code first (same feel as Chirk), Google later if wanted. No shared passwords.
 - Vercel Blob for files, Resend for email, Cloudflare for DNS.
 - One repo. Native apps are modules inside it with a shared shell, UI and permissions layer.
-- Background work: Vercel Cron for daily jobs. Anything more frequent (e.g. the apartment watcher) gets its own worker only when that feature is approved.
+- Background work: scheduled jobs run from GitHub Actions calling a `CRON_SECRET`-protected warbag route (today: Jot reminders). Anything that needs a dedicated worker (e.g. the apartment watcher) gets one only when that feature is approved.
 
 ## Core principles
 
