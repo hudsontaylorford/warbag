@@ -147,11 +147,15 @@ export function Workspace({
   // been saved (its address changed, but it is still the New song page).
   // Only then is the page remounted: remounting another song's page would
   // flash its text as it was when it loaded.
+  // Opening a new song's kept draft starts a fresh page too, but only on the
+  // way in: when the draft is saved, its address loses ?draft= and the page
+  // it's on must stay.
+  const draftKey = open === "new" ? params.get("draft") : null;
   const [fresh, setFresh] = useState(0);
-  const [seen, setSeen] = useState(open);
-  if (seen !== open) {
-    setSeen(open);
-    if (open === "new") setFresh((n) => n + 1);
+  const [seen, setSeen] = useState({ open, draftKey });
+  if (seen.open !== open || seen.draftKey !== draftKey) {
+    setSeen({ open, draftKey });
+    if (open === "new" && (seen.open !== open || draftKey)) setFresh((n) => n + 1);
   }
 
   // Words: the last look-up stays until another replaces it.
@@ -215,7 +219,7 @@ export function Workspace({
             if (open === "new") setFresh((n) => n + 1);
           }}
           lost={Object.entries(copies)
-            .filter(([id, c]) => c.draft && id !== open && !(open === "new" && params.get("draft") === id))
+            .filter(([id, c]) => c.draft && id !== open && id !== draftKey)
             .map(([id, c]) => ({ id, title: c.fields.title }))}
           sort={sort}
           audioOnly={audioOnly}
@@ -223,8 +227,7 @@ export function Workspace({
           query={linkQuery}
         />
         <main className={`${view === "list" ? "hidden" : ""} ${view === "page" ? "lg:col-span-2" : ""} min-w-0 px-4 py-5 lg:relative lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:px-8 lg:py-6`}>
-          {/* A new song's kept draft opens on a fresh page too. */}
-          <Fragment key={`${fresh}:${params.get("draft") ?? ""}`}>{children}</Fragment>
+          <Fragment key={fresh}>{children}</Fragment>
         </main>
         <aside
           ref={wordsPane}

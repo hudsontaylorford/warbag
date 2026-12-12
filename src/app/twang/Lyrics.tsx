@@ -35,9 +35,12 @@ export function Lyrics({
   autoFocus,
   onLookUp,
   readOnly = false,
+  busy = false,
 }: {
   /** While a version is being restored: nothing can change the text. */
   readOnly?: boolean;
+  /** Not live yet: read-only and marked busy for screen readers. */
+  busy?: boolean;
   value: string;
   onChange: (v: string) => void;
   onBlur: () => void;
@@ -143,6 +146,7 @@ export function Lyrics({
             aria-label="Lyrics"
             value={value}
             readOnly={readOnly}
+            aria-busy={busy || undefined}
             autoFocus={autoFocus}
             onChange={(e) => {
               typing.current = true;

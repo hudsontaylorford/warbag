@@ -14,6 +14,7 @@ import { Lyrics } from "./Lyrics";
 import { Versions } from "./Versions";
 import { WrittenField } from "./Written";
 import { hasWords, useSongSaver, type SaveState } from "./useSongSaver";
+import { useLive } from "./useLive";
 
 const select = `min-h-11 max-w-full rounded-pill border border-line bg-field px-4 text-[15px] font-bold ${focus}`;
 
@@ -87,6 +88,9 @@ export function Editor({
   const params = useSearchParams();
   const desk = useDesk();
   const [restoring, setRestoring] = useState(false);
+  // Read-only until the page is live, so nothing typed early is dropped.
+  const live = useLive();
+  const locked = restoring || !live;
   // Counts confirmed saves, so an open Versions list can refresh.
   const [saves, setSaves] = useState(0);
   // This page's copy, unless the workspace has a newer one (the browser can
@@ -160,7 +164,8 @@ export function Editor({
           value={fields.title}
           onChange={(e) => update({ title: e.target.value })}
           onBlur={() => void flush()}
-          readOnly={restoring}
+          readOnly={locked}
+          aria-busy={!live || undefined}
           maxLength={MAX_TITLE}
           placeholder="Title"
           enterKeyHint="next"
@@ -171,7 +176,7 @@ export function Editor({
           {folders.length > 0 ? (
             <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="text-[15px] font-semibold">Folder</span>
-              <select value={fields.folderId ?? ""} disabled={restoring} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
+              <select value={fields.folderId ?? ""} disabled={locked} onChange={(e) => update({ folderId: e.target.value || null }, true)} className={select}>
                 <option value="">No folder (All songs)</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -189,7 +194,7 @@ export function Editor({
 
       <WrittenField songId={id} initial={song?.written ?? { year: null, month: null }} onSaved={(w) => id && desk.written([id], w)} />
 
-      <Lyrics value={fields.lyrics} readOnly={restoring} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
+      <Lyrics value={fields.lyrics} readOnly={locked} busy={!live} onChange={(lyrics) => update({ lyrics })} onBlur={() => void flush()} onLookUp={desk.lookUp} />
       <Recordings songId={id} initial={recordings} onCount={(n) => id && desk.recordings(id, n)} />
       <Versions songId={id} saves={saves} beforeRestore={flush} onRestoring={setRestoring} onRestored={replace} />
       {id && (
