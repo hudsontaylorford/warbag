@@ -12,6 +12,14 @@ describe("after sign-in, only same-site paths", () => {
       expect(safeNext(bad)).toBe("/home");
     }
   });
+  it("never leaves through a tab or line break, which browsers drop", () => {
+    // ?next=/%09/evil.example arrives decoded: "/\t/evil.example" reads as //evil.example.
+    for (const bad of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\t\t/evil.example", "/\r\n/evil.example", "/\u0000/x", "/a\u007f"]) {
+      expect(safeNext(bad), JSON.stringify(bad)).toBe("/home");
+    }
+    expect(safeNext("/mosey/abc/money?tab=paid#top")).toBe("/mosey/abc/money?tab=paid#top");
+    expect(safeNext("/gyfte?year=2026&x=%09")).toBe("/gyfte?year=2026&x=%09");
+  });
 });
 
 describe("back links follow only same-site paths", () => {
