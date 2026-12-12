@@ -57,5 +57,5 @@ Jot → **Import from Stickies** → pick the old app's `data/notes.json` (or `d
 2. **Texting reminders:** on hold until shared texting exists (see Reminders).
 3. Share a note or a set of notes with a person or group (warbag's grants: view, contribute).
 4. Search across notes.
-5. Wide notes (a card across two columns) and drag to reorder on desktop.
+5. ~~Wide notes (a card across two columns) and drag to reorder on desktop~~: done (PRs 111, 112).
 6. Parked from Stickies: **notes that run an action at a time** ("email Rich and order 3 peony boxes Monday"). Anything that sends, spends or deletes would be drafted first and need a yes each time.

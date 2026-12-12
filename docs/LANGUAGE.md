@@ -22,6 +22,8 @@
 | View | Can see it. |
 | Contribute | Can add to it (e.g. add items, claim a gift). |
 | Manage | Can change settings and sharing. |
+| People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |
+| Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 
 ## Gyfte places
 
@@ -48,6 +50,9 @@
 | This link isn't working | A family link that was replaced or turned off, a share link that was turned off, or a replaced personal link: "It may have been replaced or turned off. Ask whoever sent it for the new one." |
 | Add gifts from 2025 / Add to 2026 | Reusing gifts across years, from either end: on a current list, pick gifts from an earlier one; on a past list, add its gifts to this year's. (Replaces "Bring forward" and "Copy to".) |
 | Show pictures from links | An Account setting, off by default: a small picture from each gift's shop page. |
+| People who haven't joined | Admins: a parent without an account and lists under just a name, as one row per name, each with one Connect. |
+| Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
+| N gifts · N received | A list's size: every gift, and how many are already received (was "N got it"). |
 
 ## Mosey plan words
 
@@ -63,11 +68,6 @@
 | Pick this / Your pick | Choosing one option for yourself; tap your pick again to clear it. |
 | Who picked what | Everyone's pick for a set of options. |
 | Ungroup | Turns options back into ordinary stops, keeping picks. |
-| People who haven't joined | Admins: a parent without an account and lists under just a name, as one row per name, each with one Connect. |
-| Merge (kids) | Admins: a kid entered twice moves into the other one, with their lists and parents. |
-| N gifts · N received | A list's size: every gift, and how many are already received (was "N got it"). |
-| People manager | Can invite people and manage groups and app access, but not their own access, admins, removing people or deleting groups. |
-| Admin | Runs all of warbag: people, groups, app access, removing people, making admins, every app. Never opens anyone's lists, notes or trips. Make admin / Remove admin on a person's page. |
 | Trip link | A link to a trip anyone can open: the plan and ideas, never money or members-only details; they can ask to join. (Was "View link".) |
 | Ask to join / Asking to join | Leaving a name and email on a trip link, or (signed in) asking from a trip's own page; the owner adds or declines. On a Gyfte family link, also beside a name that hasn't joined. Adding emails them a sign-in link. |
 | Past years | The closed list of earlier years on a family page or family link; this year shows on its own. |

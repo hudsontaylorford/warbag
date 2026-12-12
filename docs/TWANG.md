@@ -1,6 +1,6 @@
 # Twang
 
-Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, keep voice memos with each song, and import songs from Master Writer. Deleted songs wait in the Trash until you restore them or delete them for good.
+Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, keep voice memos with each song, note when each was written, go back to earlier versions, and import songs from Master Writer. Deleted songs wait in the Trash until you restore them or delete them for good.
 
 Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer.zip` in Drive "Warbag — Project Archive"). Named by Hudson on 2026-12-01; the first version was approved 2026-12-09, in three PRs: songs, word help, voice memos. The Master Writer import followed the same day, at Hudson's request. This file is Twang's README and roadmap; warbag's ROADMAP.md only points here.
 
@@ -15,10 +15,14 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `src/app/twang/recordings/[id]/route.ts` | Plays a recording, for its owner only. |
 | `src/lib/twang/master-writer.ts` | Reads a Master Writer export (its folders and RTF lyrics). Pure; runs in the browser and tests. |
 | `src/lib/twang/words.ts` | Server: word help (rhymes, syllables, meanings, synonyms) from the bundled word lists. |
+| `src/lib/twang/datamuse.ts` | Server: word help from Datamuse, asked first (see Word help). |
+| `src/lib/twang/starred.ts` | Server: starred words. |
+| `src/lib/twang/versions.ts` | Server: song versions (keep, list, read, restore). |
+| `src/lib/twang/page.ts` | `requireTwang`: the signed-in person with Twang access, else "not found". |
 | `data/twang/` | The word lists (gzipped) and their licences. Built by `scripts/twang-words.mjs`. |
-| `src/app/twang/` | The pages. `layout.tsx` puts Twang's own day and night colours on every Twang page. `(desk)/` is the workspace: `/twang` (songs, or one folder's with `?folder=`), `/twang/new` and `/twang/[id]` (one song) share `(desk)/layout.tsx` and `Workspace.tsx` (the panes, the song list and Words). `/twang/folders`, `/twang/trash` and `/twang/import` are pages of their own. |
-| `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql`, `0040_twang_import_key.sql` | `twang_songs`, `twang_folders`, `twang_recordings`, and the import key on songs. |
-| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `e2e/twang.spec.ts` | Tests. |
+| `src/app/twang/` | The pages. `layout.tsx` puts Twang's own day and night colours on every Twang page. `(desk)/` is the workspace: `/twang` (songs, or one folder's with `?folder=`), `/twang/new` and `/twang/[id]` (one song) share `(desk)/layout.tsx` and `Workspace.tsx` (the panes, the song list and Words). `(desk)/dates/` is **Written dates** (`/twang/dates`, `Dates.tsx`); `Written.tsx` is a song's Written date and `Versions.tsx` its versions. `/twang/folders`, `/twang/trash` and `/twang/import` are pages of their own. |
+| `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql`, `0040_twang_import_key.sql`, `0041_twang_written_on.sql`, `0042_twang_starred_words.sql`, `0043_twang_song_versions.sql` | `twang_songs`, `twang_folders`, `twang_recordings`, the import key on songs, written dates, `twang_starred_words` and `twang_song_versions`. |
+| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/unit/twang-datamuse.test.ts`, `tests/unit/twang-dates.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `tests/db/twang-datamuse.test.ts`, `tests/db/twang-starred.test.ts`, `tests/db/twang-versions.test.ts`, `e2e/twang.spec.ts` | Tests. |
 
 ## Who can use it
 
@@ -91,4 +95,4 @@ Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will
 
 ## Roadmap
 
-1. Later, each needing Hudson's go: version history, sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), recording in the browser.
+1. Later, each needing Hudson's go: sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), recording in the browser.
