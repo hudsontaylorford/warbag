@@ -10,6 +10,17 @@ export const MAX_TITLE = 200;
 export const MAX_LYRICS = 50_000;
 export const MAX_FOLDER_NAME = 80;
 
+/** An imported song, cut to fit Twang's limits; `cut` says what was cut, if anything. */
+export type Fitted = { title: string; lyrics: string; cut?: ("title" | "lyrics")[] };
+
+/** Cuts an imported title or lyrics that are longer than Twang holds. */
+export function fitSong(title: string, lyrics: string): Fitted {
+  const cut: ("title" | "lyrics")[] = [];
+  if (title.length > MAX_TITLE) cut.push("title");
+  if (lyrics.length > MAX_LYRICS) cut.push("lyrics");
+  return { title: title.slice(0, MAX_TITLE), lyrics: lyrics.slice(0, MAX_LYRICS), ...(cut.length ? { cut } : {}) };
+}
+
 export type SongFields = {
   title: string;
   lyrics: string;

@@ -1,6 +1,6 @@
 # Twang
 
-Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, keep voice memos with each song, note when each was written, go back to earlier versions, and import songs from Master Writer. Deleted songs wait in the Trash until you restore them or delete them for good.
+Songwriting. Write songs (a title and lyrics), file them in folders, add section labels with one tap, see roughly how many syllables each line has, look up rhymes, meanings and synonyms for a word, keep voice memos with each song, note when each was written, go back to earlier versions, and import songs from Master Writer, Apple Notes or text files. Deleted songs wait in the Trash until you restore them or delete them for good.
 
 Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer.zip` in Drive "Warbag — Project Archive"). Named by Hudson on 2026-12-01; the first version was approved 2026-12-09, in three PRs: songs, word help, voice memos. The Master Writer import followed the same day, at Hudson's request. This file is Twang's README and roadmap; warbag's ROADMAP.md only points here.
 
@@ -13,7 +13,7 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `src/lib/twang/songs.ts` | Server: who may see, write, file, trash, restore and delete songs and folders. |
 | `src/lib/twang/recordings.ts`, `src/lib/twang/range.ts` | Server: voice memos (add, list, rename, delete, open) and the byte ranges Safari asks for. |
 | `src/app/twang/recordings/[id]/route.ts` | Plays a recording, for its owner only. |
-| `src/lib/twang/master-writer.ts` | Reads a Master Writer export (its folders and RTF lyrics). Pure; runs in the browser and tests. |
+| `src/lib/twang/master-writer.ts`, `src/lib/twang/text-import.ts` | Read a Master Writer export (its folders and RTF lyrics), and text files (Apple Notes by Shortcut). Pure; run in the browser and tests. |
 | `src/lib/twang/words.ts` | Server: word help (rhymes, syllables, meanings, synonyms) from the bundled word lists. |
 | `src/lib/twang/datamuse.ts` | Server: word help from Datamuse, asked first (see Word help). |
 | `src/lib/twang/starred.ts` | Server: starred words. |
@@ -22,7 +22,7 @@ Twang replaces the old Song Writer app (lovewillwin, November 2026; `song_writer
 | `data/twang/` | The word lists (gzipped) and their licences. Built by `scripts/twang-words.mjs`. |
 | `src/app/twang/` | The pages. `layout.tsx` puts Twang's own day and night colours on every Twang page. `(desk)/` is the workspace: `/twang` (songs, or one folder's with `?folder=`), `/twang/new` and `/twang/[id]` (one song) share `(desk)/layout.tsx` and `Workspace.tsx` (the panes, the song list and Words). `(desk)/dates/` is **Written dates** (`/twang/dates`, `Dates.tsx`); `Written.tsx` is a song's Written date and `Versions.tsx` its versions. `/twang/folders`, `/twang/trash` and `/twang/import` are pages of their own. |
 | `db/migrations/0038_twang_songs.sql`, `0039_twang_recordings.sql`, `0040_twang_import_key.sql`, `0041_twang_written_on.sql`, `0042_twang_starred_words.sql`, `0043_twang_song_versions.sql` | `twang_songs`, `twang_folders`, `twang_recordings`, the import key on songs, written dates, `twang_starred_words` and `twang_song_versions`. |
-| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/unit/twang-datamuse.test.ts`, `tests/unit/twang-dates.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `tests/db/twang-datamuse.test.ts`, `tests/db/twang-starred.test.ts`, `tests/db/twang-versions.test.ts`, `e2e/twang.spec.ts` | Tests. |
+| `tests/unit/twang-song.test.ts`, `tests/unit/twang-words.test.ts`, `tests/unit/twang-recordings.test.ts`, `tests/unit/twang-master-writer.test.ts`, `tests/unit/twang-text-import.test.ts`, `tests/unit/twang-datamuse.test.ts`, `tests/unit/twang-dates.test.ts`, `tests/db/twang.test.ts`, `tests/db/twang-recordings.test.ts`, `tests/db/twang-datamuse.test.ts`, `tests/db/twang-starred.test.ts`, `tests/db/twang-versions.test.ts`, `e2e/twang.spec.ts` | Tests. |
 
 ## Who can use it
 
@@ -67,15 +67,28 @@ Approved by Hudson 2026-12-09 (4 MB each). Under the lyrics on a song's page: **
 - **Trash:** a song's recordings stay with it in the Trash (none can be added there) and come back when it's restored. **Delete forever** on the song deletes its recordings and their files too.
 - **Later:** recording in the browser.
 
-## Import from Master Writer
+## Import
 
-Asked for by Hudson 2026-12-09: imported songs go under **All songs** with no folder, and importing the same export again skips songs already here.
+Master Writer import asked for by Hudson 2026-12-09; Apple Notes and text files, and each import into its own folder, on 2026-12-12 (until then imported songs went under All songs with no folder). Importing the same files again skips songs already here.
 
-- **Using it:** Songs → **Import** → **Choose the export zip**. The page lists what it found (each song with its recordings, or "Lyrics"), then **Import N songs**. It ends with what came in, what was skipped and any problems, and **See your songs**.
-- **How it works:** the zip is opened **on the device** (exports are bigger than Vercel's 4.5 MB request limit), then each song is sent on its own, and each recording goes through the same checks as **Add a recording**. Keep the page open until it's done; leaving asks first.
-- **What it reads:** one folder per song, named `<title>_<Master Writer id>`, with `Lyrics/<title>_Version<n>.rtf` (the highest version is used) and any `Audio/` files (MP3, M4A, WAV). The RTF's first line is the title; a "Version n" line under it is dropped; bold and fonts are dropped, text and line breaks kept. Recordings over 4 MB are left out with a note.
-- **Re-importing:** each song remembers its Master Writer id (`import_key`, `mw:<id>`, unique per person). A song already imported is skipped and keeps any edits made in Twang; its missing recordings (by name) are added, unless it's in the Trash. A song deleted forever can be imported again.
-- **Checks:** the same as any song (app access, 5,000 songs) plus a numeric id. A title over 200 characters or lyrics over 50,000 are cut to fit, and the summary lists each song that was ("N songs were cut to fit:" with what was cut). Audited as `twang.song.import`.
+- **Using it:** Songs → **Import** → **Choose files**: a Master Writer export zip, a zip of text files (what the Apple Notes Shortcut saves), or one or more `.txt` / `.md` files. The page lists what it found and the folder it goes into, then **Import N songs**. It ends with what came in, what was skipped and any problems, and **Open "<folder>"**.
+- **Folders:** a Master Writer export goes in **Master Writer**; a zip of text files in a folder named after the zip (so the Shortcut's "Apple Notes.zip" goes in **Apple Notes**); loose text files in **Imported**. The folder is made the first time and found again after that (by name, any case). A song already here is skipped and stays in whatever folder it's in now.
+- **How it works:** files are opened **on the device** (exports are bigger than Vercel's 4.5 MB request limit), then each song is sent on its own, and each recording goes through the same checks as **Add a recording**. Keep the page open until it's done; leaving asks first.
+- **Master Writer:** one folder per song, named `<title>_<Master Writer id>`, with `Lyrics/<title>_Version<n>.rtf` (the highest version is used) and any `Audio/` files (MP3, M4A, WAV). The RTF's first line is the title; a "Version n" line under it is dropped; bold and fonts are dropped, text and line breaks kept. Recordings over 4 MB are left out with a note. Each song remembers its Master Writer id (`import_key`, `mw:<id>`, unique per person); a song already imported keeps any edits made in Twang, and its missing recordings (by name) are added, unless it's in the Trash. A song deleted forever can be imported again.
+- **Text files** (`src/lib/twang/text-import.ts`): the first line with words is the title (a Markdown `#` is dropped), the rest is the lyrics without blank lines at the start or end. A file with no words is skipped; macOS's `__MACOSX` and `._` files are ignored. A name starting with a date (`2023-03-14 Gravel Road.txt`) sets the song's **Written** month and year; a date that doesn't fit (before 1950, after next year) is dropped and the song still comes in. A text song is matched by its title and lyrics (`import_key` `txt:<sha256 of title, newline, lyrics>`), so a note changed since the last import comes in as a new song.
+- **Checks:** the same as any song (app access, 5,000 songs, folders you own) plus a numeric Master Writer id. A title over 200 characters or lyrics over 50,000 are cut to fit, and the summary lists each song that was ("N songs were cut to fit:" with what was cut). Audited as `twang.song.import`.
+
+### The Apple Notes Shortcut
+
+Apple Notes can't export, so an Apple Shortcut saves the notes as text files (Hudson 2026-12-12). The steps are on the Import page under **Bring in songs from Apple Notes** (`src/app/twang/import/AppleNotesSteps.tsx`); keep the two in step. Not yet tried on Hudson's phone, so wording of Shortcuts actions may need adjusting after that first run.
+
+1. Pick which notes are songs: their own Notes folder (easiest, e.g. "Songs"), or a word in the title like "lyrics" (the word comes in as part of the title).
+2. Shortcuts → **+**, named "Songs for Twang". **Find Notes** with the filter **Folder is Songs** (or **Name contains lyrics**), no limit.
+3. **Repeat with Each** note: **Format Date** (Repeat Item's Creation Date, custom format `yyyy-MM-dd`); **Text** with Repeat Item (the note's words; its first line is the note's title); **Set Name** of that text to `<Formatted Date> <Repeat Item's Name>.txt`; **Add to Variable** "Songs".
+4. After **End Repeat**: **Make Archive** of Songs, `.zip`, named `Apple Notes`; **Save File** with Ask Where to Save.
+5. In Twang: **Import** → **Choose files** → `Apple Notes.zip`.
+
+Pictures, drawings and recordings in notes aren't carried over.
 
 ## The workspace
 
@@ -86,7 +99,7 @@ Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will
 - **Phone:** one screen at a time, as before: the songs, or one song with Words under it.
 - From 64rem the workspace fills the window exactly: the page never scrolls and the header stays put; each pane scrolls on its own. (Each pane is a positioning box, so hidden pieces inside it, like the file input behind Add a recording, can't stretch the page. Fixed 2026-12-09 after Hudson saw the page scroll past the panes.) A phone scrolls the page as usual.
 - **Songs list:** each row shows the title, first line, one date and, when the song has recordings, a small audio mark with the count. The date is **Written Mar 2024** (or **Written 2024**) when you've set it, else **Added Dec 9** (the year too when it isn't this year). **Show** (one menu, Hudson 2026-12-10, so it fits one row in the narrow column) picks the order, Recently edited (the default), Written date (newest first; a year with no month after that year's months; songs with no date last) or Title (A to Z, numbers in order, Untitled last), each for **All** songs or only those **With audio** (songs with recordings). The choice lives in the address (`?sort=title&audio=1`), so it survives a reload and a folder change; changing it only changes the address (no trip to the server).
-- **Written dates** (Hudson 2026-12-09, step 2 of the plan): a song's page has **Written**, a month (optional) and a year that save the moment you pick them ("Saved ✓" after the server confirms; picking a month first fills in this year). Setting it doesn't change the song's "edited" time. Master Writer's export has no dates, so imported songs start without one; **Written dates** (`/twang/dates`, from the Folders pane or the More links) sets many at once: tick songs (or **Tick all**), pick the date, **Set N songs**, or **Clear date**; **Only songs without a date** narrows the list. Only your own songs outside the Trash can be changed; if any of the ticked songs isn't, nothing changes.
+- **Written dates** (Hudson 2026-12-09, step 2 of the plan): a song's page has **Written**, a month (optional) and a year that save the moment you pick them ("Saved ✓" after the server confirms; picking a month first fills in this year). Setting it doesn't change the song's "edited" time. Master Writer's export has no dates, so its songs start without one (Apple Notes songs get the month the note was made); **Written dates** (`/twang/dates`, from the Folders pane or the More links) sets many at once: tick songs (or **Tick all**), pick the date, **Set N songs**, or **Clear date**; **Only songs without a date** narrows the list. Only your own songs outside the Trash can be changed; if any of the ticked songs isn't, nothing changes.
 - The shared warbag header is a slim full-width bar here. A song's row in the list updates as soon as the server confirms a save. Moving to another song sends any change still waiting first.
 
 ## Look
@@ -95,4 +108,5 @@ Hudson, 2026-12-09: Twang should feel like the Song Writer he built on Love Will
 
 ## Roadmap
 
-1. Later, each needing Hudson's go: sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), recording in the browser.
+1. Next, to confirm with Hudson: adjustable column widths on desktop (his idea, 2026-12-12); Google Drive import (`.docx` from Drive's folder download, into a folder like the others).
+2. Later, each needing Hudson's go: sharing a song, co-writing (one editor at a time), Ask AI (word suggestions only), recording in the browser.

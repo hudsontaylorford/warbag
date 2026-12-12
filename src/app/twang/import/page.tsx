@@ -4,10 +4,11 @@ import { requireTwang } from "@/lib/twang/page";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { bigTitle } from "@/components/ui/look";
 import { Importer } from "./Importer";
+import { AppleNotesSteps } from "./AppleNotesSteps";
 
 export const metadata: Metadata = { title: "Import · Twang", robots: { index: false, follow: false } };
 
-/** Bring songs and their recordings in from a Master Writer export. */
+/** Bring songs in from a Master Writer export, Apple Notes (by Shortcut) or text files. */
 export default async function ImportPage() {
   const { user, actor } = await requireTwang("/twang/import");
   return (
@@ -21,9 +22,10 @@ export default async function ImportPage() {
           <h1 className={bigTitle}>Import</h1>
         </div>
         <p className="text-soft">
-          Bring in your songs and their recordings from Master Writer. In Master Writer, export your songs as a zip, then choose it here. The zip is opened on this device and the songs are sent one at a time.
+          Bring in songs from a Master Writer export (with their recordings), from Apple Notes, or from text files. Files are opened on this device and the songs are sent one at a time.
         </p>
         <Importer />
+        <AppleNotesSteps />
       </main>
     </>
   );

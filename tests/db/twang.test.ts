@@ -13,6 +13,7 @@ import {
   foldersFor,
   getFolder,
   getSong,
+  importFolder,
   importSong,
   renameFolder,
   restoreSong,
@@ -281,7 +282,7 @@ describeDb("Twang", () => {
     expect(loveFamily.phrases).toEqual([]);
   });
 
-  it("imports a Master Writer song once: no folder, and a second import skips it", async () => {
+  it("imports a Master Writer song once: a second import skips it", async () => {
     const { writer, other } = await people();
     const nobody = await makeUser();
     await expect(importSong(nobody, { key: "12", title: "Gravel Road", lyrics: "la" })).rejects.toBeInstanceOf(AccessDenied);
@@ -309,6 +310,42 @@ describeDb("Twang", () => {
     await deleteSongForever(writer, first.id);
     expect((await importSong(writer, { key: "12", title: "Gravel Road", lyrics: "" })).created).toBe(true);
   });
+  it("imports text songs into their folder once each, with the date the note was made", async () => {
+    const { writer, other } = await people();
+    const nobody = await makeUser();
+    await expect(importFolder(nobody, "Apple Notes")).rejects.toBeInstanceOf(AccessDenied);
+
+    // The import folder: made once, then found again (in any case).
+    const folder = await importFolder(writer, "Apple Notes");
+    expect(await importFolder(writer, "apple notes")).toEqual(folder);
+    expect((await foldersFor(writer)).filter((f) => f.name === "Apple Notes")).toHaveLength(1);
+
+    const note = { source: "text" as const, title: "Gravel Road", lyrics: "Down the gravel road", folderId: folder.id, written: { year: 2023, month: 3 } };
+    const first = await importSong(writer, note);
+    expect(first).toMatchObject({ created: true, inTrash: false });
+    expect(await getSong(writer, first.id)).toMatchObject({ title: "Gravel Road", lyrics: "Down the gravel road", folderId: folder.id });
+    expect((await songsFor(writer)).find((s) => s.id === first.id)?.written).toEqual({ year: 2023, month: 3 });
+
+    // The same words again, even from another folder: skipped, and it stays where it is.
+    const loose = await importFolder(writer, "Imported");
+    expect(await importSong(writer, { ...note, folderId: loose.id })).toMatchObject({ id: first.id, created: false });
+    expect((await getSong(writer, first.id)).folderId).toBe(folder.id);
+    // Changed words come in as a new song.
+    expect((await importSong(writer, { ...note, lyrics: "Down the gravel road, slow" })).created).toBe(true);
+
+    // A bad date is dropped, not refused; a song with no words is refused.
+    const odd = await importSong(writer, { ...note, title: "Tin Roof", written: { year: 1800, month: 3 } });
+    expect((await songsFor(writer)).find((s) => s.id === odd.id)?.written).toEqual({ year: null, month: null });
+    await expect(importSong(writer, { ...note, title: "", lyrics: "" })).rejects.toBeInstanceOf(InputError);
+
+    // Someone else's folder can't be used.
+    await expect(importSong(other, { ...note, title: "Mine now" })).rejects.toThrow();
+    // Someone else importing the same words gets their own song.
+    const theirFolder = await importFolder(other, "Apple Notes");
+    expect(theirFolder.id).not.toBe(folder.id);
+    expect((await importSong(other, { ...note, folderId: theirFolder.id })).created).toBe(true);
+  });
+
   it("sets when songs were written, one or many, only on your own songs, without changing their edited time", async () => {
     const { writer, other } = await people();
     const a = await createSong(writer, song("Gravel Lot"));

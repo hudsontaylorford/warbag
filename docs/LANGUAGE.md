@@ -146,7 +146,7 @@
 | Star, Starred | **Star** saves a looked-up word to your starred words; **Starred** (pressed) means it's saved, and tapping it again unstars it. **Starred words (n)** lists them. |
 | Word family | Words that start with the same letters (loved, lovely): a spelling family, not true word roots. |
 | Folder | Where a song is filed. A song is in one folder or none. **All songs** shows every song. Deleting a folder keeps its songs. |
-| Import | Brings songs and their recordings in from a Master Writer export zip (**Choose the export zip**, then **Import N songs**). Songs already imported are skipped. |
+| Import | Brings songs in from a Master Writer export zip (with recordings), a zip of text files from the Apple Notes Shortcut, or text files (**Choose files**, then **Import N songs**). Each import goes in its own folder ("Master Writer", the zip's name, or "Imported"). Songs already imported are skipped. |
 | Trash | Where a song goes when you move it there. Kept until you **Restore** it or **Delete forever** (two taps). Nothing in Twang's Trash is deleted by itself (unlike Jot's 30 days). |
 
 ## Getting around
