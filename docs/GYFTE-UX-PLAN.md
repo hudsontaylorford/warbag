@@ -1,6 +1,6 @@
 # Gyfte member experience: plan
 
-Proposed 2026-12-02. Each step needs Hudson's go before it's built. **Done:** PR 3 claims (warbag PR 121) and PR 6 reuse (warbag PR 122), both live 2026-12-02. PR 1 (warbag PR 123) and PR 2 (PR 125) built in the Gyfte chat; PR 4 built 2026-12-03. Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
+Proposed 2026-12-02. **Done, all live:** PR 1 (123), PR 2 (125), PR 3 (121), PR 4 (127), PR 5 (129), PR 6 (122), PR 7 (131). Starting point: the "Gyfte: member-experience cleanup" brief (Dec 2), checked against main at PR 119 and the decisions already on record.
 
 Goal: before the family is invited, a member's Gyfte is as plain as Mosey: open the link, get in, see lists, add gifts, claim gifts. The organizer tools are still there, folded under **Manage**.
 
@@ -101,6 +101,8 @@ One pass with LANGUAGE.md:
 - One verb per action across Gyfte and Mosey: Add, Save, Undo, Delete.
 
 Size S. Any time.
+
+Superseded 2026-12-09: Got it became I received this (PR 157).
 
 ### Later · Email everyone their sign-in (L3) · **Replaced** by personal links texted from Family → Manage (2026-12-04)
 
