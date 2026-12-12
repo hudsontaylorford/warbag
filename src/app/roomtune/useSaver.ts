@@ -11,7 +11,8 @@ export type SaveState = { kind: "saved" | "saving" | "unsaved" | "error"; error?
 /**
  * Keeps the server copy of a setup in step with the page. Changes are sent
  * whole, one save at a time, after a short pause (or right away for
- * actions like deleting a round). "Saved" shows only after the server
+ * actions like deleting a round). Links to other Room Tuner pages wait for
+ * `flush` so the next page loads what was just saved. "Saved" shows only after the server
  * confirms. On failure the page keeps the changes and offers a retry.
  * Each save says when the page last saw the setup; if it changed since in
  * another tab or device, nothing is saved until the person chooses
@@ -25,14 +26,12 @@ export function useSaver(initial: LoadedSetup) {
   const force = useRef(false);
   const stale = useRef(false);
   const dirty = useRef(false);
-  const busy = useRef(false);
+  // The save in progress, if any. One at a time.
+  const running = useRef<Promise<boolean> | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (busy.current || stale.current) return;
-    busy.current = true;
-    // Keep going while edits arrive during a save, one save at a time.
+  const run = useCallback(async (): Promise<boolean> => {
+    // Keep going while edits arrive during a save.
     while (dirty.current) {
       dirty.current = false;
       setState({ kind: "saving" });
@@ -45,17 +44,35 @@ export function useSaver(initial: LoadedSetup) {
       }
       if (r.error) {
         dirty.current = true;
-        busy.current = false;
         if (r.stale) stale.current = true;
         setState({ kind: "error", error: r.error, stale: r.stale });
-        return;
+        return false;
       }
       force.current = false;
       if (r.savedAt) base.current = r.savedAt;
     }
-    busy.current = false;
     setState({ kind: "saved" });
+    return true;
   }, []);
+
+  /**
+   * Saves what's waiting now, after any save already under way. True when
+   * everything on the page is saved; false when a save failed or the setup
+   * changed somewhere else (the page shows which).
+   */
+  const flush = useCallback(async (): Promise<boolean> => {
+    window.clearTimeout(timer.current);
+    while (running.current) await running.current;
+    if (stale.current) return false;
+    if (!dirty.current) return true;
+    const p = run();
+    running.current = p;
+    try {
+      return await p;
+    } finally {
+      running.current = null;
+    }
+  }, [run]);
 
   /** Applies a change; `now` saves without waiting (for deletes and big steps). */
   const update = useCallback(
@@ -72,10 +89,19 @@ export function useSaver(initial: LoadedSetup) {
     [flush],
   );
 
+  // Leaving for another page inside the app unmounts the Tuner without
+  // unloading: send what's waiting instead of leaving it to a stray timer.
+  useEffect(
+    () => () => {
+      if (dirty.current) void flush();
+    },
+    [flush],
+  );
+
   // Don't lose an edit when leaving the page.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (dirty.current || busy.current) e.preventDefault();
+      if (dirty.current || running.current) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -96,7 +122,7 @@ export function useSaver(initial: LoadedSetup) {
     window.location.reload();
   }, []);
 
-  return { setup, update, state, retry: flush, keepMine, loadNewer };
+  return { setup, update, state, retry: flush, keepMine, loadNewer, flush };
 }
 
 /** The setup alone, as it's saved (when it last changed travels separately). */
