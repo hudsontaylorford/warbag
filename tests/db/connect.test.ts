@@ -188,10 +188,12 @@ describeDb("connecting name-only lists to people", () => {
     });
 
     it("moves a name's lists to a kid in the family (Lennox under Bethany), refusing clashes", async () => {
-      const lennox = await addKid(hudson, groupId, "Lennox", { underParent: "Bethany" });
+      // A name no other test gives an account (Mosey's tests invite a "Bethany"), since rows stay between files.
+      const beth = `Bethany ${crypto.randomUUID().slice(0, 4)}`;
+      const lennox = await addKid(hudson, groupId, "Lennox", { underParent: beth });
       const lists = [await nameOnly("Lennox", 2024), await nameOnly("Lennox", 2025)];
       // A pending parent can't become a kid.
-      await expect(connectPending(hudson, groupId, "Bethany", { kind: "kid", kidId: lennox })).rejects.toThrow(/connect them to a person/);
+      await expect(connectPending(hudson, groupId, beth, { kind: "kid", kidId: lennox })).rejects.toThrow(/connect them to a person/);
       expect(await connectPending(hudson, groupId, "Lennox", { kind: "kid", kidId: lennox })).toMatchObject({ who: "Lennox", lists: 2 });
       const linked = await admin.query("select list_id from gyfte_list_kids where kid_id = $1 order by list_id", [lennox]);
       expect(linked.rows.map((r) => r.list_id).sort()).toEqual([...lists].sort());
@@ -203,7 +205,7 @@ describeDb("connecting name-only lists to people", () => {
 
       // Later Bethany is connected by email: she's Lennox's parent and his lists are hers to edit.
       const email = `bethany-${crypto.randomUUID().slice(0, 6)}@example.test`;
-      expect(await connectPending(hudson, groupId, "Bethany", { kind: "email", email, sendEmail: false })).toMatchObject({ kids: 1 });
+      expect(await connectPending(hudson, groupId, beth, { kind: "email", email, sendEmail: false })).toMatchObject({ kids: 1 });
       const bethany = { id: (await userByEmail(email))!, isAdmin: false };
       expect((await myKids(bethany)).map((k) => k.name)).toEqual(["Lennox"]);
       for (const id of lists) expect((await getList(bethany, id)).role).toBe("manage");
