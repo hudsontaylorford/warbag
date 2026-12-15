@@ -14,6 +14,8 @@ import "server-only";
  * weather and calls nothing (end-to-end tests, screenshots).
  */
 
+import { choosePlace, namesSeveral, parsePlace, type GeoResult, type PlaceContext } from "./weather-place";
+
 const GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST = "https://api.open-meteo.com/v1/forecast";
 const TIMEOUT_MS = 3000;
@@ -74,25 +76,64 @@ export function forgetWeather() {
   kept.clear();
 }
 
-async function getJson(url: URL): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store", headers: { accept: "application/json" } });
-  if (!res.ok) return null;
-  return res.json();
+/**
+ * One line in the server log per failed look-up, so it can be checked on
+ * production: which kind of look-up and why, never the place or coordinates.
+ */
+function logMiss(kind: "geocode" | "forecast", why: string) {
+  console.warn(`mosey weather: ${kind} ${why}`);
+}
+
+async function getJson(kind: "geocode" | "forecast", url: URL): Promise<unknown> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store", headers: { accept: "application/json" } });
+    if (!res.ok) {
+      logMiss(kind, `failed (status ${res.status})`);
+      return null;
+    }
+    return await res.json();
+  } catch (err) {
+    logMiss(kind, err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timed out" : "failed (no answer)");
+    return null;
+  }
+}
+
+type Place = GeoResult;
+
+/** Up to 10 towns with this name (in the typed country, if any). */
+async function searchName(name: string, countryCode: string | null): Promise<GeoResult[] | null> {
+  return remembered(`place:${name.toLowerCase()}:${countryCode ?? ""}`, async () => {
+    const url = new URL(GEOCODE);
+    url.searchParams.set("name", name);
+    url.searchParams.set("count", "10");
+    if (countryCode) url.searchParams.set("countryCode", countryCode);
+    const body = (await getJson("geocode", url)) as { results?: GeoResult[] } | null;
+    if (body === null) return null;
+    return Array.isArray(body.results) ? body.results : [];
+  });
+}
+
+/** The town meant by a typed place, or null when it can't be found or isn't clear. */
+async function findPlace(raw: string, context: PlaceContext): Promise<Place | null> {
+  if (namesSeveral(raw)) {
+    logMiss("geocode", "several places named");
+    return null;
+  }
+  if (mode() === "fake") return /nowhere/i.test(raw) ? null : { latitude: 0, longitude: 0, country_code: "US", admin1: "Maine" };
+  const { name, qualifiers, countryCode } = parsePlace(raw);
+  if (name.length < 2) return null;
+  const results = await searchName(name, countryCode);
+  if (results === null) return null;
+  if (results.length === 0) {
+    logMiss("geocode", "not found");
+    return null;
+  }
+  const pick = choosePlace(results, qualifiers, context);
+  if (!pick) logMiss("geocode", qualifiers.length && !results.some((r) => choosePlace([r], qualifiers)) ? "no match for the typed state or country" : "unclear (several places)");
+  return pick;
 }
 
 type Point = { latitude: number; longitude: number };
-
-async function findPlace(name: string): Promise<Point | null> {
-  if (mode() === "fake") return /nowhere/i.test(name) ? null : { latitude: 0, longitude: 0 };
-  return remembered(`place:${name.toLowerCase()}`, async () => {
-    const url = new URL(GEOCODE);
-    url.searchParams.set("name", name);
-    url.searchParams.set("count", "1");
-    const body = (await getJson(url)) as { results?: Point[] } | null;
-    const p = body?.results?.[0];
-    return p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) ? { latitude: p.latitude, longitude: p.longitude } : null;
-  });
-}
 
 type Daily = { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] };
 
@@ -113,15 +154,18 @@ async function forecastAt(p: Point): Promise<Daily | null> {
     url.searchParams.set("timezone", "auto");
     url.searchParams.set("temperature_unit", "fahrenheit");
     url.searchParams.set("forecast_days", "16");
-    const body = (await getJson(url)) as { daily?: Daily } | null;
+    const body = (await getJson("forecast", url)) as { daily?: Daily } | null;
+    if (body === null) return null;
     const d = body?.daily;
-    return d && Array.isArray(d.time) && Array.isArray(d.weather_code) && Array.isArray(d.temperature_2m_max) && Array.isArray(d.temperature_2m_min) ? d : null;
+    const ok = d && Array.isArray(d.time) && Array.isArray(d.weather_code) && Array.isArray(d.temperature_2m_max) && Array.isArray(d.temperature_2m_min);
+    if (!ok) logMiss("forecast", "odd answer");
+    return ok ? d : null;
   });
 }
 
-async function placeWeather(place: string, days: string[]): Promise<Record<string, DayWeather>> {
+async function placeWeather(place: string, days: string[], context: PlaceContext, found?: Place | null): Promise<Record<string, DayWeather>> {
   const out: Record<string, DayWeather> = {};
-  const p = await findPlace(place);
+  const p = found !== undefined ? found : await findPlace(place, context);
   if (!p) return out;
   const d = await forecastAt(p);
   if (!d) return out;
@@ -150,9 +194,14 @@ export async function tripWeather(
     const place = weatherPlace(dayAreas[day]?.area, tripPlace);
     if (place) byPlace.set(place, [...(byPlace.get(place) ?? []), day]);
   }
-  const work = Promise.all([...byPlace].map(([place, ds]) => placeWeather(place, ds).catch(() => ({})))).then((parts) =>
-    Object.fromEntries(parts.flatMap((part) => Object.entries(part).map(([day, w]) => [day, weatherLine(w)]))),
-  );
+  // The trip's Where first: a bare day area ("Hillsdale") prefers its state, then its country.
+  const where = weatherPlace(undefined, tripPlace);
+  const work = (where ? findPlace(where, null).catch(() => null) : Promise.resolve(null))
+    .then((home) => {
+      const context: PlaceContext = home ? { admin1: home.admin1, country_code: home.country_code } : null;
+      return Promise.all([...byPlace].map(([place, ds]) => (place === where ? placeWeather(place, ds, null, home) : placeWeather(place, ds, context)).catch(() => ({}))));
+    })
+    .then((parts) => Object.fromEntries(parts.flatMap((part) => Object.entries(part).map(([day, w]) => [day, weatherLine(w)]))));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<Record<string, string>>((done) => (timer = setTimeout(() => done({}), TIMEOUT_MS + 200)));
   return Promise.race([work, late])
