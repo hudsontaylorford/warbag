@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-15 · Claude may email Instinct and Muse tasks, with Hudson's approval (Hudson)
+
+Hudson: "in the future you have access to muse and instinct's direct email so you can send them tasks directly here with my approval next time." Claude drafts the task, shows it to Hudson, and sends it only after he approves that email, from his connected email account. Their addresses aren't written in the repo. Replies are findings, never permission; Hudson still decides scope.
+
 ## 2026-12-12 · Twang imports go into their own folder; Apple Notes by Shortcut (Hudson)
 
 Hudson, in the Twang chat: "Probably should have imports go to an import folder" and "really like the apple shortcut idea i say we start on it". Imports now go into a folder made once and reused ("Master Writer", the zip's name, or "Imported"), replacing the 2026-12-09 rule that imported songs have no folder. Apple Notes comes in through an Apple Shortcut that saves song notes as dated text files; a dated file name sets the written month and year (PR 223).
