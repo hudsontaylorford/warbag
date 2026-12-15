@@ -6,7 +6,7 @@
 - **Twang, Jot and Room Tuner:** Hudson only. Twang is the most active; it imports Apple Notes and text files since PR 223.
 - **Room Tuner** is paused (Hudson, 2026-12-01).
 
-(last change: PR 223)
+(last change: PR 227)
 
 **Where things are:** next and later in ROADMAP.md. Why in docs/DECISIONS.md (newest first). Words in docs/LANGUAGE.md. Look in docs/DESIGN.md. Per app: docs/TWANG.md, docs/JOT.md, docs/ROOMTUNE.md, docs/GYFTE-UX-PLAN.md. Starting a new chat: CLAUDE.md.
 
@@ -39,6 +39,7 @@
 
 **Live:**
 - **Plan:** the trip one line per day, then one card per day with area, tag, members-only **Staying**, Morning / Afternoon / Evening headings, Today marked, past days collapsed. One **Reorder** for the whole Plan (PR 194; works on Hudson's iPhone). TBD meals sort at their meal's usual hour (PR 192). Wider pages from 1024px; a stop's More is **Edit**, "More for this day" is **Day options** (PR 193).
+- **Weather** (PRs 226, 227, 2026-12-15): each day card shows "Clear · 43° / 32°" for members (Open-Meteo, free, no key), for the day's area, else the trip's Where. "Hillsdale, NY" matches the right town; a Where naming several places isn't looked up; a travel-day area "A → B" uses B. Nothing shows on any doubt or failure, and never on the trip link. Failures log as "mosey weather:" lines (no place names). On the Ford Christmas Trip, Instinct set areas (New York Dec 17 and 24, Hillsdale Dec 19 to 22; Dec 18 and 23 travel days left blank) and ticked the van pickup stop Members only (2026-12-15). Trip-link preview images are no longer cached (PR 227).
 - **Stops:** typed "When" (7pm, Morning, TBD); status (Tentative, Inquiry sent, Confirmed, Booked); meals with "Who's handling it"; **Who's going** on stops that ask; **Options** ("ski, hike or spa"), each person picks one.
 - **Ideas:** Food & drink filter; "Move to a day"; a pasted link is filed as a link.
 - **Money:** expenses, payments already made, households, settle-up, frozen versions, change log. Kids are left out of splits unless ticked in, and never pay. Pre-trip fixes (PR 199) and audit fixes (PR 214): phone's date by default, a repeat payment asks first, impossible receipt dates treated as no date.

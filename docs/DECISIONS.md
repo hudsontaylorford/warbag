@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-15 · Mosey weather (Hudson)
+
+Hudson asked for weather on Mosey day cards and picked "Now, before Dec 17" and "Word + hi/lo" (multiple choice). Source: Open-Meteo (free, no key, credited under the Plan). The place is the day's area, else the trip's Where; only the place name or coordinates are sent. Members only, never on the trip link. No weather rather than a possibly wrong town: a bare name prefers the trip's state, then country; a Where naming several places shows none, and day areas are how to get weather on a multi-place trip (PRs 226, 227).
+
 ## 2026-12-15 · Claude may email Instinct and Muse tasks, with Hudson's approval (Hudson)
 
 Hudson: "in the future you have access to muse and instinct's direct email so you can send them tasks directly here with my approval next time." Claude drafts the task, shows it to Hudson, and sends it only after he approves that email, from his connected email account. Their addresses aren't written in the repo. Replies are findings, never permission; Hudson still decides scope.
