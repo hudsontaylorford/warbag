@@ -59,9 +59,18 @@ export async function previewCard(c: { kicker: string; title: string; lines: str
       width: 1200,
       height: 630,
       fonts: font ? [{ name: "Instrument Serif", data: font, style: "normal", weight: 400 }] : undefined,
+      // Lowercase on purpose: it replaces the library's own key, instead of adding a second value.
+      headers: { "cache-control": PREVIEW_CACHE },
     },
   );
 }
 
+/**
+ * Preview pictures are never cached (the image library's default is public
+ * for a year): an edit shows, and a replaced or turned-off link stops, on
+ * the next request. Every og route uses previewCard and notFoundImage.
+ */
+export const PREVIEW_CACHE = "private, no-store";
+
 /** A plain 404 for a link that's off: no card, nothing to learn. */
-export const notFoundImage = () => new Response("Not found", { status: 404 });
+export const notFoundImage = () => new Response("Not found", { status: 404, headers: { "cache-control": PREVIEW_CACHE } });
