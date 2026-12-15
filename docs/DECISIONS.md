@@ -2,6 +2,10 @@
 
 Durable decisions, newest first. Each one says what was decided and why. When a decision changes, add a new entry and mark the old one superseded rather than editing history.
 
+## 2026-12-15 · Preview pictures never cached; a booking-reference hint in Mosey (Hudson)
+
+Hudson ("Do both"): link preview pictures are never cached, because previewCard and notFoundImage set "private, no-store" for every preview route, and a test makes new routes use them (PR 231). Mosey shows organizers a hint, never a block, when a stop's notes look like a booking reference and the stop isn't Members only (PR 230).
+
 ## 2026-12-15 · Mosey weather (Hudson)
 
 Hudson asked for weather on Mosey day cards and picked "Now, before Dec 17" and "Word + hi/lo" (multiple choice). Source: Open-Meteo (free, no key, credited under the Plan). The place is the day's area, else the trip's Where; only the place name or coordinates are sent. Members only, never on the trip link. No weather rather than a possibly wrong town: a bare name prefers the trip's state, then country; a Where naming several places shows none, and day areas are how to get weather on a multi-place trip (PRs 226, 227).
