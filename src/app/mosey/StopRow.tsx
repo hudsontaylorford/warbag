@@ -302,7 +302,7 @@ function EditStop({
         {nudged && <Alert>Save or cancel these changes first.</Alert>}
         <input type="hidden" name="id" value={stop.id} />
         <Field label="What" name="title" defaultValue={stop.title} required maxLength={200} />
-        <StopFields stop={stop} />
+        <StopFields stop={stop} nudge={canPlan} />
         {saveState.error && <Alert>{saveState.error}</Alert>}
         <div className="flex gap-3">
           <Button type="submit" disabled={saving}>
