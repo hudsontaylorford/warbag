@@ -14,7 +14,7 @@ import "server-only";
  * weather and calls nothing (end-to-end tests, screenshots).
  */
 
-import { choosePlace, parsePlace, type GeoResult, type PlaceContext } from "./weather-place";
+import { choosePlace, namesSeveral, parsePlace, type GeoResult, type PlaceContext } from "./weather-place";
 
 const GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST = "https://api.open-meteo.com/v1/forecast";
@@ -115,6 +115,10 @@ async function searchName(name: string, countryCode: string | null): Promise<Geo
 
 /** The town meant by a typed place, or null when it can't be found or isn't clear. */
 async function findPlace(raw: string, context: PlaceContext): Promise<Place | null> {
+  if (namesSeveral(raw)) {
+    logMiss("geocode", "several places named");
+    return null;
+  }
   if (mode() === "fake") return /nowhere/i.test(raw) ? null : { latitude: 0, longitude: 0, country_code: "US", admin1: "Maine" };
   const { name, qualifiers, countryCode } = parsePlace(raw);
   if (name.length < 2) return null;

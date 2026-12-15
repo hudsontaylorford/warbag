@@ -50,3 +50,32 @@ test("Mosey weather: members see a line per day for the day's area or the trip's
   expect(html).not.toContain("41°");
   expect(html).not.toContain("Open-Meteo");
 });
+
+test("Mosey weather: a Where naming several places shows nothing, and organizers see how to get weather", async ({ page }) => {
+  const tag = randomUUID().slice(0, 4);
+  await signIn(page, OWNER);
+  await page.goto("/mosey/new");
+  await page.getByLabel("Trip name").fill(`Two towns ${tag}`);
+  await page.getByLabel("Where").fill("Portland and Bar Harbor");
+  await page.getByLabel("First day").fill(day(1));
+  await page.getByLabel("Last day").fill(day(2));
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page.getByRole("heading", { name: `Two towns ${tag}` })).toBeVisible();
+  const hint = page.getByText("Add an area to a day to see its weather.");
+  await expect(hint).toBeVisible();
+  await expect(page.getByText(/41°/)).toHaveCount(0);
+  await expect(page.getByText("Weather by")).toHaveCount(0);
+
+  const d2 = page.locator(`section#day-${day(2)}`);
+  await d2.getByRole("button", { name: "Day options" }).click();
+  await d2.getByRole("button", { name: "Add area, tag or staying" }).click();
+  await d2.getByLabel("Area").fill("Bar Harbor");
+  await d2.getByLabel("Tag").focus();
+  await expect(d2.getByText("Saved ✓")).toBeVisible();
+  await d2.getByRole("button", { name: "Done" }).click();
+  await page.reload();
+  await expect(d2.getByText("Snow · 41° / 29°")).toBeVisible();
+  await expect(page.locator(`section#day-${day(1)}`).getByText(/41°/)).toHaveCount(0);
+  await expect(page.getByText("Weather by")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});

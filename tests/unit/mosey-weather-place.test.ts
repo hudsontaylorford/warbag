@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choosePlace, parsePlace, type GeoResult } from "@/lib/mosey/weather-place";
+import { choosePlace, namesSeveral, parsePlace, type GeoResult } from "@/lib/mosey/weather-place";
 
 // Made-up geocoding answers (shaped like Open-Meteo's).
 const town = (admin1: string, extra: Partial<GeoResult> = {}): GeoResult => ({
@@ -17,6 +17,11 @@ const nj = town("New Jersey", { admin2: "Bergen", latitude: 41.0 });
 const hillsdales = [mi, ny, nj];
 
 describe("Mosey weather: which town is meant", () => {
+  it("a place that names several is never looked up", () => {
+    for (const p of ["NYC and Hillsdale, NY", "Rome & Florence", "Paris / Lyon", "Paris/Lyon", "Boston + Cape Cod", "Maine or Vermont", "A&B"]) expect(namesSeveral(p), p).toBe(true);
+    for (const p of ["Hillsdale, NY", "Anderson", "Orlando", "Andorra", "Portland, Oregon", "Florence, Italy"]) expect(namesSeveral(p), p).toBe(false);
+  });
+
   it("splits what's typed into the name to search and what narrows it", () => {
     expect(parsePlace("Hillsdale, NY")).toEqual({ name: "Hillsdale", qualifiers: ["NY"], countryCode: null });
     expect(parsePlace(" Hillsdale ,  New York , USA ")).toEqual({ name: "Hillsdale", qualifiers: ["New York", "USA"], countryCode: "US" });

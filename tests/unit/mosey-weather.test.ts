@@ -131,6 +131,16 @@ describe("Mosey weather look-ups (fetch stood in for: never the real Open-Meteo)
     warn.mockRestore();
   });
 
+  it("a Where that names several places shows nothing and sends nothing; a day's area still works", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    answers = (url) => (url.hostname.startsWith("geocoding") ? { results: [{ latitude: 42.2, longitude: -73.5, country_code: "US", admin1: "New York" }] } : daily(["2026-12-17", "2026-12-18"], 71, 34, 22));
+    expect(await tripWeather(["2026-12-17"], {}, "NYC and Hillsdale, NY")).toEqual({});
+    expect(sent).toHaveLength(0);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual(["mosey weather: geocode several places named"]);
+    expect(await tripWeather(["2026-12-17", "2026-12-18"], { "2026-12-18": { area: "Hillsdale, NY" } }, "NYC and Hillsdale, NY")).toEqual({ "2026-12-18": "Snow · 34° / 22°" });
+    warn.mockRestore();
+  });
+
   it("a bare day area prefers the trip's state", async () => {
     answers = (url) => {
       if (url.hostname.startsWith("geocoding")) {

@@ -6,6 +6,9 @@ import { Monogram } from "@/components/ui/Monogram";
 import { tripByLink } from "@/lib/mosey/trips";
 import { IdeaList, TripHeader } from "@/app/mosey/TripParts";
 
+// Always fresh and never stored: an edit shows, and a turned-off link stops, on the next load.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const trip = await tripByLink(token);

@@ -44,6 +44,14 @@ export function parsePlace(raw: string): { name: string; qualifiers: string[]; c
   return { name, qualifiers, countryCode: (last && COUNTRIES[norm(last)]) || null };
 }
 
+/**
+ * Whether a place names more than one ("NYC and Hillsdale, NY", "Rome & Florence",
+ * "Paris / Lyon"). Then nothing is looked up: a day's area says where that day is.
+ */
+export function namesSeveral(raw: string): boolean {
+  return /\s(?:and|\+|or)\s|[/&]/i.test(` ${raw.trim()} `);
+}
+
 /** Whether one typed part ("NY", "New York", "Columbia County", "USA") describes this answer. */
 function fits(r: GeoResult, q: string): boolean {
   const n = norm(q);

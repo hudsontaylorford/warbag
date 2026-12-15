@@ -67,6 +67,14 @@ export function TripHeader({
   );
 }
 
+/** Whether to tell organizers how to get weather: no day has an area and some day is within the forecast's reach. */
+function weatherHint(trip: TripDetail): boolean {
+  if (trip.days.some((d) => trip.dayInfo[d]?.area?.trim())) return false;
+  const from = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const to = new Date(Date.now() + 15 * 86_400_000).toISOString().slice(0, 10);
+  return trip.days.some((d) => d >= from && d <= to);
+}
+
 /**
  * The plan: the trip one line per day, then one card per day with stops in
  * time order (any time last) and ideas suggested for that day.
@@ -114,7 +122,7 @@ export function DayCards({
           ))}
         </div>
       </ReorderPlan>
-      {weather && <WeatherCredit weather={weather} />}
+      {weather && <WeatherCredit weather={weather} hint={plan && weatherHint(trip)} />}
     </div>
   );
 }

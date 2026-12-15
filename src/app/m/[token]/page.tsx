@@ -11,6 +11,9 @@ import { AskToJoinTrip } from "@/app/mosey/TripInvite";
 import { JoinByLink } from "@/app/mosey/LinkJoin";
 import { joinableNames } from "@/lib/mosey/link-join";
 
+// Always fresh and never stored: an edit shows, and a turned-off link stops, on the next load.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const trip = await tripByLink(token);
