@@ -100,6 +100,60 @@ describe("Mosey weather look-ups (fetch stood in for: never the real Open-Meteo)
     expect(Date.now() - started).toBeLessThan(4500);
   });
 
+  it("a typed state picks the right town; an unclear name shows nothing; logs never name the place", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const hillsdale = (admin1: string, latitude: number) => ({ latitude, longitude: -74, country_code: "US", country: "United States", admin1, population: 1500 });
+    answers = (url) => {
+      if (url.hostname.startsWith("geocoding")) {
+        if (url.searchParams.get("name") === "Hillsdale") return { results: [hillsdale("Michigan", 41.9), hillsdale("New York", 42.2), hillsdale("New Jersey", 41.0)] };
+        return { results: [] };
+      }
+      return url.searchParams.get("latitude") === "42.2" ? daily(["2026-12-17"], 71, 34, 22) : daily(["2026-12-17"], 0, 60, 50);
+    };
+    expect(await tripWeather(["2026-12-17"], {}, "Hillsdale, NY")).toEqual({ "2026-12-17": "Snow · 34° / 22°" });
+    const geo = sent.find((u) => u.hostname.startsWith("geocoding"))!;
+    expect(geo.searchParams.get("name")).toBe("Hillsdale");
+    expect(geo.searchParams.get("count")).toBe("10");
+    expect(await tripWeather(["2026-12-17"], {}, "Hillsdale")).toEqual({});
+    expect(await tripWeather(["2026-12-17"], {}, "Hillsdale, TX")).toEqual({});
+    expect(await tripWeather(["2026-12-17"], {}, "Atlantis")).toEqual({});
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines).toEqual([
+      "mosey weather: geocode unclear (several places)",
+      "mosey weather: geocode no match for the typed state or country",
+      "mosey weather: geocode not found",
+    ]);
+    expect(lines.join(" ")).not.toMatch(/Hillsdale|Atlantis|42\.2/);
+    // A typed country narrows the search itself.
+    sent.length = 0;
+    await tripWeather(["2026-12-17"], {}, "Florence, Italy");
+    expect(sent[0].searchParams.get("countryCode")).toBe("IT");
+    warn.mockRestore();
+  });
+
+  it("a bare day area prefers the trip's state", async () => {
+    answers = (url) => {
+      if (url.hostname.startsWith("geocoding")) {
+        const name = url.searchParams.get("name");
+        if (name === "Hudson") return { results: [{ latitude: 42.25, longitude: -73.79, country_code: "US", admin1: "New York", population: 6000 }] };
+        return { results: [{ latitude: 41.9, longitude: -84.6, country_code: "US", admin1: "Michigan", population: 8000 }, { latitude: 42.2, longitude: -73.5, country_code: "US", admin1: "New York", population: 1500 }] };
+      }
+      return url.searchParams.get("latitude") === "42.2" ? daily(["2026-12-17"], 71, 34, 22) : daily(["2026-12-17"], 0, 60, 50);
+    };
+    expect(await tripWeather(["2026-12-17"], { "2026-12-17": { area: "Hillsdale" } }, "Hudson, NY")).toEqual({ "2026-12-17": "Snow · 34° / 22°" });
+  });
+
+  it("failures are logged by kind only", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    answers = () => null;
+    await tripWeather(["2026-12-17"], {}, "Somewhere");
+    answers = (url) => (url.hostname.startsWith("geocoding") ? { results: [{ latitude: 3, longitude: 4 }] } : null);
+    forgetWeather();
+    await tripWeather(["2026-12-17"], {}, "Somewhere");
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual(["mosey weather: geocode failed (status 500)", "mosey weather: forecast failed (status 500)"]);
+    warn.mockRestore();
+  });
+
   it("off sends nothing", async () => {
     process.env.MOSEY_WEATHER = "off";
     answers = () => ({});
