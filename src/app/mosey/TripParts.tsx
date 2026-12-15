@@ -6,6 +6,7 @@ import { rangeLabel } from "./format";
 import { DayCard } from "./DayCard";
 import { ReorderPlan } from "./Reorder";
 import { DayList } from "./DayList";
+import { WeatherCredit, type WeatherByDay } from "./Weather";
 import { ManageLink } from "./ManageLink";
 import { stayingChanges } from "@/lib/mosey/day-line";
 
@@ -70,7 +71,20 @@ export function TripHeader({
  * The plan: the trip one line per day, then one card per day with stops in
  * time order (any time last) and ideas suggested for that day.
  */
-export function DayCards({ trip, canAdd, canPlan, viewerOnly }: { trip: TripDetail; canAdd: boolean; canPlan: boolean; viewerOnly?: boolean }) {
+export function DayCards({
+  trip,
+  canAdd,
+  canPlan,
+  viewerOnly,
+  weather,
+}: {
+  trip: TripDetail;
+  canAdd: boolean;
+  canPlan: boolean;
+  viewerOnly?: boolean;
+  /** Members only: the forecast by day, still on its way (never on a trip link). */
+  weather?: WeatherByDay;
+}) {
   const editable = (s: Stop) => !viewerOnly && (canPlan || s.mine);
   const plan = canPlan && !viewerOnly;
   const byDay = Object.fromEntries(trip.days.map((d) => [d, trip.stops.filter((s) => s.day === d)]));
@@ -95,10 +109,12 @@ export function DayCards({ trip, canAdd, canPlan, viewerOnly }: { trip: TripDeta
               attend={attendFor(trip, viewerOnly)}
               choices={trip.choices}
               staying={staying[day]}
+              weather={weather}
             />
           ))}
         </div>
       </ReorderPlan>
+      {weather && <WeatherCredit weather={weather} />}
     </div>
   );
 }

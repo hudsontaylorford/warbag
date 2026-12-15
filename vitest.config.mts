@@ -13,7 +13,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globalSetup: ["tests/support/db-setup.ts"],
     fileParallelism: false,
-    // No test calls Datamuse for real; tests that need it stand in for fetch.
-    env: { TWANG_DATAMUSE: "off" },
+    // No test calls Datamuse or Open-Meteo for real; tests that need them stand in for fetch.
+    env: { TWANG_DATAMUSE: "off", MOSEY_WEATHER: "off" },
   },
 });

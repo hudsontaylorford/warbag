@@ -38,6 +38,8 @@ export default defineConfig({
       AUTH_RATE_LIMIT: "off",
       // Word help from warbag's own lists only: no test calls Datamuse.
       TWANG_DATAMUSE: "off",
+      // Made-up weather (Snow · 41° / 29°) and no call to Open-Meteo.
+      MOSEY_WEATHER: "fake",
     },
   },
 });

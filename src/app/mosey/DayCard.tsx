@@ -3,6 +3,7 @@
 import { Fragment, useActionState, useId, useState } from "react";
 import type { DayInfo, Stop } from "@/lib/mosey/trips";
 import { setDayAction } from "./actions";
+import { DayWeather, type WeatherByDay } from "./Weather";
 import { StopRow } from "./StopRow";
 import { QuickAdd } from "./QuickAdd";
 import { AddOptions, OptionsBlock } from "./Options";
@@ -74,6 +75,7 @@ export function DayCard({
   attend,
   choices = {},
   staying,
+  weather,
 }: {
   tripId: string;
   day: string;
@@ -90,6 +92,8 @@ export function DayCard({
   choices?: Record<string, { title: string }>;
   /** Where people stay tonight, when it changed from last night (members only). */
   staying?: string;
+  /** The trip's forecast by day (members only). */
+  weather?: WeatherByDay;
 }) {
   const today = useToday();
   const [openChoice, setOpen] = useState<boolean | null>(null);
@@ -144,6 +148,7 @@ export function DayCard({
             </span>
             <span className="text-sm break-words text-soft">{meta}</span>
             {stayingLine && <span className="text-sm break-words text-soft">Staying: {stayingLine}</span>}
+            {weather && <DayWeather weather={weather} day={day} />}
           </span>
           <span className="flex shrink-0 items-center gap-2 pt-1 text-sm text-soft">
             {!open && <span>{count === 0 ? "Nothing yet" : `${count} planned`}</span>}
