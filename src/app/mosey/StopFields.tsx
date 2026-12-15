@@ -5,12 +5,26 @@ import { Field } from "@/components/ui/Field";
 import type { Stop } from "@/lib/mosey/trips";
 import { WhenField } from "./WhenField";
 import { MEAL_LABEL, STATUS_LABEL } from "./format";
+import { notesLookPrivate } from "@/lib/mosey/notes-private";
 
 /** The optional details of a stop, shared by Add and Edit. */
-export function StopFields({ stop, link }: { stop?: Stop; /** A link pasted into the add box. */ link?: string }) {
+export function StopFields({
+  stop,
+  link,
+  nudge = false,
+}: {
+  stop?: Stop;
+  /** A link pasted into the add box. */
+  link?: string;
+  /** Organizers editing: say when notes that look like a booking reference would show on the trip link. */
+  nudge?: boolean;
+}) {
   // Several add forms can be open at once, so ids must be unique per form.
   const notesId = useId();
   const [meal, setMeal] = useState<string>(stop?.meal ?? "");
+  const [notes, setNotes] = useState(stop?.notes ?? "");
+  const [membersOnly, setMembersOnly] = useState(Boolean(stop?.membersOnly));
+  const showNudge = nudge && !membersOnly && notesLookPrivate(notes);
   return (
     <div className="flex flex-col gap-3">
       <WhenField when={stop} />
@@ -67,14 +81,20 @@ export function StopFields({ stop, link }: { stop?: Stop; /** A link pasted into
           id={notesId}
           name="notes"
           rows={3}
-          aria-describedby={`${notesId}-hint`}
+          aria-describedby={showNudge ? `${notesId}-hint ${notesId}-private` : `${notesId}-hint`}
           maxLength={2000}
           defaultValue={stop?.notes ?? ""}
+          onChange={(e) => setNotes(e.target.value)}
           className="rounded-[var(--radius-control)] border border-line bg-field px-4 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
         />
         <p id={`${notesId}-hint`} className="text-sm text-soft">
           Start a line with - for a list. A blank line starts a new paragraph.
         </p>
+        {showNudge && (
+          <p id={`${notesId}-private`} className="text-sm text-soft">
+            Notes are on the trip link. Tick Members only to keep them private.
+          </p>
+        )}
       </div>
       <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
         <input type="checkbox" name="askWho" defaultChecked={stop?.askWho} className="mt-0.5 size-5 shrink-0 accent-ink" />
@@ -84,7 +104,13 @@ export function StopFields({ stop, link }: { stop?: Stop; /** A link pasted into
         </span>
       </label>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" name="membersOnly" defaultChecked={stop?.membersOnly} className="size-5 accent-ink" />
+        <input
+          type="checkbox"
+          name="membersOnly"
+          defaultChecked={stop?.membersOnly}
+          onChange={(e) => setMembersOnly(e.target.checked)}
+          className="size-5 accent-ink"
+        />
         Members only (hide the place, link and notes from the view link)
       </label>
     </div>
