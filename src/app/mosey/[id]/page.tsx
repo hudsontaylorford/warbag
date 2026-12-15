@@ -10,6 +10,7 @@ import { DayCards, TripHeader } from "../TripParts";
 import { TripManage } from "../TripManage";
 import { YourLink } from "../LinkJoin";
 import { myGuestLink } from "@/lib/mosey/link-join";
+import { tripWeather } from "@/lib/mosey/weather";
 
 export const metadata: Metadata = { title: "Trip · Mosey", robots: { index: false, follow: false } };
 
@@ -26,6 +27,8 @@ export default async function TripPlanPage({ params, searchParams }: { params: P
   const requests = trip.owner ? await tripJoinRequests(actor, id) : [];
   const guestToken = trip.guest ? await myGuestLink(actor, id) : null;
   const myName = trip.people?.find((p) => p.me)?.name ?? user.name;
+  // Members only, and never awaited here: the Plan shows first and each day's line fills in.
+  const weather = canAdd ? tripWeather(trip.days, trip.dayInfo, trip.place) : undefined;
 
   return (
     <>
@@ -41,7 +44,7 @@ export default async function TripPlanPage({ params, searchParams }: { params: P
             <span className="text-accent">Review ›</span>
           </a>
         )}
-        <DayCards trip={trip} canAdd={canAdd} canPlan={trip.organizer} viewerOnly={!canAdd} />
+        <DayCards trip={trip} canAdd={canAdd} canPlan={trip.organizer} viewerOnly={!canAdd} weather={weather} />
         {trip.organizer && (
           <TripManage trip={trip} sharing={sharing} siteUrl={siteUrl()} requests={requests} canInvite={actor.isAdmin || actor.peopleManager === true} open={(await searchParams).manage === "1"} />
         )}
